@@ -3303,7 +3303,7 @@ class PrereleaseDownloadInstructionsContractTests(unittest.TestCase):
         self.assertIn(f"/releases/tag/v{version}", landing)
         self.assertIn(f"MoteDeckSetup-{version}-unsigned.exe", landing)
         self.assertIn("SHA256SUMS.txt", landing)
-        self.assertIn("https://github.com/HZDavy/MoteDeck/releases", guide)
+        self.assertIn("https://github.com/rayriderdev/hibiki-remote/releases", guide)
         self.assertNotIn("miaomiaozii/windows-remote-mic-app", guide)
 
 

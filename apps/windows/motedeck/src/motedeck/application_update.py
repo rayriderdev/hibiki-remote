@@ -28,15 +28,15 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 
-REPOSITORY_OWNER = "HZDavy"
-REPOSITORY_NAME = "MoteDeck"
+REPOSITORY_OWNER = "rayriderdev"
+REPOSITORY_NAME = "hibiki-remote"
 REPOSITORY_SLUG = f"{REPOSITORY_OWNER}/{REPOSITORY_NAME}"
 RELEASES_PAGE_URL = f"https://github.com/{REPOSITORY_SLUG}/releases"
 RELEASES_API_URL = (
     f"https://api.github.com/repos/{REPOSITORY_SLUG}/releases?per_page=30"
 )
 WEBSITE_URL = f"https://{REPOSITORY_OWNER.lower()}.github.io/{REPOSITORY_NAME}/"
-WEBSITE_GUIDE_URL = f"{WEBSITE_URL}#guide"
+WEBSITE_GUIDE_URL = f"{WEBSITE_URL}#quickstart"
 AUTHOR_URL = f"https://github.com/{REPOSITORY_OWNER}"
 LICENSE_URL = f"https://github.com/{REPOSITORY_SLUG}/blob/main/LICENSE.md"
 

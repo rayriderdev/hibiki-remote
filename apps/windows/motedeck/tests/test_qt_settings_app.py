@@ -5603,7 +5603,7 @@ class SettingsControllerTests(unittest.TestCase):
     def test_plugin_download_resolves_versioned_url_with_fixed_fallback(self):
         controller, _ = self._make_controller()
         versioned = qt_settings_app.application_update.PluginDownloadResolution(
-            "https://github.com/HZDavy/MoteDeck/releases/download/v0.2.7/"
+            "https://github.com/rayriderdev/hibiki-remote/releases/download/v0.2.7/"
             "MoteDeck2Vokie-0.1.6.zip",
             "0.1.6",
         )

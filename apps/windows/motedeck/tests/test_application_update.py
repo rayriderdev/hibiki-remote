@@ -261,15 +261,15 @@ class RepositoryContractTests(unittest.TestCase):
     def test_update_source_is_the_current_public_repository(self):
         self.assertEqual(
             application_update.REPOSITORY_SLUG,
-            "HZDavy/MoteDeck",
+            "rayriderdev/hibiki-remote",
         )
         self.assertEqual(
             application_update.RELEASES_PAGE_URL,
-            "https://github.com/HZDavy/MoteDeck/releases",
+            "https://github.com/rayriderdev/hibiki-remote/releases",
         )
         self.assertEqual(
             application_update.RELEASES_API_URL,
-            "https://api.github.com/repos/HZDavy/MoteDeck/"
+            "https://api.github.com/repos/rayriderdev/hibiki-remote/"
             "releases?per_page=30",
         )
 
@@ -277,7 +277,7 @@ class RepositoryContractTests(unittest.TestCase):
         release, _ = _release_payload("0.2.0-candidate.2")
         release["assets"][0]["browser_download_url"] = release["assets"][0][
             "browser_download_url"
-        ].replace("/HZDavy/", "/miaomiaozii/")
+        ].replace("/rayriderdev/", "/miaomiaozii/")
 
         with self.assertRaises(application_update.ApplicationUpdateError) as caught:
             application_update.check_for_update(
@@ -659,7 +659,7 @@ class ReleasePaginationTests(unittest.TestCase):
     def test_unsafe_cross_repository_and_nonsequential_next_links_are_rejected(self):
         unsafe_links = (
             "https://example.invalid/releases?page=2",
-            "http://api.github.com/repos/HZDavy/MoteDeck/releases?page=2",
+            "http://api.github.com/repos/rayriderdev/hibiki-remote/releases?page=2",
             "https://api.github.com/repos/other/other/releases?page=2",
             self.page_url(1), self.page_url(3),
             self.page_url(2) + "&page=2", self.page_url(2) + "&token=secret",

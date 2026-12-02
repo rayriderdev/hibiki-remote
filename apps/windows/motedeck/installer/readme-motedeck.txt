@@ -50,7 +50,7 @@ MoteDeck 安装版
 手动检查更新
 ------------
 在“设备”页“检查更新”一行点击“检查更新”。程序启动约 5 秒后还会静默检查
-一次 HZDavy/MoteDeck 的 GitHub Releases，每个自然日最多一次，失败也计入；
+一次 rayriderdev/hibiki-remote 的 GitHub Releases，每个自然日最多一次，失败也计入；
 手动检查不受次数限制。不需要 GitHub 账号或令牌。发布页同时提供安装器、SHA256SUMS.txt；
 GitHub 提供资产摘要时也会一并核对。最新版文件未上传完整时会
 直接提示，不会推荐旧版本。文件保存到

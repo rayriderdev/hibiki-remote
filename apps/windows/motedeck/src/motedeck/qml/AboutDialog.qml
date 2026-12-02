@@ -125,13 +125,13 @@ SettingsDialog {
             LinkRow {
                 objectName: "aboutAuthorLink"
                 label: qsTr("作者")
-                value: "HZDavy"
+                value: "rayriderdev"
                 onClicked: SettingsController.openAuthorPage()
             }
             LinkRow {
                 objectName: "aboutWebsiteLink"
                 label: qsTr("官网")
-                value: "hzdavy.github.io/MoteDeck"
+                value: "rayriderdev.github.io/hibiki-remote"
                 onClicked: SettingsController.openWebsite()
             }
             LinkRow {
@@ -156,7 +156,7 @@ SettingsDialog {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             color: root.tokens.textTertiary
-            text: qsTr("基于 open-voice-bridge（ZSTDJan/windows-remote-mic-app）的 Windows 实现改造，GPL-3.0-only；完整归属与改动声明见安装目录的 ATTRIBUTION 文档。")
+            text: qsTr("基于 HZDavy/MoteDeck 与 open-voice-bridge（ZSTDJan/windows-remote-mic-app）的 Windows 实现改造，GPL-3.0-only；完整归属与改动声明见安装目录的 ATTRIBUTION 文档。")
         }
     }
 }
