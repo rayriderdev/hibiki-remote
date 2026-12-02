@@ -98,19 +98,19 @@ SettingsDialog {
         spacing: root.tokens.spacingSmall
 
         IconOption {
-            mode: 1
-            label: qsTr("MoteDeck 经典")
-            note: qsTr("0.2.0 版本图标")
-            previewSource: root.tokens.darkMode
-                ? "assets/brand-mark-classic-dark.svg" : "assets/brand-mark-classic.svg"
-        }
-
-        IconOption {
             mode: 0
-            label: qsTr("Milo 经典")
+            label: qsTr("響 · 暗紫")
             note: qsTr("默认图标")
             previewSource: root.tokens.darkMode
                 ? "assets/brand-mark-dark.svg" : "assets/brand-mark.svg"
+        }
+
+        IconOption {
+            mode: 1
+            label: qsTr("響 · 简约")
+            note: qsTr("极简纯色图标")
+            previewSource: root.tokens.darkMode
+                ? "assets/brand-mark-classic-dark.svg" : "assets/brand-mark-classic.svg"
         }
     }
 }

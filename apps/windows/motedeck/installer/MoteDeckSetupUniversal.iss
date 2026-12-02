@@ -52,8 +52,21 @@ CloseApplications=no
 RestartApplications=no
 
 [Languages]
-; 简体中文界面：与正常安装包使用同一份官方语言文件。
+; 繁體中文（台灣）優先，並保留簡體中文語言選項。
+Name: "chinesetrad"; MessagesFile: "ChineseTraditional.isl"
 Name: "chinesesimp"; MessagesFile: "ChineseSimplified.isl"
+
+[CustomMessages]
+chinesetrad.CreateDesktopIcon=建立桌面捷徑
+chinesesimp.CreateDesktopIcon=创建桌面快捷方式
+chinesetrad.AdditionalTasks=附加工作:
+chinesesimp.AdditionalTasks=附加任务:
+chinesetrad.StopApp=停止
+chinesesimp.StopApp=停止
+chinesetrad.UninstallApp=解除安裝
+chinesesimp.UninstallApp=卸载
+chinesetrad.LaunchApp=立即執行
+chinesesimp.LaunchApp=立即运行
 
 [Files]
 Source: "{#DistDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -89,17 +102,17 @@ Type: files; Name: "{app}\.installing-previous.state"
 Type: files; Name: "{app}\{#AppExeName}.installing-previous"
 
 [Tasks]
-Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务:"
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalTasks}"
 ; 与正常安装包一致：不提供"开机自启"任务，由应用内选项控制。
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\MoteDeck.ico"
-Name: "{group}\停止 {#AppName}"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\stop-app.ps1"" -AppPath ""{app}"" -ConfigRoot ""{localappdata}\{#AppFolder}"""; WorkingDir: "{app}"; Flags: runminimized
-Name: "{group}\卸载 {#AppName}"; Filename: "{uninstallexe}"
+Name: "{group}\{cm:StopApp} {#AppName}"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\stop-app.ps1"" -AppPath ""{app}"" -ConfigRoot ""{localappdata}\{#AppFolder}"""; WorkingDir: "{app}"; Flags: runminimized
+Name: "{group}\{cm:UninstallApp} {#AppName}"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\MoteDeck.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#AppExeName}"; Parameters: "--settings"; Description: "立即运行 {#AppName}"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\{#AppExeName}"; Parameters: "--settings"; Description: "{cm:LaunchApp} {#AppName}"; Flags: postinstall nowait skipifsilent
 
 [Code]
 const

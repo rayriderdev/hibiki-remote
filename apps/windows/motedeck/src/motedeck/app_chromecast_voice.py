@@ -224,8 +224,11 @@ class ChromecastVoiceMixin:
         if not self._voice_slot_is_plugin(slot):
             return False
         entry = config.voice_key_config(self._config, slot)
-        if entry is not None and config.is_openmexia_plugin_id(entry.get("plugin")):
-            # OpenMexia 有自己的本机识别分支，不走 Vokie 的音频桥。
+        if entry is not None and (
+            config.is_openmexia_plugin_id(entry.get("plugin"))
+            or config.is_direct_asr_plugin_id(entry.get("plugin"))
+        ):
+            # OpenMexia 與內建離線／雲端語音打字有各自的識別分支，不走 Vokie 音訊橋。
             return False
         bridge = vokie_bridge.active_bridge()
         return bridge is not None and bridge.connected()

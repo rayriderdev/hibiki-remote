@@ -9,7 +9,9 @@ from . import action_executor
 from . import bridge_runtime_status
 from . import button_combo
 from . import button_gesture
+from . import config
 from . import element_navigation_control_windows
+from . import i18n
 from . import injection_backend
 from . import key_detection_bridge
 from . import key_mapping
@@ -34,8 +36,152 @@ from .app_constants import (
 )
 
 
+_TEXT_SELECTION_TIMEOUT_SECONDS = 120.0
+_TEXT_SELECTION_NAV_KINDS = {
+    key_mapping.ActionKind.ARROW_LEFT: ("shift", "left"),
+    key_mapping.ActionKind.ARROW_RIGHT: ("shift", "right"),
+    key_mapping.ActionKind.ARROW_UP: ("shift", "up"),
+    key_mapping.ActionKind.ARROW_DOWN: ("shift", "down"),
+}
+_TEXT_SELECTION_NAV_SINGLE_KEYS = frozenset(
+    {
+        "left",
+        "right",
+        "up",
+        "down",
+        "home",
+        "end",
+        "pageup",
+        "page_up",
+        "pagedown",
+        "page_down",
+    }
+)
+_TEXT_SELECTION_AUTO_EXIT_KINDS = frozenset(
+    {
+        key_mapping.ActionKind.DELETE_BACKWARD,
+        key_mapping.ActionKind.ESCAPE,
+        key_mapping.ActionKind.RETURN,
+        key_mapping.ActionKind.SHOW_DESKTOP,
+        key_mapping.ActionKind.APP_SWITCHER,
+        key_mapping.ActionKind.KEYBOARD_MACRO,
+    }
+)
+_TEXT_SELECTION_AUTO_EXIT_COMBOS = frozenset(
+    {
+        ("ctrl", "c"),
+        ("ctrl", "x"),
+        ("ctrl", "v"),
+        ("ctrl", "z"),
+    }
+)
+
+
 class ButtonRoutingMixin:
     """Button edge/combo/long-press routing and input injection methods of RC003App."""
+
+    def _text_selection_is_active(self) -> bool:
+        if not getattr(self, "_text_selection_active", False):
+            return False
+        since = float(getattr(self, "_text_selection_active_since", 0.0) or 0.0)
+        if since > 0.0 and (time.monotonic() - since) > _TEXT_SELECTION_TIMEOUT_SECONDS:
+            self._text_selection_active = False
+            self._text_selection_active_since = 0.0
+            return False
+        return True
+
+    @staticmethod
+    def _is_text_selection_nav_action(action: key_mapping.ButtonAction) -> bool:
+        if action.kind in _TEXT_SELECTION_NAV_KINDS:
+            return True
+        if (
+            action.kind == key_mapping.ActionKind.KEY_COMBO
+            and len(action.keys) == 1
+            and action.keys[0].casefold() in _TEXT_SELECTION_NAV_SINGLE_KEYS
+        ):
+            return True
+        return False
+
+    def _apply_text_selection_to_action(
+        self, action: key_mapping.ButtonAction
+    ) -> key_mapping.ButtonAction:
+        if not self._text_selection_is_active():
+            return action
+        if action.kind in _TEXT_SELECTION_NAV_KINDS:
+            self._text_selection_active_since = time.monotonic()
+            return key_mapping.ButtonAction(
+                key_mapping.ActionKind.KEY_COMBO,
+                keys=_TEXT_SELECTION_NAV_KINDS[action.kind],
+                inject_mode=action.inject_mode,
+            )
+        if (
+            action.kind == key_mapping.ActionKind.KEY_COMBO
+            and len(action.keys) == 1
+            and action.keys[0].casefold() in _TEXT_SELECTION_NAV_SINGLE_KEYS
+        ):
+            self._text_selection_active_since = time.monotonic()
+            return key_mapping.ButtonAction(
+                key_mapping.ActionKind.KEY_COMBO,
+                keys=("shift", action.keys[0]),
+                inject_mode=action.inject_mode,
+            )
+        return action
+
+    @staticmethod
+    def _should_auto_exit_text_selection(action: key_mapping.ButtonAction) -> bool:
+        if action.kind in _TEXT_SELECTION_AUTO_EXIT_KINDS:
+            return True
+        if action.kind == key_mapping.ActionKind.KEY_COMBO:
+            normalized = tuple(k.casefold() for k in action.keys)
+            if normalized in _TEXT_SELECTION_AUTO_EXIT_COMBOS:
+                return True
+        return False
+
+    def _toggle_text_selection_mode(
+        self, button_id: str, trigger: button_gesture.ButtonTrigger
+    ) -> None:
+        if self._text_selection_is_active():
+            self._exit_text_selection_mode(notify=True)
+            self._logger.info(
+                "text selection mode disabled by button: button=%s trigger=%s",
+                button_id,
+                trigger.value,
+            )
+            return
+        self._text_selection_active = True
+        self._text_selection_active_since = time.monotonic()
+        self._show_direct_asr_notice(
+            i18n.t("选字模式中｜用方向键选字，再按一次结束"),
+            duration_ms=int(_TEXT_SELECTION_TIMEOUT_SECONDS * 1000),
+            theme=config.VOICE_CYCLE_TOAST_DARK,
+            text_color="#C084FC",
+        )
+        self._logger.info(
+            "text selection mode enabled by button: button=%s trigger=%s",
+            button_id,
+            trigger.value,
+        )
+
+    def _exit_text_selection_mode(self, *, notify: bool = False) -> None:
+        was_active = bool(getattr(self, "_text_selection_active", False))
+        self._text_selection_active = False
+        self._text_selection_active_since = 0.0
+        if not was_active:
+            return
+        if notify:
+            self._show_direct_asr_notice(
+                i18n.t("已结束选字模式"),
+                duration_ms=1800,
+                theme=config.VOICE_CYCLE_TOAST_DARK,
+                text_color="#E5E7EB",
+            )
+        else:
+            toast = getattr(self, "_voice_mode_toast", None)
+            if toast is not None:
+                try:
+                    toast.hide()
+                except BaseException:  # noqa: BLE001
+                    pass
 
 
     def _handle_ordinary_mic_edge(
@@ -734,8 +880,17 @@ class ButtonRoutingMixin:
         consumes mapped navigation keys itself.
         """
 
-        action = key_mapping.button_action_for(
+        raw_action = key_mapping.button_action_for(
             self._bindings, button_id, key_mapping.ButtonTrigger.SINGLE_CLICK
+        )
+        selection_active = self._text_selection_is_active()
+        action = (
+            self._apply_text_selection_to_action(raw_action)
+            if selection_active
+            else raw_action
+        )
+        auto_exit_selection = selection_active and self._should_auto_exit_text_selection(
+            raw_action
         )
         tokens = self._button_action_key_tokens(action)
         if tokens is None:
@@ -776,15 +931,22 @@ class ButtonRoutingMixin:
                     key_mapping.INJECT_MODE_WINUHID,
                     key_mapping.INJECT_MODE_INTERCEPTION,
                 )
-                and action.kind in _SENDINPUT_CLICK_REPEAT_KINDS
+                and (
+                    raw_action.kind in _SENDINPUT_CLICK_REPEAT_KINDS
+                    or (selection_active and self._is_text_selection_nav_action(raw_action))
+                )
             ):
                 # SendInput cannot emulate a Windows key hold, so direction,
-                # backspace and volume buttons keep the original click-repeat
-                # behaviour: this first press delivers one full tap and each
+                # backspace, volume, and Shift-locked selection arrows keep
+                # click-repeat: first press delivers one full tap and each
                 # repeat re-runs the same tap through the ordinary action path.
                 self._button_tap_hold_actions[owner] = action
                 self._apply_button_action_locked(action)
+                if auto_exit_selection:
+                    self._exit_text_selection_mode(notify=False)
                 return
+            if auto_exit_selection:
+                self._exit_text_selection_mode(notify=False)
             backend = injection_backend.backend_for(action.inject_mode)
             try:
                 backend.key_down(tokens)
@@ -1062,6 +1224,12 @@ class ButtonRoutingMixin:
         if action.kind == key_mapping.ActionKind.VOICE_MODE_CYCLE:
             self._switch_voice_mode_by_button(button_id, trigger)
             return
+        if action.kind == key_mapping.ActionKind.VOICE_EDIT_LAST:
+            self._arm_voice_edit_by_button(button_id, trigger)
+            return
+        if action.kind == key_mapping.ActionKind.TEXT_SELECTION_TOGGLE:
+            self._toggle_text_selection_mode(button_id, trigger)
+            return
         if key_mapping.is_voice_action(action):
             self._logger.warning(
                 "secondary voice action ignored: button=%s trigger=%s",
@@ -1069,11 +1237,22 @@ class ButtonRoutingMixin:
                 trigger.value,
             )
             return
-        if action.kind in key_mapping.MOUSE_HOLD_BUTTONS:
+        selection_active = self._text_selection_is_active()
+        effective_action = (
+            self._apply_text_selection_to_action(action)
+            if selection_active
+            else action
+        )
+        auto_exit_selection = selection_active and self._should_auto_exit_text_selection(
+            action
+        )
+        if effective_action.kind in key_mapping.MOUSE_HOLD_BUTTONS:
             if hold_owner is not None:
-                self._begin_button_mouse_hold(hold_owner, action)
+                self._begin_button_mouse_hold(hold_owner, effective_action)
         else:
-            self._apply_button_action(action)
+            self._apply_button_action(effective_action)
+        if auto_exit_selection:
+            self._exit_text_selection_mode(notify=False)
 
     def _apply_button_action(self, action: key_mapping.ButtonAction) -> None:
         with self._button_action_lock:

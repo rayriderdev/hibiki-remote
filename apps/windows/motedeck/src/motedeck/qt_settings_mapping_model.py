@@ -58,7 +58,7 @@ class ButtonMappingModel(QAbstractListModel):
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self._profile = device_catalog.RC003_ID
+        self._profile = device_catalog.DEFAULT_REMOTE_ID
         self._initialize_rows()
 
     def set_profile(self, profile: str) -> None:

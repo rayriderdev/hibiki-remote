@@ -61,17 +61,27 @@ if source_root_override:
 elif LEGACY_COMPARISON:
     raise SystemExit("legacy comparison requires an explicit staged source root")
 navigation_binaries = []
-# 本地离线语音识别用 sherpa-onnx：它在 local_asr.py 里是函数内懒加载，静态
-# 分析看不到，而且自带原生 DLL（sherpa-onnx / onnxruntime），打包时必须一起收。
+# 本機離線語音辨識用 faster-whisper / ctranslate2（Breeze-ASR-26）：在 local_asr.py
+# 裡為函式內懶載入，靜態分析看不到，而且自帶原生 DLL 與套件資料檔，打包時必須一起收集。
+asr_datas = []
 try:
-    from PyInstaller.utils.hooks import collect_dynamic_libs
+    from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
 
-    navigation_binaries = collect_dynamic_libs("sherpa_onnx")
+    for _asr_pkg in ("ctranslate2", "tokenizers", "onnxruntime"):
+        try:
+            navigation_binaries.extend(collect_dynamic_libs(_asr_pkg))
+        except Exception:
+            pass
+    try:
+        asr_datas.extend(collect_data_files("faster_whisper"))
+    except Exception:
+        pass
 except Exception:
     navigation_binaries = []
 if NATIVE_STAGE:
     ELEMENT_NAVIGATION_SOURCE_DIR = SRC_ROOT.parent / "scripts"
 DEVICE_PROFILES_DIR = REPO_ROOT / "device-profiles"
+VOICE_HELP_HTML = REPO_ROOT / "docs" / "help" / "voice" / "index.html"
 # XRBM-031: build/fetch-vb-cable.ps1 (a REQUIRED step in both
 # build-candidate.ps1 and windows-motedeck-ci.yml, run before this spec) writes
 # the hash-verified official VB-CABLE base package here. Bundled unmodified
@@ -212,7 +222,7 @@ if not RC001_PHOTO.is_file():
         f"{RC001_PHOTO}"
     )
 
-datas = []
+datas = list(asr_datas)
 datas.append((str(VERSION_FILE), "motedeck"))
 # This places the photo under Resources/ inside the one-dir COLLECT output,
 # which PyInstaller exposes at runtime as sys._MEIPASS/Resources/. A source
@@ -261,6 +271,10 @@ if DEVICE_PROFILES_DIR.is_dir():
     # sys._MEIPASS/device-profiles and fails closed if they are absent or
     # invalid; no generated/hard-coded duplicate is bundled.
     datas.append((str(DEVICE_PROFILES_DIR), "device-profiles"))
+if VOICE_HELP_HTML.is_file():
+    # Bundle the Taiwan offline voice input manual under sys._MEIPASS/help/voice
+    # so clicking "查看教學" in zh_TW mode opens it offline in the browser.
+    datas.append((str(VOICE_HELP_HTML), "help/voice"))
 if VB_CABLE_BUNDLE_ZIP.is_file():
     # Collected under "vb_cable_bundle" inside the COLLECT output, matching
     # vb_cable_bundle.py's _candidate_bundle_paths(), which looks under
@@ -360,6 +374,13 @@ hiddenimports = [
     "motedeck.voice_preferences",
     "motedeck.voice_audio_session",
     "motedeck.voice_shortcut_session",
+    "motedeck.i18n",
+    "motedeck.zh_tw_converter",
+    "motedeck.cloud_asr",
+    "motedeck.keyboard_macro",
+    "motedeck.text_injector_windows",
+    "motedeck.voice_dictionary",
+    "motedeck.voice_edit",
     "motedeck.single_instance",  # XRBM-021: imported lazily inside
     # __main__.py's _run_bridge(), same as the other lazily-imported
     # modules above.
@@ -373,8 +394,11 @@ hiddenimports = [
     # PyInstaller's static analysis cannot always auto-detect:
     "sounddevice",
     "numpy",
-    # 本地离线语音识别（local_asr.py 里函数内懒加载），静态分析扫不到。
-    "sherpa_onnx",
+    # 本機離線語音辨識（local_asr.py 函式內懶載入），靜態分析掃不到。
+    "faster_whisper",
+    "ctranslate2",
+    "tokenizers",
+    "truststore",
     "winrt.windows.devices.bluetooth",
     "winrt.windows.devices.bluetooth.genericattributeprofile",
     "winrt.windows.devices.enumeration",
@@ -436,6 +460,7 @@ a = Analysis(
         "bridges.hanvon",
         "licensing",
         "customer_license",
+        "sherpa_onnx",
         "PySide6.QtWebEngineCore",
         "PySide6.QtWebEngineQuick",
         "PySide6.QtWebEngineWidgets",

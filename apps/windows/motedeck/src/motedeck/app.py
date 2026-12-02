@@ -80,6 +80,7 @@ from . import (
     bridge_tray_windows,
     button_combo,
     button_gesture,
+    cloud_asr,
     config,
     connection_supervisor,
     diagnostic_trace,
@@ -88,10 +89,12 @@ from . import (
     frida_compat,
     hid_identity,
     hotkey,
+    i18n,
     injection_backend,
     input_method_watch_windows,
     key_detection_bridge,
     key_mapping,
+    keyboard_macro,
     local_asr,
     local_microphone_windows,
     logging_setup,
@@ -455,11 +458,29 @@ class RC003App(
         self._plugin_voice_mic_opened = False
         # 谷歌遥控器当前插件会话对应的语音键（插件音频分支用）。
         self._chromecast_plugin_voice_slot: Optional[int] = None
-        # OpenMexia 语音键：录音走本地 SenseVoice 离线识别，识别文字再交给
-        # OpenMexia 执行设备指令。识别在后台线程里做，这里只攒 PCM。
+        # OpenMexia 與內建直出語音打字（本機離線 Breeze-ASR-26 / 雲端 AI）共用 PCM 緩衝管線。
+        i18n.set_locale(config.ui_language(self._config))
         self._asr_runner = local_asr.LocalAsrRunner(self._config_root)
+        self._cloud_asr_runner = cloud_asr.CloudAsrRunner(self._cloud_asr_settings)
+        self._macro_runner = keyboard_macro.MacroRunner(
+            self._config_root,
+            text_mode_provider=lambda: config.direct_text_input_mode(self._config),
+        )
         self._asr_active = False
         self._asr_slot: Optional[int] = None
+        self._asr_mode: str = ""
+        # 連按語音鍵修改上一句：記錄最近一次直出語音結果與短按／待命視窗。
+        self._last_direct_asr_text = ""
+        self._last_direct_asr_at = 0.0
+        self._last_direct_asr_slot: Optional[int] = None
+        self._last_voice_short_tap_at = 0.0
+        self._last_voice_short_tap_prev_slot: Optional[int] = None
+        self._voice_edit_armed_until = 0.0
+        self._asr_edit_pending = False
+        self._asr_edit_target_text = ""
+        # 單手遙控器「文字選取模式（Shift 鎖定）」狀態。
+        self._text_selection_active = False
+        self._text_selection_active_since = 0.0
         self._asr_frames: List[array.array] = []
         # 按下后先攒着等长按阈值：短按只切模式，按满才开始识别。
         self._asr_capture_armed = False
@@ -694,6 +715,14 @@ class RC003App(
             elif action.kind == key_mapping.ActionKind.OPENMEXIA_DEVICE:
                 # 网络请求交给后台线程，输入回调里只负责排队。
                 self._openmexia_runner.submit(action.device, action.op)
+            elif action.kind == key_mapping.ActionKind.KEYBOARD_MACRO:
+                # 鍵盤巨集含延遲與多步輸入，交給背景執行緒循序播放，避免阻塞按鍵回呼。
+                if not self._macro_runner.submit(action.macro):
+                    action_error = "macro_unavailable"
+                    self._logger.warning(
+                        "keyboard macro trigger failed: macro_id=%s",
+                        action.macro,
+                    )
             elif action_executor.is_application_action(action):
                 if not open_configured_application(action):
                     action_error = "application_unavailable"

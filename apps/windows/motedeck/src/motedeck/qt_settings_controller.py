@@ -14,6 +14,7 @@ from . import audio_output
 from . import bridge_control_windows
 from . import bridge_launcher
 from . import bridge_runtime_status
+from . import cloud_asr
 from . import config
 from . import dev_session
 from . import device_catalog
@@ -22,8 +23,10 @@ from . import frida_compat
 from . import hid_elevation_windows
 from . import hotkey
 from . import hotkey_capture_windows
+from . import i18n
 from . import key_detection_bridge
 from . import key_mapping
+from . import keyboard_macro
 from . import local_asr
 from . import local_microphone_windows
 from . import log_export
@@ -40,7 +43,9 @@ from . import settings_ui
 from . import shell_targets
 from . import single_instance
 from . import startup_windows
+from . import text_injector_windows
 from . import tsf_input_windows
+from . import voice_dictionary
 from . import vokie_bridge
 from . import windows_diagnostics
 from pathlib import Path
@@ -71,9 +76,11 @@ from .qt_settings_app import (
     APPLICATION_UPDATE_CHECK_ENABLED,
     CHATTERFLY_VOICE_KEY_NAMES,
     CHATTERFLY_WEBSITE_URL,
+    CLOUD_ASR_VOICE_KEY_NAME,
     DOUBAO_VOICE_KEY_NAME,
     DOUBAO_WEBSITE_URL,
     HELP_CENTER_URL,
+    LOCAL_ASR_VOICE_KEY_NAME,
     OPENMEXIA_DOWNLOAD_URL,
     OPENMEXIA_WEBSITE_URL,
     VOICE_KEY_TUTORIAL_URL,
@@ -81,6 +88,9 @@ from .qt_settings_app import (
     VOKIE_WEBSITE_URL,
     WETYPE_VOICE_KEY_NAME,
     WETYPE_WEBSITE_URL,
+    WINDOWS_VOICE_TYPING_KEY_NAME,
+    WISPR_FLOW_VOICE_KEY_NAME,
+    WISPR_FLOW_WEBSITE_URL,
     _APPLICATION_EXIT_POLL_INTERVAL_MS,
     _APPLICATION_EXIT_SAVE_WAIT_TIMEOUT_SECONDS,
     _APPLICATION_EXIT_WAIT_TIMEOUT_SECONDS,
@@ -93,6 +103,7 @@ from .qt_settings_app import (
     _ORDINARY_PRIMARY_ACTION_OPTIONS,
     _SECONDARY_ACTION_OPTIONS,
     _SETTINGS_BACKGROUND_JOIN_TIMEOUT_SECONDS,
+    _VOICE_EDIT_LAST_LABEL,
     _VOICE_MODE_CYCLE_LABEL,
     _driver_action_active_event,
     _vb_cable_test_active_event,
@@ -149,7 +160,7 @@ def _render_voice_badge_icon(
         font.setFamilies(list(_VOICE_BADGE_FONT_FAMILIES))
         font.setPixelSize(54)
     else:
-        font = QFont("Microsoft YaHei UI")
+        font = QFont(i18n.cjk_font_fallbacks()[0])
         font.setPixelSize(50)
         font.setBold(True)
     painter.setFont(font)
@@ -265,8 +276,12 @@ class SettingsController(QObject):
     _vokiePluginDownloadReady = Signal(str)
     asrModelStateChanged = Signal()
     _asrModelInstallReady = Signal(object)
+    uiLanguageChanged = Signal()
+    directAsrSettingsChanged = Signal()
+    keyboardMacrosChanged = Signal()
+    voiceDictionaryChanged = Signal()
 
-    _DEVICE_ORDER = (device_catalog.RC003_ID,)
+    _DEVICE_ORDER = (device_catalog.CHROMECAST_ID, device_catalog.RC003_ID)
     _DEVICE_PAGE_INDEX = 0
     _BUTTONS_PAGE_INDEX = 1
     _VOICE_PAGE_INDEX = 2
@@ -387,6 +402,8 @@ class SettingsController(QObject):
                 "close_behavior", config.CLOSE_BEHAVIOR_HIDE_TO_TRAY
             )
         )
+        self._ui_language = config.ui_language(self._config)
+        i18n.set_locale(self._ui_language)
         if not self.configurationReadOnly:
             startup_windows.rebind_owned_frozen_startup()
         startup_state = startup_windows.read_startup_state()
@@ -421,6 +438,10 @@ class SettingsController(QObject):
         saved_voice_hotkeys = self._config.get("voice_hotkeys", {})
         self._voice_hotkey = str(saved_voice_hotkeys.get("hold", ""))
         self._sync_voice_key_cache()
+        self._keyboard_macros: List[keyboard_macro.KeyboardMacro] = []
+        self._voice_dictionary_entries: List[voice_dictionary.DictionaryEntry] = []
+        self._sync_keyboard_macros_cache()
+        self._sync_voice_dictionary_cache()
         self._voice_hotkey_busy = False
         self._voice_hotkey_save_state = "saved"
         self._endpoint_preflight_busy = False
@@ -596,6 +617,7 @@ class SettingsController(QObject):
         self._chatterfly_installed: Optional[bool] = None
         self._openmexia_installed: Optional[bool] = None
         self._vokie_installed: Optional[bool] = None
+        self._wispr_flow_installed: Optional[bool] = None
         self._input_driver_installed: Optional[bool] = None
         self._vb_cable_installed: Optional[bool] = None
         self._microphone_level_timer = QTimer(self)
@@ -629,7 +651,7 @@ class SettingsController(QObject):
             self._config.get("selected_device_profile")
         )
         if selected_device_id not in self._DEVICE_ORDER:
-            selected_device_id = device_catalog.RC003_ID
+            selected_device_id = device_catalog.DEFAULT_REMOTE_ID
         self._selected_device_fallback_id = selected_device_id
         self._selected_device_index = self._DEVICE_ORDER.index(selected_device_id)
         # 桥接连上后从 GATT 型号串（0x180A/0x2A24）读到的型号，只影响
@@ -3802,7 +3824,11 @@ class SettingsController(QObject):
 
     @Slot(str, result=bool)
     def isVoiceModeCycleText(self, text: str) -> bool:
-        return settings_ui.is_voice_mode_cycle_display(text)
+        return (
+            settings_ui.is_voice_mode_cycle_display(text)
+            or settings_ui.is_voice_edit_last_display(text)
+            or settings_ui.is_text_selection_toggle_display(text)
+        )
 
     @Slot(str, result=bool)
     def isLaunchApplicationText(self, text: str) -> bool:
@@ -3815,6 +3841,306 @@ class SettingsController(QObject):
     @Slot(str, result=str)
     def applicationLaunchTarget(self, text: str) -> str:
         return settings_ui.application_target_for_launch_text(text)
+
+    @Slot(str, result=bool)
+    def isKeyboardMacroText(self, text: str) -> bool:
+        return settings_ui.is_keyboard_macro_text(text)
+
+    @Slot(str, result=str)
+    def keyboardMacroText(self, macro_id: str) -> str:
+        return settings_ui.keyboard_macro_text(macro_id)
+
+    @Slot(str, result=str)
+    def keyboardMacroIdFromText(self, text: str) -> str:
+        return settings_ui.keyboard_macro_id_for_text(text)
+
+    def _sync_keyboard_macros_cache(self) -> None:
+        self._keyboard_macros = keyboard_macro.load_macros(self._config_root)
+        settings_ui.set_keyboard_macro_labels(
+            keyboard_macro.macro_label_map(self._keyboard_macros)
+        )
+
+    def _get_keyboard_macros(self) -> List[dict]:
+        rows: List[dict] = []
+        for macro in self._keyboard_macros:
+            step_rows = []
+            for step in macro.steps:
+                if step.type == keyboard_macro.STEP_TYPE_KEY:
+                    display = hotkey.format_hotkey_text(step.hotkey)
+                elif step.type == keyboard_macro.STEP_TYPE_TEXT:
+                    display = step.text
+                else:
+                    display = f"{step.ms} ms"
+                step_rows.append(
+                    {
+                        "type": step.type,
+                        "hotkey": step.hotkey,
+                        "text": step.text,
+                        "ms": int(step.ms),
+                        "display": display,
+                    }
+                )
+            rows.append(
+                {
+                    "id": macro.id,
+                    "name": macro.name,
+                    "summary": keyboard_macro.summarize_macro(macro),
+                    "steps": step_rows,
+                }
+            )
+        return rows
+
+    keyboardMacros = Property(
+        list, _get_keyboard_macros, notify=keyboardMacrosChanged
+    )
+
+    keyboardMacroCount = Property(
+        int,
+        lambda self: len(self._keyboard_macros),
+        notify=keyboardMacrosChanged,
+    )
+
+    @Slot(str, result=str)
+    def normalizeMacroHotkey(self, text: str) -> str:
+        try:
+            return keyboard_macro.normalize_key_step_hotkey(text)
+        except (TypeError, ValueError) as exc:
+            self._set_error_message(i18n.t(str(exc)), self._BUTTONS_PAGE_INDEX)
+            return ""
+
+    @Slot(str, result=str)
+    def formatMacroHotkey(self, text: str) -> str:
+        cleaned = str(text or "").strip()
+        if not cleaned:
+            return ""
+        try:
+            return hotkey.format_hotkey_text(cleaned)
+        except Exception:  # noqa: BLE001
+            return cleaned
+
+    @Slot(str, str, str, result=str)
+    def saveKeyboardMacro(
+        self, macro_id: str, name: str, steps_json: str
+    ) -> str:
+        try:
+            raw_steps = json.loads(steps_json) if steps_json else []
+            existing = list(self._keyboard_macros)
+            cleaned_id = str(macro_id or "").strip()
+            if not cleaned_id:
+                cleaned_id = keyboard_macro.new_macro_id(
+                    item.id for item in existing
+                )
+            macro = keyboard_macro.normalize_macro(
+                {"id": cleaned_id, "name": name, "steps": raw_steps}
+            )
+            if not macro.steps:
+                raise ValueError("請至少加入一個巨集步驟")
+            replaced = False
+            for idx, item in enumerate(existing):
+                if item.id == macro.id:
+                    existing[idx] = macro
+                    replaced = True
+                    break
+            if not replaced:
+                existing.append(macro)
+            self._keyboard_macros = keyboard_macro.save_macros(
+                self._config_root, existing
+            )
+        except (OSError, TypeError, ValueError) as exc:
+            self._set_error_message(i18n.t(str(exc)), self._BUTTONS_PAGE_INDEX)
+            return ""
+
+        settings_ui.set_keyboard_macro_labels(
+            keyboard_macro.macro_label_map(self._keyboard_macros)
+        )
+        self.keyboardMacrosChanged.emit()
+        self._load_bindings_into_model()
+        self._set_status_message(
+            i18n.t(f"已儲存鍵盤巨集「{macro.name}」"), self._BUTTONS_PAGE_INDEX
+        )
+        return macro.id
+
+    @Slot(str, result=bool)
+    def deleteKeyboardMacro(self, macro_id: str) -> bool:
+        cleaned_id = str(macro_id or "").strip()
+        if not cleaned_id:
+            return False
+        remaining = [m for m in self._keyboard_macros if m.id != cleaned_id]
+        if len(remaining) == len(self._keyboard_macros):
+            return False
+        try:
+            self._keyboard_macros = keyboard_macro.save_macros(
+                self._config_root, remaining
+            )
+        except (OSError, ValueError) as exc:
+            self._set_error_message(i18n.t(str(exc)), self._BUTTONS_PAGE_INDEX)
+            return False
+        settings_ui.set_keyboard_macro_labels(
+            keyboard_macro.macro_label_map(self._keyboard_macros)
+        )
+        self.keyboardMacrosChanged.emit()
+        self._load_bindings_into_model()
+        self._set_status_message(i18n.t("已刪除鍵盤巨集"), self._BUTTONS_PAGE_INDEX)
+        return True
+
+    def _sync_voice_dictionary_cache(self) -> None:
+        self._voice_dictionary_entries = voice_dictionary.load_entries(
+            self._config_root
+        )
+
+    def _get_voice_dictionary_entries(self) -> List[dict]:
+        return [
+            {
+                "word": entry.word,
+                "aliases": voice_dictionary.format_aliases_text(entry.aliases),
+                "enabled": bool(entry.enabled),
+            }
+            for entry in self._voice_dictionary_entries
+        ]
+
+    voiceDictionaryEntries = Property(
+        list, _get_voice_dictionary_entries, notify=voiceDictionaryChanged
+    )
+
+    voiceDictionaryCount = Property(
+        int,
+        lambda self: sum(1 for e in self._voice_dictionary_entries if e.enabled),
+        notify=voiceDictionaryChanged,
+    )
+
+    voiceDictionaryTotalCount = Property(
+        int,
+        lambda self: len(self._voice_dictionary_entries),
+        notify=voiceDictionaryChanged,
+    )
+
+    @Slot(str, str, str, bool, result=bool)
+    def upsertVoiceDictionaryEntry(
+        self,
+        original_word: str,
+        word: str,
+        aliases_text: str,
+        enabled: bool,
+    ) -> bool:
+        try:
+            entry = voice_dictionary.normalize_entry(
+                {
+                    "word": word,
+                    "aliases": voice_dictionary.parse_aliases_text(aliases_text),
+                    "enabled": bool(enabled),
+                }
+            )
+            orig_key = str(original_word or "").strip().casefold()
+            new_key = entry.word.casefold()
+            updated: List[voice_dictionary.DictionaryEntry] = []
+            inserted = False
+            for item in self._voice_dictionary_entries:
+                item_key = item.word.casefold()
+                if orig_key and item_key == orig_key:
+                    if not inserted:
+                        updated.append(entry)
+                        inserted = True
+                    continue
+                if item_key == new_key:
+                    if not inserted:
+                        updated.append(entry)
+                        inserted = True
+                    continue
+                updated.append(item)
+            if not inserted:
+                updated.append(entry)
+            self._voice_dictionary_entries = voice_dictionary.save_entries(
+                self._config_root, updated
+            )
+        except (OSError, TypeError, ValueError) as exc:
+            self._set_error_message(i18n.t(str(exc)), self._VOICE_PAGE_INDEX)
+            return False
+        self.voiceDictionaryChanged.emit()
+        return True
+
+    @Slot(str, bool, result=bool)
+    def setVoiceDictionaryEntryEnabled(self, word: str, enabled: bool) -> bool:
+        key = str(word or "").strip().casefold()
+        if not key:
+            return False
+        changed = False
+        updated: List[voice_dictionary.DictionaryEntry] = []
+        for item in self._voice_dictionary_entries:
+            if item.word.casefold() == key:
+                updated.append(
+                    voice_dictionary.DictionaryEntry(
+                        word=item.word,
+                        aliases=item.aliases,
+                        enabled=bool(enabled),
+                    )
+                )
+                changed = True
+            else:
+                updated.append(item)
+        if not changed:
+            return False
+        try:
+            self._voice_dictionary_entries = voice_dictionary.save_entries(
+                self._config_root, updated
+            )
+        except (OSError, ValueError) as exc:
+            self._set_error_message(i18n.t(str(exc)), self._VOICE_PAGE_INDEX)
+            return False
+        self.voiceDictionaryChanged.emit()
+        return True
+
+    @Slot(str, result=bool)
+    def removeVoiceDictionaryEntry(self, word: str) -> bool:
+        key = str(word or "").strip().casefold()
+        if not key:
+            return False
+        remaining = [
+            item
+            for item in self._voice_dictionary_entries
+            if item.word.casefold() != key
+        ]
+        if len(remaining) == len(self._voice_dictionary_entries):
+            return False
+        try:
+            self._voice_dictionary_entries = voice_dictionary.save_entries(
+                self._config_root, remaining
+            )
+        except (OSError, ValueError) as exc:
+            self._set_error_message(i18n.t(str(exc)), self._VOICE_PAGE_INDEX)
+            return False
+        self.voiceDictionaryChanged.emit()
+        return True
+
+    @Slot(str, result=int)
+    def importVoiceDictionaryBulk(self, bulk_text: str) -> int:
+        parsed = voice_dictionary.parse_bulk_lines(bulk_text)
+        if not parsed:
+            self._set_error_message(
+                i18n.t("請至少輸入一筆有效詞彙"), self._VOICE_PAGE_INDEX
+            )
+            return 0
+        try:
+            merged = list(self._voice_dictionary_entries) + parsed
+            self._voice_dictionary_entries = voice_dictionary.save_entries(
+                self._config_root, merged
+            )
+        except (OSError, ValueError) as exc:
+            self._set_error_message(i18n.t(str(exc)), self._VOICE_PAGE_INDEX)
+            return 0
+        self.voiceDictionaryChanged.emit()
+        return len(parsed)
+
+    @Slot(result=str)
+    def exportVoiceDictionaryBulk(self) -> str:
+        lines: List[str] = []
+        for entry in self._voice_dictionary_entries:
+            if entry.aliases:
+                lines.append(
+                    f"{entry.word} = {voice_dictionary.format_aliases_text(entry.aliases)}"
+                )
+            else:
+                lines.append(entry.word)
+        return "\n".join(lines)
 
     def _get_voice_slot_options(self) -> List[str]:
         return [
@@ -4181,8 +4507,8 @@ class SettingsController(QObject):
 
     def _get_asr_model_status_text(self) -> str:
         if self._asr_model_busy:
-            return "正在下载模型…"
-        return "已就绪" if self._get_asr_model_ready() else "未安装"
+            return i18n.t("正在下载模型…")
+        return i18n.t("已就绪") if self._get_asr_model_ready() else i18n.t("未安装")
 
     asrModelStatusText = Property(
         str, _get_asr_model_status_text, notify=asrModelStateChanged
@@ -4198,18 +4524,20 @@ class SettingsController(QObject):
         self.asrModelStateChanged.emit()
         self._set_error_message("")
         self._set_status_message(
-            "正在下载语音识别模型，约 228MB，下载期间可以继续用其他设置。",
+            i18n.t("正在下载 Breeze-ASR-26 语音识别模型，约 1.56GB，下载期间可以继续用其他设置。"),
             self._VOICE_PAGE_INDEX,
         )
 
         def run() -> None:
             try:
-                local_asr.install_model(self._config_root)
+                local_asr.install_model(
+                    self._config_root, locale=self._ui_language
+                )
                 payload: object = (True, "")
             except local_asr.LocalAsrError as exc:
                 payload = (False, str(exc))
             except BaseException:  # noqa: BLE001 - 后台线程不能甩异常
-                payload = (False, "下载语音识别模型失败，请检查网络后重试。")
+                payload = (False, i18n.t("下载语音识别模型失败，请检查网络后重试。"))
             self._emit_background_result(self._asrModelInstallReady, payload)
 
         try:
@@ -4222,14 +4550,15 @@ class SettingsController(QObject):
         ok, message = payload if isinstance(payload, tuple) else (False, "")
         self._asr_model_busy = False
         self.asrModelStateChanged.emit()
+        self.quickSetupChanged.emit()
         if ok:
             self._set_status_message(
-                "语音识别模型已安装好，按住 OpenMexia 语音键说话即可。",
+                i18n.t("离线语音模型已安装完成，现在可以使用离线繁体语音打字或 OpenMexia 语音控制。"),
                 self._VOICE_PAGE_INDEX,
             )
         else:
             self._set_error_message(
-                str(message) or "下载语音识别模型失败，请检查网络后重试。",
+                str(message) or i18n.t("下载语音识别模型失败，请检查网络后重试。"),
                 self._VOICE_PAGE_INDEX,
             )
 
@@ -4243,10 +4572,193 @@ class SettingsController(QObject):
             self._set_error_message(str(exc), self._VOICE_PAGE_INDEX)
             return
         self.asrModelStateChanged.emit()
+        self.quickSetupChanged.emit()
         self._set_error_message("")
         self._set_status_message(
-            "已卸载语音识别模型。", self._VOICE_PAGE_INDEX
+            i18n.t("已卸载语音识别模型。"), self._VOICE_PAGE_INDEX
         )
+
+    # -- 直出語音打字（本機離線／雲端 AI 繁體中文） ----------------------
+
+    def _get_asr_output_script(self) -> str:
+        return config.asr_output_script(self._config)
+
+    asrOutputScript = Property(
+        str, _get_asr_output_script, notify=directAsrSettingsChanged
+    )
+
+    def _get_asr_output_script_index(self) -> int:
+        current = config.asr_output_script(self._config)
+        try:
+            return cloud_asr.VALID_OUTPUT_SCRIPTS.index(current)
+        except ValueError:
+            return 0
+
+    asrOutputScriptIndex = Property(
+        int, _get_asr_output_script_index, notify=directAsrSettingsChanged
+    )
+
+    @Slot(int)
+    def setAsrOutputScriptIndex(self, index: int) -> None:
+        idx = int(index)
+        if not 0 <= idx < len(cloud_asr.VALID_OUTPUT_SCRIPTS):
+            return
+        value = cloud_asr.VALID_OUTPUT_SCRIPTS[idx]
+        if self._persist_voice_config_fields({"asr_output_script": value}):
+            self.directAsrSettingsChanged.emit()
+
+    def _get_direct_text_input_mode_index(self) -> int:
+        current = config.direct_text_input_mode(self._config)
+        try:
+            return text_injector_windows.VALID_INPUT_MODES.index(current)
+        except ValueError:
+            return 0
+
+    directTextInputModeIndex = Property(
+        int, _get_direct_text_input_mode_index, notify=directAsrSettingsChanged
+    )
+
+    @Slot(int)
+    def setDirectTextInputModeIndex(self, index: int) -> None:
+        idx = int(index)
+        if not 0 <= idx < len(text_injector_windows.VALID_INPUT_MODES):
+            return
+        value = text_injector_windows.VALID_INPUT_MODES[idx]
+        if self._persist_voice_config_fields({"direct_text_input_mode": value}):
+            self.directAsrSettingsChanged.emit()
+
+    def _get_voice_edit_last_enabled(self) -> bool:
+        return config.voice_edit_last_enabled(self._config)
+
+    voiceEditLastEnabled = Property(
+        bool, _get_voice_edit_last_enabled, notify=directAsrSettingsChanged
+    )
+
+    @Slot(bool)
+    def setVoiceEditLastEnabled(self, enabled: bool) -> None:
+        value = bool(enabled)
+        if self._persist_voice_config_fields({"voice_edit_last_enabled": value}):
+            self.directAsrSettingsChanged.emit()
+
+    def _get_cloud_asr_provider(self) -> str:
+        return config.cloud_asr_provider(self._config)
+
+    cloudAsrProvider = Property(
+        str, _get_cloud_asr_provider, notify=directAsrSettingsChanged
+    )
+
+    def _get_cloud_asr_provider_index(self) -> int:
+        current = config.cloud_asr_provider(self._config)
+        try:
+            return cloud_asr.VALID_PROVIDERS.index(current)
+        except ValueError:
+            return 0
+
+    cloudAsrProviderIndex = Property(
+        int, _get_cloud_asr_provider_index, notify=directAsrSettingsChanged
+    )
+
+    @Slot(int)
+    def setCloudAsrProviderIndex(self, index: int) -> None:
+        idx = int(index)
+        if not 0 <= idx < len(cloud_asr.VALID_PROVIDERS):
+            return
+        value = cloud_asr.VALID_PROVIDERS[idx]
+        if self._persist_voice_config_fields({"cloud_asr_provider": value}):
+            self.directAsrSettingsChanged.emit()
+            self.quickSetupChanged.emit()
+
+    def _get_cloud_asr_model(self) -> str:
+        return config.cloud_asr_model(self._config)
+
+    cloudAsrModel = Property(
+        str, _get_cloud_asr_model, notify=directAsrSettingsChanged
+    )
+
+    def _get_cloud_asr_default_model(self) -> str:
+        provider = config.cloud_asr_provider(self._config)
+        return cloud_asr.DEFAULT_MODELS.get(
+            provider, cloud_asr.DEFAULT_MODELS[cloud_asr.DEFAULT_PROVIDER]
+        )
+
+    cloudAsrDefaultModel = Property(
+        str, _get_cloud_asr_default_model, notify=directAsrSettingsChanged
+    )
+
+    @Slot(str)
+    def setCloudAsrModel(self, value: str) -> None:
+        cleaned = str(value or "").strip()[:128]
+        if self._persist_voice_config_fields({"cloud_asr_model": cleaned}):
+            self.directAsrSettingsChanged.emit()
+
+    def _get_cloud_asr_endpoint(self) -> str:
+        return config.cloud_asr_endpoint(self._config)
+
+    cloudAsrEndpoint = Property(
+        str, _get_cloud_asr_endpoint, notify=directAsrSettingsChanged
+    )
+
+    @Slot(str)
+    def setCloudAsrEndpoint(self, value: str) -> None:
+        cleaned = str(value or "").strip()[:512]
+        if self._persist_voice_config_fields({"cloud_asr_endpoint": cleaned}):
+            self.directAsrSettingsChanged.emit()
+            self.quickSetupChanged.emit()
+
+    def _get_cloud_asr_key_configured(self) -> bool:
+        return cloud_asr.api_key_configured(self._config_root)
+
+    cloudAsrKeyConfigured = Property(
+        bool, _get_cloud_asr_key_configured, notify=directAsrSettingsChanged
+    )
+
+    def _get_cloud_asr_ready(self) -> bool:
+        if config.cloud_asr_provider(self._config) == cloud_asr.PROVIDER_CUSTOM:
+            return bool(config.cloud_asr_endpoint(self._config))
+        return cloud_asr.api_key_configured(self._config_root)
+
+    cloudAsrReady = Property(
+        bool, _get_cloud_asr_ready, notify=directAsrSettingsChanged
+    )
+
+    @Slot(str, result=bool)
+    def saveCloudAsrApiKey(self, api_key: str) -> bool:
+        cleaned = str(api_key or "").strip()
+        if not cleaned:
+            self._set_error_message(
+                i18n.t("请输入有效的 API 密钥。"), self._VOICE_PAGE_INDEX
+            )
+            return False
+        try:
+            cloud_asr.save_api_key(self._config_root, cleaned)
+        except OSError:
+            self._set_error_message(
+                i18n.t("保存 API 密钥失败，请检查目录权限。"),
+                self._VOICE_PAGE_INDEX,
+            )
+            return False
+        self.directAsrSettingsChanged.emit()
+        self.quickSetupChanged.emit()
+        self._set_error_message("")
+        self._set_status_message(
+            i18n.t("已在本机安全保存云端语音 API 密钥。"),
+            self._VOICE_PAGE_INDEX,
+        )
+        return True
+
+    @Slot(result=bool)
+    def clearCloudAsrApiKey(self) -> bool:
+        try:
+            cloud_asr.save_api_key(self._config_root, "")
+        except OSError:
+            return False
+        self.directAsrSettingsChanged.emit()
+        self.quickSetupChanged.emit()
+        self._set_status_message(
+            i18n.t("已清除本机保存的云端语音 API 密钥。"),
+            self._VOICE_PAGE_INDEX,
+        )
+        return True
 
     @Slot(result=bool)
     def placeVoiceToastTuner(self) -> bool:
@@ -4354,6 +4866,7 @@ class SettingsController(QObject):
                     "shortPressResend": bool(
                         entry.get("short_press_resend", False)
                     ),
+                    "toggleMode": bool(entry.get("toggle_mode", False)),
                     "gainSteps": config.voice_key_gain_steps(self._config, slot),
                     "gainAuto": config.voice_key_gain_auto(self._config, slot),
                     "tsfSwitch": config.voice_key_tsf_switch(self._config, slot),
@@ -4366,6 +4879,7 @@ class SettingsController(QObject):
                     "badgeAuto": badge["auto"],
                     "plugin": plugin,
                     "locked": config.is_locked_plugin_id(plugin),
+                    "shortcutManaged": config.is_shortcut_managed_plugin_id(plugin),
                     "first": index == 0,
                     "last": index == len(entries) - 1,
                 }
@@ -4441,6 +4955,14 @@ class SettingsController(QObject):
             )
         )
 
+    @Slot(int, bool)
+    def setVoiceKeyConfigToggleMode(self, slot: int, enabled: bool) -> None:
+        self._save_voice_config_data(
+            config.set_voice_key_config_toggle_mode(
+                self._config, slot, enabled
+            )
+        )
+
     @Slot(int, str)
     def setVoiceKeyConfigTsf(self, slot: int, profile: str) -> None:
         self._save_voice_config_data(
@@ -4484,14 +5006,17 @@ class SettingsController(QObject):
     @Slot(int, str)
     def setVoiceKeyConfigHotkey(self, slot: int, value: str) -> None:
         entry = config.voice_key_config(self._config, slot)
-        if entry is not None and config.is_locked_plugin_id(entry.get("plugin")):
+        if entry is not None and config.is_shortcut_managed_plugin_id(
+            entry.get("plugin")
+        ):
             self._set_status_message("")
-            self._set_error_message(
-                "该语音键由 OpenMexia 联动提供，快捷键不可编辑。"
-                if config.is_openmexia_plugin_id(entry.get("plugin"))
-                else "该快捷键由 MoteDeck2Vokie 插件自带，不能在这里修改。",
-                self._VOICE_PAGE_INDEX,
-            )
+            if config.is_direct_asr_plugin_id(entry.get("plugin")):
+                msg = i18n.t("此语音键为内建直出语音打字，不需要设置快捷键。")
+            elif config.is_openmexia_plugin_id(entry.get("plugin")):
+                msg = i18n.t("该语音键由 OpenMexia 联动提供，快捷键不可编辑。")
+            else:
+                msg = i18n.t("该快捷键由 MoteDeck2Vokie 插件自带，不能在这里修改。")
+            self._set_error_message(msg, self._VOICE_PAGE_INDEX)
             return
         self._update_and_persist_voice_slot_hotkey(int(slot), value)
 
@@ -4544,6 +5069,7 @@ class SettingsController(QObject):
         self._chatterfly_installed = quick_setup_windows.chatterfly_installed()
         self._openmexia_installed = quick_setup_windows.openmexia_installed()
         self._vokie_installed = quick_setup_windows.vokie_installed()
+        self._wispr_flow_installed = quick_setup_windows.wispr_flow_installed()
         self._input_driver_installed = (
             quick_setup_windows.input_driver_installed()
         )
@@ -4629,6 +5155,45 @@ class SettingsController(QObject):
         bool, _get_vokie_installed, notify=quickSetupChanged
     )
 
+    def _get_wispr_flow_installed(self) -> bool:
+        if self._wispr_flow_installed is None:
+            self._wispr_flow_installed = (
+                quick_setup_windows.wispr_flow_installed()
+            )
+        return self._wispr_flow_installed
+
+    wisprFlowInstalled = Property(
+        bool, _get_wispr_flow_installed, notify=quickSetupChanged
+    )
+
+    def _get_windows_voice_typing_hotkey_text(self) -> str:
+        return self._quick_setup_hotkey_text(WINDOWS_VOICE_TYPING_KEY_NAME)
+
+    windowsVoiceTypingHotkeyText = Property(
+        str, _get_windows_voice_typing_hotkey_text, notify=quickSetupChanged
+    )
+
+    def _get_wispr_flow_voice_key_hotkey_text(self) -> str:
+        return self._quick_setup_hotkey_text(WISPR_FLOW_VOICE_KEY_NAME)
+
+    wisprFlowVoiceKeyHotkeyText = Property(
+        str, _get_wispr_flow_voice_key_hotkey_text, notify=quickSetupChanged
+    )
+
+    def _get_local_asr_voice_key_created(self) -> bool:
+        return config.local_asr_voice_key_slot(self._config) is not None
+
+    localAsrVoiceKeyCreated = Property(
+        bool, _get_local_asr_voice_key_created, notify=quickSetupChanged
+    )
+
+    def _get_cloud_asr_voice_key_created(self) -> bool:
+        return config.cloud_asr_voice_key_slot(self._config) is not None
+
+    cloudAsrVoiceKeyCreated = Property(
+        bool, _get_cloud_asr_voice_key_created, notify=quickSetupChanged
+    )
+
     def _quick_setup_hotkey_text(self, name: str) -> str:
         entry = self._quick_setup_voice_key_entry(name)
         value = str(entry.get("hotkey", "")) if entry is not None else ""
@@ -4666,6 +5231,7 @@ class SettingsController(QObject):
         chord: str,
         *,
         short_press_resend: bool = False,
+        toggle_mode: bool = False,
     ) -> Optional[tuple]:
         """Create or update the named voice key and persist it.
 
@@ -4682,7 +5248,11 @@ class SettingsController(QObject):
         except hotkey.HotkeyParseError as exc:
             self._set_error_message(str(exc), self._VOICE_PAGE_INDEX)
             return None
-        extra = {"short_press_resend": True} if short_press_resend else {}
+        extra: Dict[str, Any] = {}
+        if short_press_resend:
+            extra["short_press_resend"] = True
+        if toggle_mode:
+            extra["toggle_mode"] = True
         entry = self._quick_setup_voice_key_entry(name)
         if entry is not None:
             slot = int(entry["id"])
@@ -4700,7 +5270,7 @@ class SettingsController(QObject):
             ]
             if len(slots) <= len(config.voice_key_configs(self._config)):
                 self._set_error_message(
-                    "语音键数量已达上限，无法再创建。",
+                    i18n.t("语音键数量已达上限，无法再创建。"),
                     self._VOICE_PAGE_INDEX,
                 )
                 return None
@@ -4715,6 +5285,84 @@ class SettingsController(QObject):
         if not self._save_voice_config_data(new_config):
             return None
         return new_config, slot
+
+    @Slot(result=bool)
+    def createWindowsVoiceTypingKey(self) -> bool:
+        """One-click setup for Windows built-in Voice Typing (Win+H toggle)."""
+
+        created = self._create_quick_setup_voice_key(
+            WINDOWS_VOICE_TYPING_KEY_NAME,
+            "win+h",
+            toggle_mode=True,
+        )
+        if created is None:
+            return False
+        new_config, slot = created
+        self._bind_mic_to_voice_key(new_config, slot)
+        self.quickSetupChanged.emit()
+        self._set_status_message(
+            i18n.t("已创建 Windows 语音输入（Win+H）语音键并启用切换模式。"),
+            self._VOICE_PAGE_INDEX,
+        )
+        return True
+
+    @Slot(result=bool)
+    def createLocalAsrVoiceKey(self) -> bool:
+        """One-click setup for built-in offline Breeze-ASR-26 Traditional Chinese typing."""
+
+        new_config, slot = config.ensure_local_asr_voice_key(
+            self._config, name=LOCAL_ASR_VOICE_KEY_NAME
+        )
+        if slot is None:
+            self._set_error_message(
+                i18n.t("语音键数量已达上限，无法再创建。"),
+                self._VOICE_PAGE_INDEX,
+            )
+            return False
+        if not self._save_voice_config_data(new_config):
+            return False
+        self._bind_mic_to_voice_key(new_config, slot)
+        self.quickSetupChanged.emit()
+        self._set_status_message(
+            i18n.t("已创建离线繁体语音打字键，按住遥控器麦克风键说话即可直接打字。"),
+            self._VOICE_PAGE_INDEX,
+        )
+        return True
+
+    @Slot(result=bool)
+    def createCloudAsrVoiceKey(self) -> bool:
+        """One-click setup for cloud AI (Gemini/Groq/OpenAI) Traditional Chinese typing."""
+
+        new_config, slot = config.ensure_cloud_asr_voice_key(
+            self._config, name=CLOUD_ASR_VOICE_KEY_NAME
+        )
+        if slot is None:
+            self._set_error_message(
+                i18n.t("语音键数量已达上限，无法再创建。"),
+                self._VOICE_PAGE_INDEX,
+            )
+            return False
+        if not self._save_voice_config_data(new_config):
+            return False
+        self._bind_mic_to_voice_key(new_config, slot)
+        self.quickSetupChanged.emit()
+        self._set_status_message(
+            i18n.t("已创建云端 AI 繁体语音打字键，按住遥控器麦克风键说话即可直接打字。"),
+            self._VOICE_PAGE_INDEX,
+        )
+        return True
+
+    @Slot(str, result=bool)
+    def createWisprFlowVoiceKey(self, chord: str) -> bool:
+        created = self._create_quick_setup_voice_key(
+            WISPR_FLOW_VOICE_KEY_NAME, chord
+        )
+        if created is None:
+            return False
+        new_config, slot = created
+        self._bind_mic_to_voice_key(new_config, slot)
+        self.quickSetupChanged.emit()
+        return True
 
     @Slot(str, result=bool)
     def createWetypeVoiceKey(self, chord: str) -> bool:
@@ -5331,6 +5979,12 @@ class SettingsController(QObject):
         return result.outcome is shell_targets.ExternalTargetOutcome.OPENED
 
     @Slot(result=bool)
+    def openWisprFlowWebsite(self) -> bool:
+        result = shell_targets.open_external_target(WISPR_FLOW_WEBSITE_URL)
+        self._report_external_target(result, self._VOICE_PAGE_INDEX)
+        return result.outcome is shell_targets.ExternalTargetOutcome.OPENED
+
+    @Slot(result=bool)
     def openVokiePluginDownload(self) -> bool:
         # 两处下载按钮（语音页、快速设置弹窗）都走这里：先在后台解析
         # 带版本号的插件包下载地址，失败回退固定下载链接。
@@ -5361,7 +6015,12 @@ class SettingsController(QObject):
 
     @Slot(result=bool)
     def openVoiceKeyTutorial(self) -> bool:
-        result = shell_targets.open_external_target(VOICE_KEY_TUTORIAL_URL)
+        target = VOICE_KEY_TUTORIAL_URL
+        if i18n.current_locale() == i18n.LOCALE_ZH_TW:
+            local_guide = resources.find_local_voice_help_html()
+            if local_guide is not None:
+                target = str(local_guide)
+        result = shell_targets.open_external_target(target)
         self._report_external_target(result, self._VOICE_PAGE_INDEX)
         return result.outcome is shell_targets.ExternalTargetOutcome.OPENED
 
@@ -5991,7 +6650,7 @@ class SettingsController(QObject):
             options = [
                 option
                 for option in options
-                if option != _VOICE_MODE_CYCLE_LABEL
+                if option not in {_VOICE_MODE_CYCLE_LABEL, _VOICE_EDIT_LAST_LABEL}
             ]
         voice_options = self._voice_action_displays(button_id == "mic")
         return _with_openmexia_options(
@@ -6004,6 +6663,10 @@ class SettingsController(QObject):
         # 否则它们在按键页的动作分类里会掉进「其他动作」。
         if settings_ui.voice_slot_for_display(option) is not None:
             return "语音"
+        if settings_ui.is_keyboard_macro_text(option):
+            return "键盘宏"
+        if settings_ui.is_application_launch_text(option):
+            return "应用"
         if option == settings_ui.SECONDARY_UNCONFIGURED_DISPLAY:
             return "其他"
         return (
@@ -6197,6 +6860,39 @@ class SettingsController(QObject):
             return
         self._close_behavior = value
         self.desktopBehaviorChanged.emit()
+
+    def _get_ui_language(self) -> str:
+        return self._ui_language
+
+    uiLanguage = Property(str, _get_ui_language, notify=uiLanguageChanged)
+
+    def _get_ui_ini_path(self) -> str:
+        return str(self._config_root / "ui.ini")
+
+    uiIniPath = Property(str, _get_ui_ini_path, constant=True)
+
+    def _get_ui_language_index(self) -> int:
+        return i18n.locale_index(self._ui_language)
+
+    uiLanguageIndex = Property(
+        int, _get_ui_language_index, notify=uiLanguageChanged
+    )
+
+    @Slot(int)
+    def setUiLanguageIndex(self, index: int) -> None:
+        value = i18n.locale_from_index(index)
+        if value == self._ui_language:
+            return
+        if not self._persist_desktop_behavior("ui_language", value):
+            self.uiLanguageChanged.emit()
+            return
+        self._ui_language = value
+        i18n.set_locale(value)
+        self.uiLanguageChanged.emit()
+        self.desktopBehaviorChanged.emit()
+        self.asrModelStateChanged.emit()
+        self.voiceKeyConfigsChanged.emit()
+        self.quickSetupChanged.emit()
 
     @Slot(int)
     def setBrandIconMode(self, mode: int) -> None:
@@ -7180,7 +7876,7 @@ class SettingsController(QObject):
             self._set_bridge_restart_recommended(True)
             self._set_bridge_launch_phase("failed")
             self._set_launch_status(
-                "无法清理上次服务状态；请完全退出MoteDeck后重试。"
+                "无法清理上次服务状态；请完全退出響后重试。"
             )
             self._schedule_application_exit_poll()
             return
@@ -8688,7 +9384,7 @@ class SettingsController(QObject):
         self._application_update_download_path = str(result.path)
         if result.package_kind is application_update.PackageKind.INSTALLER:
             self._application_update_message = (
-                "更新包已保存到桌面并通过校验。请先完全退出MoteDeck，再在文件夹中"
+                "更新包已保存到桌面并通过校验。请先完全退出響，再在文件夹中"
                 "手动运行安装器；程序不会自动安装。"
             )
         else:

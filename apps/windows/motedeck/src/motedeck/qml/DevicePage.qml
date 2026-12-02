@@ -67,12 +67,15 @@ Item {
         return [
             qsTr("你好，请帮我排查 MoteDeck（小米或谷歌蓝牙遥控器的 Windows 客户端）无法正常接收遥控器按键的问题。"),
             qsTr("项目仓库在 GitHub：https://github.com/HZDavy/MoteDeck（PySide6/QML 桌面应用，客户端核心逻辑在 apps/windows/motedeck/src/motedeck 目录，含后台服务 bridge 和按键注入模块）。本机是安装版、没有源码；如果日志指向代码问题，请给出结论和日志证据（时间+关键行），我来转给开发者，不要让我改代码。"),
-            qsTr("应用版本：" + SettingsController.applicationVersion + "；当前设备：" + SettingsController.activeRemoteLabel + "（型号由软件按蓝牙广播名/GATT 型号串实际读取，分不清时由我手选，可能与实物不符）。"),
-            qsTr("当前状态快照：界面显示=" + currentDeviceStateText()
-                + "；服务进程运行=" + SettingsController.bridgeRunning
-                + "；服务已连接遥控器=" + SettingsController.bridgeConnected
-                + "；按键注入通道=" + SettingsController.hidTapState
-                + "；标准输入通道=" + SettingsController.rawInputState + "。"),
+            qsTr("应用版本：%1；当前设备：%2（型号由软件按蓝牙广播名/GATT 型号串实际读取，分不清时由我手选，可能与实物不符）。")
+                .arg(SettingsController.applicationVersion)
+                .arg(qsTr(SettingsController.activeRemoteLabel)),
+            qsTr("当前状态快照：界面显示=%1；服务进程运行=%2；服务已连接遥控器=%3；按键注入通道=%4；标准输入通道=%5。")
+                .arg(currentDeviceStateText())
+                .arg(SettingsController.bridgeRunning)
+                .arg(SettingsController.bridgeConnected)
+                .arg(SettingsController.hidTapState)
+                .arg(SettingsController.rawInputState),
             qsTr("日志文件在 %LOCALAPPDATA%\\MoteDeck\\logs\\（app.log、hid-helper.log），请先读日志再下结论。"),
             qsTr("排查规则：按键要过几道关才能到达目标应用。每一步先告诉我要做什么，一步一步来，不要一次性丢一堆命令。"),
             qsTr("第 0 步（永远先做）：在两个日志文件里搜 PhysicalKeyInUseError、injection_attempt_id、hid_copy_health、connect_gatt、waiting_neutral、cleanup_pending、ERROR、Traceback，以及“服务无法在此时接受控制信息”，告诉我命中哪些，再按下面分类排查。"),
@@ -672,7 +675,7 @@ Item {
                             tokens: root.tokens
                             kind: bodyKind
                             Layout.fillWidth: true
-                            text: modelOption.modelData.label
+                            text: qsTr(modelOption.modelData.label)
                         }
                     }
                 }
@@ -915,9 +918,9 @@ Item {
                     Label {
                         objectName: "currentDeviceNameLabel"
                         width: parent.width
-                        text: SettingsController.currentRemoteModelName.length > 0
+                        text: qsTr(SettingsController.currentRemoteModelName.length > 0
                             ? SettingsController.currentRemoteModelName
-                            : SettingsController.activeRemoteLabel
+                            : SettingsController.activeRemoteLabel)
                         font.family: tokens.fontFamilyDisplay
                         font.pixelSize: tokens.fontSizeHeroTitle
                         font.weight: Font.DemiBold
@@ -1325,6 +1328,32 @@ Item {
                                 currentIndex: root.tokens.themeMode
                                 onActivated: function(index) { root.tokens.setThemeMode(index) }
                             }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: root.tokens.border
+                }
+
+                SettingRow {
+                    objectName: "languageRow"
+                    tokens: root.tokens
+                    Layout.fillWidth: true
+                    inlineLabel: true
+                    showDivider: false
+                    titleText: qsTr("语言")
+                    descriptionText: qsTr("切换界面语言（默认繁体中文・台湾）")
+
+                    ChipGroup {
+                        objectName: "languageChips"
+                        tokens: root.tokens
+                        model: ["繁體中文（台灣）", "简体中文"]
+                        currentIndex: SettingsController.uiLanguageIndex
+                        onActivated: function(index) {
+                            SettingsController.setUiLanguageIndex(index)
                         }
                     }
                 }

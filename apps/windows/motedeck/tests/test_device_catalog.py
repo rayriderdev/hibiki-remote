@@ -35,8 +35,8 @@ class DeviceCatalogTests(unittest.TestCase):
         )
 
     def test_old_or_unknown_config_defaults_to_rc003(self):
-        self.assertEqual(device_catalog.normalize_device_id(None), device_catalog.RC003_ID)
-        self.assertEqual(device_catalog.normalize_device_id("unknown"), device_catalog.RC003_ID)
+        self.assertEqual(device_catalog.normalize_device_id(None), device_catalog.DEFAULT_REMOTE_ID)
+        self.assertEqual(device_catalog.normalize_device_id("unknown"), device_catalog.DEFAULT_REMOTE_ID)
 
     def test_dji_profile_has_no_editable_button_mapping(self):
         profile = device_catalog.profile_for(device_catalog.DJI_MIC_2_ID)

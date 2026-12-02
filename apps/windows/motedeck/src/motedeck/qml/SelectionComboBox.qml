@@ -27,7 +27,7 @@ ComboBox {
 
     FontMetrics {
         id: optionMetrics
-        font.family: root.tokens ? root.tokens.fontFamily : "Microsoft YaHei UI"
+        font.family: root.tokens ? root.tokens.fontFamily : "Microsoft JhengHei UI"
         font.pixelSize: root.tokens ? root.tokens.fontSizeControl : 13
     }
 
@@ -40,7 +40,7 @@ ComboBox {
 
     function decoratedText(index, rawText) {
         const value = rawText === undefined || rawText === null
-            ? "" : String(rawText)
+            ? "" : qsTr(String(rawText))
         return recommendedIndex >= 0 && index >= 0 && index === recommendedIndex
             ? qsTr("（推荐）") + " " + value
             : value
@@ -58,13 +58,13 @@ ComboBox {
     leftInset: 0
     rightInset: 0
     displayText: decoratedText(currentIndex, currentText)
-    font.family: tokens ? tokens.fontFamily : "Microsoft YaHei UI"
+    font.family: tokens ? tokens.fontFamily : "Microsoft JhengHei UI"
     font.pixelSize: 13
     font.weight: Font.Normal
 
     contentItem: Label {
         // 稿里收起态只显示选项本身；“（推荐）”留在下拉列表与无障碍名里
-        text: root.currentText
+        text: qsTr(root.currentText)
         textFormat: Text.PlainText
         color: root.enabled ? root.tokens.textPrimary : root.tokens.disabledText
         font: root.font

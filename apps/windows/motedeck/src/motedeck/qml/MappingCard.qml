@@ -48,10 +48,18 @@ AbstractButton {
             "方向左": "←",
             "方向右": "→",
             "系统音量 +": "Vol +",
-            "系统音量 −": "Vol -"
+            "系统音量 −": "Vol -",
+            "语音修改上一句": "修正上句",
+            "語音修改上一句": "修正上句",
+            "文字选取模式": "選字模式",
+            "文字選取模式": "選字模式"
         }
         if (shortcuts[text])
             return shortcuts[text]
+        if (text && text.indexOf("键盘宏：") === 0)
+            return qsTr("宏") + "·" + text.slice(4)
+        if (text && text.indexOf("鍵盤巨集：") === 0)
+            return qsTr("宏") + "·" + text.slice(5)
         return text ? text.replace(/\s*\+\s*/g, " + ") : ""
     }
 
@@ -113,7 +121,7 @@ AbstractButton {
             anchors.rightMargin: 4
             tokens: root.tokens
             kind: bodyKind
-            text: block.text
+            text: qsTr(block.text)
             color: block.empty ? root.tokens.textTertiary : root.tokens.textPrimary
             font.family: block.mono ? root.tokens.fontFamilyMono : root.tokens.fontFamily
             font.pixelSize: root.tokens.fontSizeMappingKey
@@ -136,9 +144,11 @@ AbstractButton {
             root.selectableGestures && root.activeGesture === cell.gestureId
         readonly property bool empty:
             !bindingText || bindingText.trim().length === 0
+            || bindingText.trim() === "未设置"
             || bindingText.trim() === qsTr("未设置")
         readonly property bool usingNote:
             !empty && noteText && noteText.trim().length > 0
+            && noteText.trim() !== "未命名"
             && noteText.trim() !== qsTr("未命名")
         readonly property string shownText: empty
             ? qsTr("未设置")
@@ -185,8 +195,8 @@ AbstractButton {
                 active: gestureHover.hovered && !cell.empty
                     && (cell.usingNote || valueBlock.label.truncated)
                 text: cell.usingNote
-                    ? cell.noteText.trim() + " · " + cell.bindingText.trim()
-                    : cell.bindingText.trim()
+                    ? cell.noteText.trim() + " · " + qsTr(cell.bindingText.trim())
+                    : qsTr(cell.bindingText.trim())
             }
         }
 
@@ -276,7 +286,7 @@ AbstractButton {
                 tokens: root.tokens
                 anchors.fill: parent
                 anchors.bottomMargin: 2
-                text: root.buttonName
+                text: qsTr(root.buttonName)
                 color: root.selected ? root.tokens.accentText : root.tokens.textPrimary
                 Accessible.name: text
                 horizontalAlignment: Text.AlignHCenter

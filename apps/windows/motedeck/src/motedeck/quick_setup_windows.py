@@ -28,6 +28,8 @@ _CHATTERFLY_NAME_HINTS = ("chatterfly",)
 # OpenMexia / Vokie 是普通桌面应用，只从卸载信息里找。
 _OPENMEXIA_NAME_HINTS = ("openmexia",)
 _VOKIE_NAME_HINTS = ("vokie",)
+# 台灣常用語音工具偵測（Wispr Flow 等）。
+_WISPR_FLOW_NAME_HINTS = ("wispr flow", "wisprflow")
 
 _UNINSTALL_PATHS = (
     r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
@@ -133,6 +135,12 @@ def vokie_installed() -> bool:
     """Whether Vokie is installed on this machine."""
 
     return _installed(_VOKIE_NAME_HINTS)
+
+
+def wispr_flow_installed() -> bool:
+    """Whether Wispr Flow is installed on this machine."""
+
+    return _installed(_WISPR_FLOW_NAME_HINTS)
 
 
 def input_driver_installed() -> bool:

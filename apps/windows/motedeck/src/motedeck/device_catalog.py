@@ -18,6 +18,8 @@ from . import audio_output, resources
 
 RC003_ID = "xiaomi-rc003"
 RC001_ID = "xiaomi-rc001"
+CHROMECAST_ID = "chromecast-remote"
+DEFAULT_REMOTE_ID = CHROMECAST_ID
 DJI_MIC_2_ID = "dji-mic-2"
 
 _VALID_STATUSES = frozenset(("implemented", "research", "planned", "unsupported"))
@@ -358,7 +360,7 @@ def normalize_device_id(value: object) -> str:
     """
 
     candidate = str(value or "").strip()
-    return candidate if candidate in DEVICE_PROFILE_BY_ID else RC003_ID
+    return candidate if candidate in DEVICE_PROFILE_BY_ID else DEFAULT_REMOTE_ID
 
 
 def profile_for(device_id: object) -> DeviceUiProfile:

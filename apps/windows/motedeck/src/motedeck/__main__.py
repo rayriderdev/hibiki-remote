@@ -615,7 +615,7 @@ def _handoff_previous_application(
         handoff_guard.__enter__()
     except single_instance.DuplicateInstanceError:
         single_instance.show_bridge_startup_blocked_notice(
-            "正在切换MoteDeck版本，请稍候。\n\n"
+            "正在切换響版本，请稍候。\n\n"
             "如果一直没有完成，请从旧版通知区域选择“完全退出”。"
         )
         return False
@@ -1112,7 +1112,7 @@ def _migrate_legacy_bridge_before_desktop_start() -> bool:
     single_instance.show_bridge_startup_blocked_notice(
         "旧版遥控器服务仍在运行，当前版本没有打开。\n\n"
         "请从旧版通知区域选择“完全退出”；看不到图标时，"
-        "请在任务管理器结束旧版MoteDeck后重试。"
+        "请在任务管理器结束旧版響后重试。"
     )
     raise SystemExit(LEGACY_BRIDGE_STARTUP_BLOCKED_EXIT_CODE)
 
@@ -1135,7 +1135,7 @@ def _run_settings(
             hid_elevation_windows.query_process_elevated()
         except Exception:  # noqa: BLE001 - the desktop startup must fail closed
             single_instance.show_bridge_startup_blocked_notice(
-                "无法确认MoteDeck当前的权限状态。\n\n"
+                "无法确认響当前的权限状态。\n\n"
                 "请关闭程序后重新普通双击打开。"
             )
             raise SystemExit(DESKTOP_PERMISSION_UNAVAILABLE_EXIT_CODE)
@@ -1152,7 +1152,7 @@ def _run_settings(
         if maintenance_active:
             if not start_hidden:
                 single_instance.show_bridge_startup_blocked_notice(
-                    "MoteDeck正在安装或卸载。完成后再打开。"
+                    "響正在安装或卸载。完成后再打开。"
                 )
             raise SystemExit(INSTALLER_MAINTENANCE_ACTIVE_EXIT_CODE)
 
@@ -1213,7 +1213,7 @@ def _run_settings(
                 except single_instance.DuplicateInstanceError:
                     single_instance.activate_existing_settings_window()
                     single_instance.show_bridge_startup_blocked_notice(
-                        "旧版退出后，另一个MoteDeck副本先取得了运行权。"
+                        "旧版退出后，另一个響副本先取得了运行权。"
                         "当前副本没有继续启动，请使用已经打开的窗口。"
                     )
     except single_instance.DuplicateInstanceError:

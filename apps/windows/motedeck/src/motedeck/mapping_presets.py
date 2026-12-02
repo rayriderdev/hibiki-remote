@@ -129,9 +129,10 @@ def validate_mapping(value: object, profile: str) -> dict:
 
 def _validate_action(raw: object, button: str, trigger: str, profile: str) -> key_mapping.ButtonAction:
     # OpenMexia 设备动作会额外带 device / op / label 三个字段，
-    # 启动应用动作会额外带 target（要启动的进程名或可执行文件路径）。
+    # 启动应用动作会额外带 target（要启动的进程名或可执行文件路径），
+    # 键盘宏动作会额外带 macro（macros.json 中的宏识别码）。
     if not isinstance(raw, dict) or set(raw) - {
-        "kind", "keys", "uri", "inject_mode", "device", "op", "label", "target"
+        "kind", "keys", "uri", "inject_mode", "device", "op", "label", "target", "macro"
     }:
         raise ValueError("按键动作格式无效。")
     action = key_mapping.ButtonAction.from_dict(raw)
@@ -139,10 +140,11 @@ def _validate_action(raw: object, button: str, trigger: str, profile: str) -> ke
         raise ValueError("配置含已停用的语音动作，请重新选择后保存。")
     if action.kind == key_mapping.ActionKind.KEY_COMBO:
         win32_keys.resolve_vk_codes(action.keys)
-    if action.kind == key_mapping.ActionKind.OPENMEXIA_DEVICE:
-        # OpenMexia 设备动作不是按键文本，没法按显示名反解析；
-        # 设备 / 操作 / 名称三个字段已经在 from_dict 里校验过了，
-        # 这里直接通过，OpenMexia 没连上时也能正常保存。
+    if action.kind in {
+        key_mapping.ActionKind.OPENMEXIA_DEVICE,
+        key_mapping.ActionKind.KEYBOARD_MACRO,
+    }:
+        # OpenMexia 设备动作与键盘宏动作已在 from_dict 中完成格式校验。
         return action
     try:
         settings_ui._validated_button_action(button, trigger, settings_ui._action_to_display(action))

@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -201,10 +202,42 @@ def _migrate_legacy_config_root(root: Path) -> None:
         return
 
 
+PORTABLE_DATA_DIRNAME = "data"
+PORTABLE_MARKER_FILENAME = "portable.txt"
+
+
+def _portable_config_root() -> Optional[Path]:
+    """Return a portable data directory beside the frozen EXE when enabled.
+
+    Enabled when ``MOTEDECK_PORTABLE_DIR`` is set, or in a frozen build when a
+    ``data/`` folder or ``portable.txt`` marker exists alongside ``MoteDeck.exe``
+    (also checked one level up for ``app/MoteDeckHidHelper.exe``).
+    """
+
+    override = os.environ.get("MOTEDECK_PORTABLE_DIR", "").strip()
+    if override:
+        target = Path(override)
+        target.mkdir(parents=True, exist_ok=True)
+        return target
+    if not getattr(sys, "frozen", False):
+        return None
+    exe_dir = Path(sys.executable).resolve().parent
+    for candidate_root in (exe_dir, exe_dir.parent):
+        data_dir = candidate_root / PORTABLE_DATA_DIRNAME
+        marker = candidate_root / PORTABLE_MARKER_FILENAME
+        if data_dir.is_dir() or marker.is_file():
+            data_dir.mkdir(parents=True, exist_ok=True)
+            return data_dir
+    return None
+
+
 def config_root() -> Path:
     from . import dev_session
     if dev_session.is_isolated():
         return dev_session.isolated_root()
+    portable = _portable_config_root()
+    if portable is not None:
+        return portable
     base = os.environ.get("LOCALAPPDATA")
     if not base:
         base = str(Path.home())
@@ -228,10 +261,26 @@ VOICE_KEY_PLUGIN_VOKIE = "vokie"
 # 提供：快捷键不可编辑、连接期间不能删，断开连接时随连接一起清掉。真正的
 # 用途是切到它时切到对应的 OpenMexia 应用配置。
 VOICE_KEY_PLUGIN_OPENMEXIA = "openmexia"
+# 內建直出語音打字（免虛擬音效卡）：本機離線 Breeze-ASR-26 轉繁中，或雲端 AI API。
+# 與外部插件不同，使用者可自由新增、重命名、停用或刪除，只需不編輯快捷鍵。
+VOICE_KEY_PLUGIN_LOCAL_ASR = "local_asr"
+VOICE_KEY_PLUGIN_CLOUD_ASR = "cloud_asr"
+_EXTERNAL_LOCKED_PLUGINS = frozenset(
+    {VOICE_KEY_PLUGIN_VOKIE, VOICE_KEY_PLUGIN_OPENMEXIA}
+)
+_DIRECT_ASR_PLUGINS = frozenset(
+    {VOICE_KEY_PLUGIN_LOCAL_ASR, VOICE_KEY_PLUGIN_CLOUD_ASR}
+)
 
 
 def is_locked_plugin_id(value: object) -> bool:
     """Whether one plugin id means “this key is owned by an external plugin”."""
+
+    return _normalize_plugin_id(value) in _EXTERNAL_LOCKED_PLUGINS
+
+
+def is_shortcut_managed_plugin_id(value: object) -> bool:
+    """Whether one plugin id manages its own audio pipeline without a hotkey."""
 
     return bool(_normalize_plugin_id(value))
 
@@ -240,6 +289,24 @@ def is_openmexia_plugin_id(value: object) -> bool:
     """Whether one plugin id belongs to the OpenMexia voice key."""
 
     return _normalize_plugin_id(value) == VOICE_KEY_PLUGIN_OPENMEXIA
+
+
+def is_local_asr_plugin_id(value: object) -> bool:
+    """Whether one plugin id belongs to built-in offline direct voice typing."""
+
+    return _normalize_plugin_id(value) == VOICE_KEY_PLUGIN_LOCAL_ASR
+
+
+def is_cloud_asr_plugin_id(value: object) -> bool:
+    """Whether one plugin id belongs to built-in cloud AI direct voice typing."""
+
+    return _normalize_plugin_id(value) == VOICE_KEY_PLUGIN_CLOUD_ASR
+
+
+def is_direct_asr_plugin_id(value: object) -> bool:
+    """Whether one plugin id transcribes audio and injects text directly."""
+
+    return _normalize_plugin_id(value) in _DIRECT_ASR_PLUGINS
 
 
 def _normalize_plugin_id(value: object) -> str:
@@ -259,6 +326,7 @@ def _default_voice_key_config(
     plugin: str = "",
     plugin_mode: str = "",
     short_press_resend: bool = False,
+    toggle_mode: bool = False,
     gain_steps: int = 0,
     gain_auto: bool = False,
     tsf_switch: bool = False,
@@ -269,8 +337,9 @@ def _default_voice_key_config(
     badge_bg: str = "",
 ) -> Dict[str, Any]:
     plugin_id = _normalize_plugin_id(plugin)
-    # 插件键的快捷键由插件接管，TSF 切换同理，插件项永远不保存这两个字段。
-    tsf_enabled = bool(tsf_switch) and not is_locked_plugin_id(plugin_id)
+    # 插件/直出語音鍵的快捷鍵由內部接管，TSF 與切換模式僅適用一般快捷鍵。
+    managed = is_shortcut_managed_plugin_id(plugin_id)
+    tsf_enabled = bool(tsf_switch) and not managed
     return {
         "id": int(slot),
         "name": name,
@@ -280,7 +349,7 @@ def _default_voice_key_config(
         # 关闭的语音键仍然保留在列表里，只是运行时会被跳过。排序和开关都
         # 直接作用在列表顺序上，所以 id 不能再按大小重排。
         "enabled": bool(enabled),
-        # 非空表示这条语音键由外部插件提供（当前只有 Vokie）。
+        # 非空表示这条语音键由外部插件或內建直出語音管線提供。
         "plugin": plugin_id,
         # 插件下发的模式 id（如 vokie-quick-note）：用户改名字也不影响
         # 认回这条语音键和运行时认模式。
@@ -288,7 +357,10 @@ def _default_voice_key_config(
         # 短按延迟发送：只对这一条非插件语音键生效。按下后把这唯一一次
         # 快捷键推迟一小段时间再注入（松手不再补发第二次），避开同时支持
         # 短按/长按的输入法；插件键的快捷键由插件自己接管，这里保持 False。
-        "short_press_resend": bool(short_press_resend),
+        "short_press_resend": bool(short_press_resend) and not managed,
+        # 切換式語音快捷鍵（如 Windows 內建 Win+H）：按住開始時點按一次快捷鍵、
+        # 放開結束時再點按一次，讓切換式語音工具也能像「按住說話」一樣順手。
+        "toggle_mode": bool(toggle_mode) and not managed,
         # 这条语音键单独的录音增益，-3~+3 档，每档 6dB，0 表示不调整。
         "gain_steps": _clamp_gain_steps(gain_steps),
         # 自动增益：按峰值把整段录音归一化到 70%，与手动档二选一。
@@ -420,9 +492,8 @@ def _clamp_gain_steps(value: object) -> int:
 def default_config() -> Dict[str, Any]:
     return {
         "schema_version": SCHEMA_VERSION,
-        # Existing installations predate multi-device selection and must
-        # continue to open as RC003 rather than silently switching behavior.
-        "selected_device_profile": "xiaomi-rc003",
+        # Default to Google TV / Chromecast Voice Remote (G9N9N) for Taiwan users.
+        "selected_device_profile": "chromecast-remote",
         # RC003's upstream decoder applies a 10 dB speech gain before the
         # 16 kHz PCM is sent to the virtual microphone.
         "gain_db": 10.0,
@@ -482,6 +553,18 @@ def default_config() -> Dict[str, Any]:
         # A portable build offers each exact helper binary once. The explicit
         # device-page action remains available after the automatic prompt.
         "hid_helper_setup_prompted_offer_id": "",
+        # 介面語言：預設台灣繁體中文（zh_TW），可隨時切換回簡體中文（zh_CN）。
+        "ui_language": "zh_TW",
+        # 直出語音辨識文字輸出格式：zh-TW（台灣繁體慣用語）/ zh-CN / raw。
+        "asr_output_script": "zh-TW",
+        # 直出語音打字送字方式：unicode（Win32 SendInput，不碰剪貼簿）/ clipboard（Ctrl+V）。
+        "direct_text_input_mode": "unicode",
+        # 連按語音鍵修改上一句（短按後長按，或連按兩下再長按說修改指令）。
+        "voice_edit_last_enabled": True,
+        # 雲端 AI 語音打字設定（API 金鑰另存於本機加密密鑰檔，不寫入 config.json）。
+        "cloud_asr_provider": "gemini",
+        "cloud_asr_model": "",
+        "cloud_asr_endpoint": "",
     }
 
 
@@ -882,6 +965,7 @@ def _normalize_voice_key_configs(config: Dict[str, Any]) -> None:
             plugin_mode=raw_entry.get("plugin_mode", ""),
             short_press_resend=raw_entry.get("short_press_resend", False)
             is not False,
+            toggle_mode=raw_entry.get("toggle_mode", False) is not False,
             gain_steps=raw_entry.get("gain_steps", 0),
             gain_auto=raw_entry.get("gain_auto", False) is not False,
             tsf_switch=raw_entry.get("tsf_switch", False) is not False,
@@ -950,6 +1034,7 @@ def voice_key_configs(config_data: Dict[str, Any]) -> List[Dict[str, Any]]:
             plugin_mode=raw_entry.get("plugin_mode", ""),
             short_press_resend=raw_entry.get("short_press_resend", False)
             is not False,
+            toggle_mode=raw_entry.get("toggle_mode", False) is not False,
             gain_steps=raw_entry.get("gain_steps", 0),
             gain_auto=raw_entry.get("gain_auto", False) is not False,
             tsf_switch=raw_entry.get("tsf_switch", False) is not False,
@@ -1110,6 +1195,17 @@ def voice_key_short_press_resend(config_data: Dict[str, Any], slot: int) -> bool
     return bool(entry.get("short_press_resend", False))
 
 
+def voice_key_toggle_mode(config_data: Dict[str, Any], slot: Optional[int]) -> bool:
+    """Return whether one voice key uses toggle-tap semantics (e.g. Win+H)."""
+
+    if slot is None:
+        return False
+    entry = voice_key_config(config_data, slot)
+    if entry is None or _normalize_plugin_id(entry.get("plugin")):
+        return False
+    return bool(entry.get("toggle_mode", False))
+
+
 def voice_key_tsf_switch(config_data: Dict[str, Any], slot: int) -> bool:
     """Return whether one voice key switches the TSF input method on press."""
 
@@ -1177,6 +1273,7 @@ def update_voice_key_config(
     device: object = _VOICE_KEY_FIELD_UNSET,
     enabled: object = _VOICE_KEY_FIELD_UNSET,
     short_press_resend: object = _VOICE_KEY_FIELD_UNSET,
+    toggle_mode: object = _VOICE_KEY_FIELD_UNSET,
     gain_steps: object = _VOICE_KEY_FIELD_UNSET,
     gain_auto: object = _VOICE_KEY_FIELD_UNSET,
     tsf_switch: object = _VOICE_KEY_FIELD_UNSET,
@@ -1206,28 +1303,25 @@ def update_voice_key_config(
         return dict(config_data)
     if name is not _VOICE_KEY_FIELD_UNSET:
         target["name"] = _normalize_voice_key_name(name)
-    if hotkey is not _VOICE_KEY_FIELD_UNSET and (force or not is_locked_plugin_id(target.get("plugin"))):
+    managed = is_shortcut_managed_plugin_id(target.get("plugin"))
+    if hotkey is not _VOICE_KEY_FIELD_UNSET and (force or not managed):
         target["hotkey"] = _normalize_hotkey_text(hotkey)
     if enabled is not _VOICE_KEY_FIELD_UNSET:
         target["enabled"] = bool(enabled)
-    # 插件键的快捷键由插件接管，短按延迟发送对它没有意义，所以不写入。
-    if short_press_resend is not _VOICE_KEY_FIELD_UNSET and not is_locked_plugin_id(
-        target.get("plugin")
-    ):
+    # 插件键的快捷键由插件接管，短按延迟发送与切换模式对它没有意义，所以不写入。
+    if short_press_resend is not _VOICE_KEY_FIELD_UNSET and not managed:
         target["short_press_resend"] = bool(short_press_resend)
+    if toggle_mode is not _VOICE_KEY_FIELD_UNSET and not managed:
+        target["toggle_mode"] = bool(toggle_mode)
     # 录音增益对每一条语音键都有效，插件键也能单独调。
     if gain_steps is not _VOICE_KEY_FIELD_UNSET:
         target["gain_steps"] = _clamp_gain_steps(gain_steps)
     if gain_auto is not _VOICE_KEY_FIELD_UNSET:
         target["gain_auto"] = bool(gain_auto)
     # TSF 切换和延迟发送一样只对非插件语音键有意义：插件项一律不写入。
-    if tsf_switch is not _VOICE_KEY_FIELD_UNSET and not is_locked_plugin_id(
-        target.get("plugin")
-    ):
+    if tsf_switch is not _VOICE_KEY_FIELD_UNSET and not managed:
         target["tsf_switch"] = bool(tsf_switch)
-    if tsf_profile is not _VOICE_KEY_FIELD_UNSET and not is_locked_plugin_id(
-        target.get("plugin")
-    ):
+    if tsf_profile is not _VOICE_KEY_FIELD_UNSET and not managed:
         target["tsf_profile"] = _normalize_tsf_profile(tsf_profile)
     # 徽章（单字/图标/颜色/底色）对每条语音键都开放，插件键也能改。
     if badge_text is not _VOICE_KEY_FIELD_UNSET:
@@ -1302,6 +1396,79 @@ def ensure_openmexia_voice_key(
         )
     )
     return _with_voice_key_configs(config_data, entries), slot
+
+
+def _direct_asr_voice_key_slot(
+    config_data: Dict[str, Any], plugin_id: str
+) -> Optional[int]:
+    for entry in voice_key_configs(config_data):
+        if _normalize_plugin_id(entry.get("plugin")) == plugin_id:
+            return int(entry["id"])
+    return None
+
+
+def local_asr_voice_key_slot(config_data: Dict[str, Any]) -> Optional[int]:
+    """The id of the built-in offline direct-typing voice key, or ``None``."""
+
+    return _direct_asr_voice_key_slot(config_data, VOICE_KEY_PLUGIN_LOCAL_ASR)
+
+
+def cloud_asr_voice_key_slot(config_data: Dict[str, Any]) -> Optional[int]:
+    """The id of the built-in cloud AI direct-typing voice key, or ``None``."""
+
+    return _direct_asr_voice_key_slot(config_data, VOICE_KEY_PLUGIN_CLOUD_ASR)
+
+
+def _ensure_direct_asr_voice_key(
+    config_data: Dict[str, Any], *, plugin_id: str, name: str
+) -> Tuple[Dict[str, Any], Optional[int]]:
+    from . import key_mapping
+
+    existing = _direct_asr_voice_key_slot(config_data, plugin_id)
+    if existing is not None:
+        return dict(config_data), existing
+    entries = voice_key_configs(config_data)
+    if len(entries) >= key_mapping.MAX_VOICE_SLOTS:
+        return dict(config_data), None
+    slot = max((entry["id"] for entry in entries), default=1) + 1
+    entries.append(
+        _default_voice_key_config(
+            slot=slot,
+            name=_normalize_voice_key_name(name),
+            plugin=plugin_id,
+        )
+    )
+    return _with_voice_key_configs(config_data, entries), slot
+
+
+def ensure_local_asr_voice_key(
+    config_data: Dict[str, Any], *, name: str = "離線繁中語音"
+) -> Tuple[Dict[str, Any], Optional[int]]:
+    """Ensure a built-in offline direct voice typing key exists."""
+
+    return _ensure_direct_asr_voice_key(
+        config_data, plugin_id=VOICE_KEY_PLUGIN_LOCAL_ASR, name=name
+    )
+
+
+def ensure_cloud_asr_voice_key(
+    config_data: Dict[str, Any], *, name: str = "雲端AI繁中語音"
+) -> Tuple[Dict[str, Any], Optional[int]]:
+    """Ensure a built-in cloud AI direct voice typing key exists."""
+
+    return _ensure_direct_asr_voice_key(
+        config_data, plugin_id=VOICE_KEY_PLUGIN_CLOUD_ASR, name=name
+    )
+
+
+def set_voice_key_config_toggle_mode(
+    config_data: Dict[str, Any], slot: int, enabled: bool
+) -> Dict[str, Any]:
+    """Return a copy with one voice key's toggle-mode (Win+H) flag updated."""
+
+    return update_voice_key_config(
+        config_data, int(slot), toggle_mode=bool(enabled)
+    )
 
 
 def remove_voice_key_config(
@@ -1631,10 +1798,74 @@ def _normalize_desktop_behavior(config: Dict[str, Any]) -> None:
     if close_behavior not in VALID_CLOSE_BEHAVIORS:
         close_behavior = CLOSE_BEHAVIOR_HIDE_TO_TRAY
     config["close_behavior"] = close_behavior
+
+    from . import cloud_asr, i18n, text_injector_windows
+
+    config["ui_language"] = i18n.normalize_locale(config.get("ui_language"))
+    config["asr_output_script"] = cloud_asr.normalize_output_script(
+        config.get("asr_output_script")
+    )
+    config["direct_text_input_mode"] = text_injector_windows.normalize_input_mode(
+        config.get("direct_text_input_mode")
+    )
+    config["voice_edit_last_enabled"] = bool(
+        config.get("voice_edit_last_enabled", True)
+    )
+    config["cloud_asr_provider"] = cloud_asr.normalize_provider(
+        config.get("cloud_asr_provider")
+    )
+    model_raw = config.get("cloud_asr_model", "")
+    config["cloud_asr_model"] = (
+        model_raw.strip()[:128] if isinstance(model_raw, str) else ""
+    )
+    endpoint_raw = config.get("cloud_asr_endpoint", "")
+    config["cloud_asr_endpoint"] = (
+        endpoint_raw.strip()[:512] if isinstance(endpoint_raw, str) else ""
+    )
     config["schema_version"] = SCHEMA_VERSION
 
 
-def default_key_bindings(profile: str = "xiaomi-rc003") -> Dict[str, Any]:
+def ui_language(config_data: Dict[str, Any]) -> str:
+    from . import i18n
+
+    return i18n.normalize_locale(config_data.get("ui_language"))
+
+
+def asr_output_script(config_data: Dict[str, Any]) -> str:
+    from . import cloud_asr
+
+    return cloud_asr.normalize_output_script(config_data.get("asr_output_script"))
+
+
+def direct_text_input_mode(config_data: Dict[str, Any]) -> str:
+    from . import text_injector_windows
+
+    return text_injector_windows.normalize_input_mode(
+        config_data.get("direct_text_input_mode")
+    )
+
+
+def voice_edit_last_enabled(config_data: Dict[str, Any]) -> bool:
+    return bool(config_data.get("voice_edit_last_enabled", True))
+
+
+def cloud_asr_provider(config_data: Dict[str, Any]) -> str:
+    from . import cloud_asr
+
+    return cloud_asr.normalize_provider(config_data.get("cloud_asr_provider"))
+
+
+def cloud_asr_model(config_data: Dict[str, Any]) -> str:
+    value = config_data.get("cloud_asr_model", "")
+    return value.strip()[:128] if isinstance(value, str) else ""
+
+
+def cloud_asr_endpoint(config_data: Dict[str, Any]) -> str:
+    value = config_data.get("cloud_asr_endpoint", "")
+    return value.strip()[:512] if isinstance(value, str) else ""
+
+
+def default_key_bindings(profile: str = "chromecast-remote") -> Dict[str, Any]:
     # Imported lazily to avoid a hard import-order dependency between the two
     # modules at package-load time.
     from . import key_mapping, remote_layout
@@ -1672,8 +1903,11 @@ def load_key_bindings(path: Path) -> Dict[str, Any]:
 
 
 def _load_key_bindings_for_selection(path: Path, selected: dict) -> Dict[str, Any]:
-    from . import remote_settings, remote_selection
-    profile = remote_selection.active_profile(selected) or remote_selection.RC003_PROFILE
+    from . import device_catalog, remote_settings, remote_selection
+    profile = (
+        remote_selection.active_profile(selected)
+        or device_catalog.normalize_device_id(selected.get("selected_device_profile"))
+    )
     bindings = default_key_bindings(profile)
     if path.is_file():
         with path.open("r", encoding="utf-8-sig") as handle:
@@ -2065,7 +2299,7 @@ def _without_runtime_only_keys(data: Dict[str, Any]) -> Dict[str, Any]:
 
 def _assert_settings_writable(data: dict) -> None:
     if data.get(RUNTIME_READ_ONLY_KEY):
-        raise ConfigReadOnlyError("配置读取异常，原文件已保留；修复后请重新打开MoteDeck。")
+        raise ConfigReadOnlyError("配置读取异常，原文件已保留；修复后请重新打开響。")
 
 
 def _save_bytes_atomic(path: Path, content: bytes) -> None:

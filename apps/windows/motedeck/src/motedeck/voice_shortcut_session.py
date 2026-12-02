@@ -55,6 +55,9 @@ class VoiceShortcutSession:
         # to use the same one, otherwise an Interception key-down would be
         # released through SendInput and stay stuck.
         self.pending_inject_mode: Optional[str] = None
+        # Toggle shortcuts such as Windows Voice Typing (Win+H) expect a tap on
+        # press to start dictation and a second tap on release to stop it.
+        self.pending_toggle_mode: bool = False
         self.retry_timer: Optional[object] = None
         self.retry_token: Optional[object] = None
         self.retry_delay = (
@@ -88,6 +91,7 @@ class VoiceShortcutSession:
         voice_slot: Optional[int] = None,
         inject_mode: Optional[str] = None,
         require_tracked_hold: bool = True,
+        toggle_mode: bool = False,
     ) -> bool:
         backend = backend_override or self.services.configured_backend()
         tokens = tokens_override or self.recorded_tokens()
@@ -98,6 +102,8 @@ class VoiceShortcutSession:
             # The release must go out on the same injection mode the press used.
             if inject_mode is None:
                 inject_mode = self.pending_inject_mode
+            if self.pending_toggle_mode:
+                toggle_mode = True
         trace_context = {
             **self.trace.current_context(),
             "action": str(action.value),
@@ -119,17 +125,36 @@ class VoiceShortcutSession:
                 self.pending_tokens = tokens
                 self.pending_backend = backend
                 self.pending_inject_mode = inject_mode
-            self.send_action(
-                action, tokens, inject_mode, require_tracked_hold=require_tracked_hold
-            )
+                self.pending_toggle_mode = bool(toggle_mode)
+            if toggle_mode:
+                # Toggle mode (e.g. Windows Win+H): emit a clean tap (down + up)
+                # both when starting and when ending the voice hold.
+                self.send_action(
+                    voice_controller.VoiceHostAction.KEY_DOWN,
+                    tokens,
+                    inject_mode,
+                    require_tracked_hold=False,
+                )
+                self.send_action(
+                    voice_controller.VoiceHostAction.KEY_UP,
+                    tokens,
+                    inject_mode,
+                    require_tracked_hold=False,
+                )
+            else:
+                self.send_action(
+                    action, tokens, inject_mode, require_tracked_hold=require_tracked_hold
+                )
             if action == voice_controller.VoiceHostAction.KEY_DOWN:
                 self.active_backend = backend
-                self._start_hold_repeat_locked()
+                if not toggle_mode:
+                    self._start_hold_repeat_locked()
                 self._start_mute_guard_polling_locked()
             if action == voice_controller.VoiceHostAction.KEY_UP:
                 self.pending_tokens = None
                 self.pending_backend = None
                 self.pending_inject_mode = None
+                self.pending_toggle_mode = False
                 self.active_backend = None
                 self.services.resume_tracking()
             return True
@@ -140,6 +165,7 @@ class VoiceShortcutSession:
                 self.pending_tokens = None
                 self.pending_backend = None
                 self.pending_inject_mode = None
+                self.pending_toggle_mode = False
                 self.active_backend = None
             self.logger.info("voice hotkey action skipped: no usable voice input backend")
             return False
@@ -161,6 +187,7 @@ class VoiceShortcutSession:
                 self.pending_tokens = None
                 self.pending_backend = None
                 self.pending_inject_mode = None
+                self.pending_toggle_mode = False
                 self.active_backend = None
             self.logger.exception("voice hotkey action failed to fully deliver")
             return False

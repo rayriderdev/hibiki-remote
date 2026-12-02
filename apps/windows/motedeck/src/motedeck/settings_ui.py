@@ -52,6 +52,67 @@ _OPEN_APPLICATION_DISPLAY = f"打开{product_identity.DISPLAY_NAME}"
 _LAUNCH_APPLICATION_DISPLAY = "启动应用"
 _LAUNCH_APPLICATION_PREFIX = _LAUNCH_APPLICATION_DISPLAY + "："
 
+# 可編輯「鍵盤巨集」動作的顯示文字：未選巨集時顯示「键盘宏」，選定後顯示「键盘宏：<名稱>」。
+_KEYBOARD_MACRO_DISPLAY = "键盘宏"
+_KEYBOARD_MACRO_PREFIX = _KEYBOARD_MACRO_DISPLAY + "："
+_KEYBOARD_MACRO_LABELS: Dict[str, str] = {}
+_KEYBOARD_MACRO_ID_BY_LABEL: Dict[str, str] = {}
+
+
+def set_keyboard_macro_labels(labels: Dict[str, str]) -> None:
+    """Register macro_id -> display name pairs for button mapping UI round-trips."""
+
+    global _KEYBOARD_MACRO_LABELS, _KEYBOARD_MACRO_ID_BY_LABEL
+    cleaned: Dict[str, str] = {}
+    by_label: Dict[str, str] = {}
+    for raw_id, raw_name in (labels or {}).items():
+        macro_id = str(raw_id or "").strip()
+        name = str(raw_name or "").strip()
+        if not macro_id:
+            continue
+        cleaned[macro_id] = name or macro_id
+        if name and name not in by_label:
+            by_label[name] = macro_id
+    _KEYBOARD_MACRO_LABELS = cleaned
+    _KEYBOARD_MACRO_ID_BY_LABEL = by_label
+
+
+def keyboard_macro_text(macro_id: object, name: object = "") -> str:
+    """Return UI text for a KEYBOARD_MACRO action (``键盘宏`` or ``键盘宏：<name>``)."""
+
+    cleaned_id = str(macro_id or "").strip()
+    if not cleaned_id:
+        return _KEYBOARD_MACRO_DISPLAY
+    resolved_name = str(name or "").strip() or _KEYBOARD_MACRO_LABELS.get(cleaned_id, "")
+    return f"{_KEYBOARD_MACRO_PREFIX}{resolved_name or cleaned_id}"
+
+
+def is_keyboard_macro_text(text: object) -> bool:
+    """Return whether ``text`` refers to the keyboard macro action."""
+
+    value = str(text or "").strip()
+    return value == _KEYBOARD_MACRO_DISPLAY or value.startswith(_KEYBOARD_MACRO_PREFIX)
+
+
+def keyboard_macro_id_for_text(text: object) -> str:
+    """Resolve the macro_id represented by ``键盘宏：<name or id>``, or ``""``."""
+
+    value = str(text or "").strip()
+    if not value.startswith(_KEYBOARD_MACRO_PREFIX):
+        return ""
+    suffix = value[len(_KEYBOARD_MACRO_PREFIX):].strip()
+    if not suffix:
+        return ""
+    if suffix in _KEYBOARD_MACRO_LABELS:
+        return suffix
+    mapped = _KEYBOARD_MACRO_ID_BY_LABEL.get(suffix)
+    if mapped:
+        return mapped
+    try:
+        return key_mapping.normalize_macro_id(suffix)
+    except (TypeError, ValueError):
+        return ""
+
 
 def application_launch_text(target: object) -> str:
     """返回「启动应用」动作在界面上显示、并在存档里往返的文本。"""
@@ -108,9 +169,12 @@ _REFERENCE_ACTION_LABELS: Dict[key_mapping.ActionKind, str] = {
     key_mapping.ActionKind.MOUSE_X1_CLICK: "鼠标 X1 单击",
     key_mapping.ActionKind.MOUSE_X2_CLICK: "鼠标 X2 单击",
     key_mapping.ActionKind.VOICE_MODE_CYCLE: "语音模式切换",
+    key_mapping.ActionKind.VOICE_EDIT_LAST: "语音修改上一句",
+    key_mapping.ActionKind.TEXT_SELECTION_TOGGLE: "文字选取模式",
     key_mapping.ActionKind.ELEMENT_NAVIGATION_TOGGLE: "元素导航开关",
     key_mapping.ActionKind.OPEN_REMOTE_MIC: _OPEN_APPLICATION_DISPLAY,
     key_mapping.ActionKind.OPEN_APPLICATION: _LAUNCH_APPLICATION_DISPLAY,
+    key_mapping.ActionKind.KEYBOARD_MACRO: _KEYBOARD_MACRO_DISPLAY,
     key_mapping.ActionKind.OPEN_CODEX: "打开 Codex",
     key_mapping.ActionKind.OPEN_CLAUDE: "打开 Claude",
     key_mapping.ActionKind.OPEN_CMUX: "打开 cmux 终端",
@@ -157,9 +221,10 @@ ACTION_OPTION_GROUPS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
         "按键操作",
         (
             "Escape", "回车", "退格", "方向上", "方向下", "方向左", "方向右",
-            "tab", "space", "f5",
+            "文字选取模式", "tab", "space", "f5",
         ),
     ),
+    ("键盘宏", (_KEYBOARD_MACRO_DISPLAY,)),
     (
         "鼠标操作",
         (
@@ -175,7 +240,7 @@ ACTION_OPTION_GROUPS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
             "系统静音", "播放 / 暂停",
         ),
     ),
-    ("语音", ("语音模式切换",)),
+    ("语音", ("语音模式切换", "语音修改上一句")),
     # 只有一个通用入口：具体启动哪个程序在按键弹窗里用「选择应用」指定。
     ("应用", (_LAUNCH_APPLICATION_DISPLAY,)),
     ("其他", ("禁用",)),
@@ -382,6 +447,22 @@ def is_voice_mode_cycle_display(text: str) -> bool:
     ]
 
 
+def is_voice_edit_last_display(text: str) -> bool:
+    """True when the dropdown text is the “语音修改上一句” label."""
+
+    return str(text).strip() == _REFERENCE_ACTION_LABELS[
+        key_mapping.ActionKind.VOICE_EDIT_LAST
+    ]
+
+
+def is_text_selection_toggle_display(text: str) -> bool:
+    """True when the dropdown text is the “文字选取模式” label."""
+
+    return str(text).strip() == _REFERENCE_ACTION_LABELS[
+        key_mapping.ActionKind.TEXT_SELECTION_TOGGLE
+    ]
+
+
 def _action_to_display(action: key_mapping.ButtonAction) -> str:
     if action.kind == key_mapping.ActionKind.KEY_COMBO and action.keys in (("pageup",), ("page_up",)):
         return "PageUp"
@@ -412,6 +493,8 @@ def _action_to_display(action: key_mapping.ButtonAction) -> str:
         return " · ".join(part for part in (action.device, action.op) if part)
     if action.kind == key_mapping.ActionKind.OPEN_APPLICATION:
         return application_launch_text(action.target)
+    if action.kind == key_mapping.ActionKind.KEYBOARD_MACRO:
+        return keyboard_macro_text(action.macro)
     reference_label = _REFERENCE_ACTION_LABELS.get(action.kind)
     if reference_label is not None:
         return reference_label
@@ -474,6 +557,11 @@ def _display_to_action(text: str) -> key_mapping.ButtonAction:
         return key_mapping.ButtonAction(
             key_mapping.ActionKind.OPEN_APPLICATION,
             target=application_target_for_launch_text(text),
+        )
+    if is_keyboard_macro_text(text):
+        return key_mapping.ButtonAction(
+            key_mapping.ActionKind.KEYBOARD_MACRO,
+            macro=keyboard_macro_id_for_text(text),
         )
     reference_kind = _REFERENCE_ACTION_KINDS_BY_LABEL.get(text)
     if reference_kind is None:
@@ -624,6 +712,13 @@ def _validated_button_action(
         raise SettingsValidationError(
             button_id, f"{trigger_label}：请先选择要启动的应用程序"
         )
+    if (
+        action.kind == key_mapping.ActionKind.KEYBOARD_MACRO
+        and not action.macro
+    ):
+        raise SettingsValidationError(
+            button_id, f"{trigger_label}：请先选择或新建一个键盘宏"
+        )
     if key_mapping.is_voice_action(action):
         if trigger != key_mapping.ButtonTrigger.SINGLE_CLICK.value:
             raise SettingsValidationError(
@@ -656,8 +751,12 @@ def _ensure_winuhid_supports(
         return
     if action.kind == key_mapping.ActionKind.DISABLED:
         return
-    if action.kind == key_mapping.ActionKind.VOICE_MODE_CYCLE:
-        # 语音模式切换由应用自己处理，不经过任何注入后端。
+    if action.kind in {
+        key_mapping.ActionKind.VOICE_MODE_CYCLE,
+        key_mapping.ActionKind.VOICE_EDIT_LAST,
+        key_mapping.ActionKind.TEXT_SELECTION_TOGGLE,
+    }:
+        # 语音模式切换、语音修改上一句与文字选取模式由应用自己处理，不经过任何注入后端。
         return
     if injection_backend.action_supported_by_winuhid(action):
         return
@@ -696,8 +795,12 @@ def _ensure_interception_supports(
         return
     if action.kind == key_mapping.ActionKind.DISABLED:
         return
-    if action.kind == key_mapping.ActionKind.VOICE_MODE_CYCLE:
-        # 语音模式切换由应用自己处理，不经过任何注入后端。
+    if action.kind in {
+        key_mapping.ActionKind.VOICE_MODE_CYCLE,
+        key_mapping.ActionKind.VOICE_EDIT_LAST,
+        key_mapping.ActionKind.TEXT_SELECTION_TOGGLE,
+    }:
+        # 语音模式切换、语音修改上一句与文字选取模式由应用自己处理，不经过任何注入后端。
         return
     if injection_backend.action_supported_by_interception(action):
         return

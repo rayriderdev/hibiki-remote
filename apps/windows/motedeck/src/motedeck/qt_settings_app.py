@@ -125,6 +125,7 @@ from . import (
     hid_elevation_windows,
     hotkey,
     hotkey_capture_windows,
+    i18n,
     key_detection_bridge,
     key_mapping,
     local_asr,
@@ -169,6 +170,7 @@ OPENMEXIA_DOWNLOAD_URL = "https://github.com/HZDavy/OpenMexia/releases"
 WETYPE_WEBSITE_URL = "https://z.weixin.qq.com/"
 DOUBAO_WEBSITE_URL = "https://shurufa.doubao.com/pc"
 CHATTERFLY_WEBSITE_URL = "https://chatterfly.tencent.com/"
+WISPR_FLOW_WEBSITE_URL = "https://wisprflow.ai/"
 # 语音页「语音键设置教程」入口，指向帮助站点的语音输入页。
 VOICE_KEY_TUTORIAL_URL = f"{application_update.WEBSITE_URL}help/voice/"
 # 设备页「软件协助」里的帮助入口，指向帮助站点首页。
@@ -196,6 +198,9 @@ _SECONDARY_ACTION_OPTIONS: List[str] = list(
 # 只有“使用其他按键切换模式”打开后，动作下拉里才出现这一项。
 _VOICE_MODE_CYCLE_LABEL = settings_ui._REFERENCE_ACTION_LABELS[
     key_mapping.ActionKind.VOICE_MODE_CYCLE
+]
+_VOICE_EDIT_LAST_LABEL = settings_ui._REFERENCE_ACTION_LABELS[
+    key_mapping.ActionKind.VOICE_EDIT_LAST
 ]
 
 
@@ -237,6 +242,12 @@ def _apply_application_identity(app) -> None:
     set_application_name = getattr(app, "setApplicationName", None)
     if callable(set_application_name):
         set_application_name(product_identity.DISPLAY_NAME)
+    set_org_name = getattr(app, "setOrganizationName", None)
+    if callable(set_org_name):
+        set_org_name(product_identity.WINDOWS_INTERNAL_NAME)
+    set_org_domain = getattr(app, "setOrganizationDomain", None)
+    if callable(set_org_domain):
+        set_org_domain("motedeck.local")
 
 
 _UI_LATIN_FAMILIES = (
@@ -246,27 +257,29 @@ _UI_LATIN_FAMILIES = (
     "Cascadia Mono",
     "Consolas",
 )
-_UI_CJK_FALLBACKS = ["Microsoft YaHei UI", "Microsoft YaHei"]
+_UI_CJK_FALLBACKS = ["Microsoft JhengHei UI", "Microsoft JhengHei", "Microsoft YaHei UI", "Microsoft YaHei"]
 
 
-def _apply_ui_font_fallbacks(app) -> None:
+def _apply_ui_font_fallbacks(app, locale: Optional[str] = None) -> None:
     """Segoe UI has no CJK glyphs; without an explicit substitution Qt falls
-    back to SimSun. Map every Latin UI family the QML uses to YaHei UI so
-    Chinese text matches the design (font-family: Segoe UI, Microsoft YaHei UI).
+    back to SimSun. Map every Latin UI family to JhengHei UI (zh_TW) or
+    YaHei UI (zh_CN) so Traditional and Simplified Chinese glyphs match Windows.
     """
 
     try:
         from PySide6.QtGui import QFont
     except ImportError:
         return
+    fallbacks = i18n.cjk_font_fallbacks(locale)
     for family in _UI_LATIN_FAMILIES:
-        QFont.insertSubstitutions(family, _UI_CJK_FALLBACKS)
+        QFont.removeSubstitutions(family)
+        QFont.insertSubstitutions(family, fallbacks)
     get_font = getattr(app, "font", None)
     set_font = getattr(app, "setFont", None)
     if not (callable(get_font) and callable(set_font)):
         return
     font = QFont(get_font())
-    font.setFamilies(["Segoe UI Variable Text", "Segoe UI", *_UI_CJK_FALLBACKS])
+    font.setFamilies(["Segoe UI Variable Text", "Segoe UI", *fallbacks])
     set_font(font)
 
 
@@ -425,6 +438,11 @@ CHATTERFLY_VOICE_KEY_NAMES = (
     "Chatterfly指令模式",
     "Chatterfly翻译",
 )
+# 台灣快速設定預設語音鍵名稱。
+WINDOWS_VOICE_TYPING_KEY_NAME = "Windows 語音輸入"
+LOCAL_ASR_VOICE_KEY_NAME = "離線繁中語音"
+CLOUD_ASR_VOICE_KEY_NAME = "雲端AI繁中語音"
+WISPR_FLOW_VOICE_KEY_NAME = "Wispr Flow 語音"
 
 
 @dataclass(frozen=True)
@@ -733,16 +751,20 @@ _renderer_preference_applied = False
 
 
 def _prefer_opengl_renderer() -> None:
-    """Windows 的 D3D11 flip-model 交换链在拉伸窗口时会先露出纯黑的新区域
-    （GDI 擦除/窗口类背景画刷都无效），OpenGL 后端不会。只在确实能创建
-    OpenGL 3.2 上下文时才切换，避免在没有桌面 OpenGL 的机器（远程桌面、
-    部分虚拟机）上得到一扇黑窗。必须在第一个 QQuickWindow 之前调用。
+    """Opt-in OpenGL renderer probe.
+
+    The settings window is fixed-size (non-resizable), so Qt 6's native
+    Windows Direct3D 11 backend renders cleanly without resize flicker,
+    whereas ``QOffscreenSurface.create()`` can deadlock on some Windows GPU
+    drivers or remote sessions. Set ``MOTEDECK_PREFER_OPENGL=1`` to opt in.
     """
 
     global _renderer_preference_applied
     if _renderer_preference_applied or sys.platform != "win32":
         return
     _renderer_preference_applied = True
+    if os.environ.get("MOTEDECK_PREFER_OPENGL", "").strip() != "1":
+        return
     try:
         from PySide6.QtGui import QOffscreenSurface, QOpenGLContext, QSurfaceFormat
         from PySide6.QtQuick import QQuickWindow, QSGRendererInterface
@@ -879,7 +901,6 @@ def run_settings_window(
 
     app = QGuiApplication.instance() or QGuiApplication(sys.argv)
     _apply_application_identity(app)
-    _apply_ui_font_fallbacks(app)
     _prefer_opengl_renderer()
     set_quit_on_last_window_closed = getattr(
         app, "setQuitOnLastWindowClosed", None
@@ -893,6 +914,13 @@ def run_settings_window(
         start_hidden=start_hidden,
         start_bridge=start_bridge,
     )
+    i18n.set_locale(controller.uiLanguage)
+    _apply_ui_font_fallbacks(app, controller.uiLanguage)
+    translator = i18n.create_qt_translator(app)
+    if translator is not None:
+        install_translator = getattr(app, "installTranslator", None)
+        if callable(install_translator):
+            install_translator(translator)
     _connect_application_exit(app, controller)
 
     root_window = None
@@ -961,6 +989,16 @@ def run_settings_window(
         engine = QQmlApplicationEngine()
         qml_dir = _qml_directory()
         engine.addImportPath(str(qml_dir))
+
+        def on_ui_language_changed() -> None:
+            # Do NOT mutate QFont global substitutions while Qt Quick's GPU
+            # glyph atlas is live (that causes cached glyph indices to map to
+            # wrong characters in Labels without re-shaping). Retranslate only.
+            retranslate = getattr(engine, "retranslate", None)
+            if callable(retranslate):
+                retranslate()
+
+        controller.uiLanguageChanged.connect(on_ui_language_changed)
 
         main_qml = qml_dir / "main.qml"
         engine.load(QUrl.fromLocalFile(str(main_qml)))

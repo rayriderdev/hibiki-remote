@@ -108,6 +108,33 @@ def _symbol_cache() -> Path:
     return Path(root) / "RemoteMic" / "HidSymbols"
 
 
+def _download_pdb_via_truststore(url: str, temporary: Path) -> bool:
+    """Fallback PDB download via Windows OS trust store when curl fails."""
+
+    import ssl
+    import urllib.error
+    import urllib.request
+
+    try:
+        import truststore  # type: ignore[import-not-found]
+
+        context = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    except Exception:  # noqa: BLE001
+        context = None
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "Microsoft-Symbol-Server/10.0"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15, context=context) as resp:
+            data = resp.read(2_097_153)
+        if not (100_000 <= len(data) <= 2_097_152):
+            return False
+        temporary.write_bytes(data)
+        return True
+    except (urllib.error.URLError, OSError, TimeoutError):
+        return False
+
+
 def _ensure_pdb(module: Path) -> Path:
     name, index = _pdb_identity(module)
     target = _symbol_cache() / name / index / name
@@ -117,13 +144,37 @@ def _ensure_pdb(module: Path) -> Path:
     temporary = target.with_name(f"{name}.{os.getpid()}.{threading.get_ident()}.tmp")
     url = f"https://msdl.microsoft.com/download/symbols/{name}/{index}/{name}"
     curl = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "curl.exe"
+    base_args = [
+        str(curl), "--fail", "--location", "--silent", "--show-error",
+        "--max-time", "15", "--max-filesize", "2097152",
+        "--output", str(temporary), url,
+    ]
     try:
-        result = subprocess.run(
-            [str(curl), "--fail", "--location", "--silent", "--show-error", "--max-time", "15",
-             "--max-filesize", "2097152", "--output", str(temporary), url],
-            capture_output=True, timeout=18, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        if result.returncode or not temporary.is_file() or not 100_000 <= temporary.stat().st_size <= 2_097_152:
+        downloaded = False
+        # Retry with --ssl-no-revoke when Windows Schannel fails CRL lookup
+        # (exit code 35 / CRYPT_E_NO_REVOCATION_CHECK on restricted networks).
+        for extra in ([], ["--ssl-no-revoke"]):
+            temporary.unlink(missing_ok=True)
+            cmd = [base_args[0], *extra, *base_args[1:]]
+            result = subprocess.run(
+                cmd,
+                capture_output=True,
+                timeout=18,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            if (
+                result.returncode == 0
+                and temporary.is_file()
+                and 100_000 <= temporary.stat().st_size <= 2_097_152
+            ):
+                downloaded = True
+                break
+            if result.returncode != 35:
+                break
+        if not downloaded:
+            temporary.unlink(missing_ok=True)
+            downloaded = _download_pdb_via_truststore(url, temporary)
+        if not downloaded or not temporary.is_file() or not 100_000 <= temporary.stat().st_size <= 2_097_152:
             raise TapError("hid_symbol_unavailable")
         if not temporary.read_bytes()[:32].startswith(b"Microsoft C/C++ MSF 7.00"):
             raise TapError("hid_symbol_unavailable")

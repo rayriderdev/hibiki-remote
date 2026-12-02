@@ -12,12 +12,12 @@ from pathlib import Path, PurePath
 from typing import Any
 
 
-DISPLAY_NAME = "MoteDeck"
-WINDOWS_PRODUCT_NAME = DISPLAY_NAME
+DISPLAY_NAME = "響"
+WINDOWS_PRODUCT_NAME = "MoteDeck"
 # Older releases shipped as ``MiOpention+ win版``, ``MiOpention+`` and
 # ``MiOpention``. Startup entries and helper lookups must keep recognising
 # them so an upgrade does not strand an installed旧版.
-LEGACY_WINDOWS_PRODUCT_NAMES = ("MiOpention", "MiOpention+ win版", "MiOpention+")
+LEGACY_WINDOWS_PRODUCT_NAMES = ("MoteDeck", "MiOpention", "MiOpention+ win版", "MiOpention+")
 LEGACY_WINDOWS_EXECUTABLE_NAME = "RemoteMicRC003.exe"
 WINDOWS_RUNTIME_DIRECTORY_NAME = "app"
 WINDOWS_DOCUMENTATION_DIRECTORY_NAME = "docs"
@@ -57,7 +57,7 @@ def validate_version(version: str) -> str:
 
 
 def windows_presentation_label(version: str) -> str:
-    return f"{WINDOWS_PRODUCT_NAME} {validate_version(version)}"
+    return f"{DISPLAY_NAME} {validate_version(version)}"
 
 
 def windows_executable_name(version: str) -> str:
@@ -79,7 +79,7 @@ def windows_executable_stem(version: str) -> str:
 
 
 def windows_portable_folder_name(version: str) -> str:
-    return windows_presentation_label(version)
+    return f"{WINDOWS_PRODUCT_NAME} {validate_version(version)}"
 
 
 def windows_fixed_file_version(version: str) -> tuple[int, int, int, int]:

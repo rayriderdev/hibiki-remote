@@ -163,3 +163,23 @@ def find_window_icon(classic: bool = False) -> Optional[Path]:
         if candidate.is_file():
             return candidate
     return None
+
+
+def _local_voice_help_candidates() -> Iterator[Path]:
+    frozen_root = getattr(sys, "_MEIPASS", None)
+    if frozen_root:
+        yield Path(frozen_root) / "help" / "voice" / "index.html"
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        yield exe_dir / "docs" / "語音輸入說明書.html"
+        yield exe_dir / "docs" / "help" / "voice" / "index.html"
+    yield _source_resource_root() / "docs" / "help" / "voice" / "index.html"
+
+
+def find_local_voice_help_html() -> Optional[Path]:
+    """Return the local Taiwan Traditional Chinese voice manual HTML if present."""
+
+    for candidate in _local_voice_help_candidates():
+        if candidate.is_file():
+            return candidate
+    return None

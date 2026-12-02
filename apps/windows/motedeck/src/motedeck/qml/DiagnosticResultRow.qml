@@ -47,7 +47,7 @@ RowLayout {
         maximumLineCount: 1
         elide: Text.ElideRight
         wrapMode: Text.NoWrap
-        text: root.statusText + "：" + root.detailText
+        text: qsTr(root.statusText) + "：" + qsTr(root.detailText)
         HoverHandler { id: detailHover }
         CompactToolTip {
             tokens: root.tokens

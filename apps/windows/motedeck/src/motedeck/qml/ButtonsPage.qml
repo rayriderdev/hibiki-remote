@@ -26,6 +26,13 @@ Item {
             root.applyPickedApplication(process)
         }
     }
+    MacroEditorDialog {
+        id: macroEditorDialog
+        tokens: root.tokens
+        onMacroSelected: function(macroId) {
+            root.applyPickedMacro(macroId)
+        }
+    }
     // The application bar mirrors Logi Options+: the first chip is always the
     // global layout, the rest are the saved applications, then a "+" chip.
     readonly property var mappingChips: {
@@ -260,6 +267,8 @@ Item {
     // 「启动应用」选择应用的上下文：只回填用户点的那一行。
     property int appPickerRowIndex: -1
     property string appPickerTrigger: "single_click"
+    property int macroPickerRowIndex: -1
+    property string macroPickerTrigger: "single_click"
     readonly property var firstFocusItem: mappingAppsBar
     readonly property var lastFocusItem: driverManagerButton
     readonly property bool hasPendingEditorDraft:
@@ -351,12 +360,12 @@ Item {
     // 未设置的返回空串，由卡片统一显示灰色的「未设置」。
     function photoHoverText(bindingText, noteText) {
         const binding = (bindingText || "").trim()
-        if (binding.length === 0 || binding === qsTr("未设置"))
+        if (binding.length === 0 || binding === "未设置" || binding === qsTr("未设置"))
             return ""
         const note = (noteText || "").trim()
-        if (note.length > 0 && note !== qsTr("未命名"))
+        if (note.length > 0 && note !== "未命名" && note !== qsTr("未命名"))
             return note
-        return SettingsController.formatActionText(binding)
+        return qsTr(SettingsController.formatActionText(binding))
     }
 
     // 同一帧内的多次几何变化合并成一次重绘；连线画布尺寸固定，
@@ -615,6 +624,18 @@ Item {
         launchAppPickerDialog.close()
     }
 
+    function openMacroPicker(rowIndex, trigger, currentText) {
+        macroPickerRowIndex = rowIndex
+        macroPickerTrigger = trigger || "single_click"
+        macroEditorDialog.openPicker(
+            SettingsController.keyboardMacroIdFromText(currentText))
+    }
+
+    function applyPickedMacro(macroId) {
+        actionEditor.applyPickedMacro(
+            macroPickerRowIndex, macroPickerTrigger, macroId)
+    }
+
     Timer {
         interval: 100
         repeat: true
@@ -691,7 +712,7 @@ Item {
                 kind: noteKind
                 Layout.fillWidth: true
                 visible: text.length > 0
-                text: root.mappingBundleMessage
+                text: qsTr(root.mappingBundleMessage)
                 textFormat: Text.PlainText
                 wrapMode: Text.WrapAnywhere
             }
@@ -950,7 +971,7 @@ Item {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 visible: root.winuhidDriverMessage.length > 0
-                text: root.winuhidDriverMessage
+                text: qsTr(root.winuhidDriverMessage)
             }
 
             Rectangle {
@@ -1062,7 +1083,7 @@ Item {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     visible: !SettingsController.winuhidInstallerAvailable
-                    text: SettingsController.winuhidInstallerUnavailableReason
+                    text: qsTr(SettingsController.winuhidInstallerUnavailableReason)
                 }
             }
 
@@ -1140,7 +1161,7 @@ Item {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     visible: !SettingsController.interceptionInstallerAvailable
-                    text: SettingsController.interceptionInstallerUnavailableReason
+                    text: qsTr(SettingsController.interceptionInstallerUnavailableReason)
                 }
             }
         }
@@ -1202,13 +1223,13 @@ Item {
 
         FontMetrics {
             id: optionMetrics
-            font.family: tokens ? tokens.fontFamily : "Microsoft YaHei UI"
+            font.family: tokens ? tokens.fontFamily : (SettingsController.uiLanguage === "zh_CN" ? "Microsoft YaHei UI" : "Microsoft JhengHei UI")
             font.pixelSize: tokens ? tokens.fontSizeControl : 13
         }
 
         FontMetrics {
             id: groupMetrics
-            font.family: tokens ? tokens.fontFamily : "Microsoft YaHei UI"
+            font.family: tokens ? tokens.fontFamily : (SettingsController.uiLanguage === "zh_CN" ? "Microsoft YaHei UI" : "Microsoft JhengHei UI")
             font.pixelSize: tokens ? tokens.fontSizeTiny : 11
         }
 
@@ -1257,7 +1278,7 @@ Item {
             rightPadding: 7
             highlighted: editorCombo.highlightedIndex === index
             contentItem: Label {
-                text: SettingsController.formatActionText(String(modelData))
+                text: qsTr(SettingsController.formatActionText(String(modelData)))
                 color: tokens.textPrimary
                 font.family: tokens.fontFamily
                 font.pixelSize: tokens.fontSizeControl
@@ -1291,7 +1312,7 @@ Item {
                     anchors.rightMargin: 7
                     anchors.topMargin: 1
                     height: optionDelegate.groupHeaderHeight - 1
-                    text: optionDelegate.groupTitle
+                    text: qsTr(optionDelegate.groupTitle)
                     color: tokens.textSecondary
                     font.family: tokens.fontFamily
                     font.pixelSize: tokens.fontSizeTiny
@@ -1308,7 +1329,7 @@ Item {
                 height: optionDelegate.groupHeaderHeight
                 acceptedButtons: Qt.LeftButton
             }
-            Accessible.name: SettingsController.formatActionText(String(modelData))
+            Accessible.name: qsTr(SettingsController.formatActionText(String(modelData)))
         }
     }
 
@@ -1333,7 +1354,7 @@ Item {
         font.family: tokens.fontFamily
         font.pixelSize: tokens.fontSizeControl
         displayText: currentIndex >= 0 && currentIndex < model.length
-            ? String(model[currentIndex].label) : ""
+            ? qsTr(String(model[currentIndex].label)) : ""
 
         // 下拉列表宽度按最长选项自适应，长模式名不再被省略号截断。
         readonly property real popupIdealWidth: {
@@ -1346,14 +1367,14 @@ Item {
             for (let i = 0; i < injectCombo.count; ++i) {
                 const option = optionModel[i]
                 widest = Math.max(widest, optionMetrics.advanceWidth(
-                    option ? String(option.label) : ""))
+                    option ? qsTr(String(option.label)) : ""))
             }
             return widest
         }
 
         FontMetrics {
             id: optionMetrics
-            font.family: tokens ? tokens.fontFamily : "Microsoft YaHei UI"
+            font.family: tokens ? tokens.fontFamily : (SettingsController.uiLanguage === "zh_CN" ? "Microsoft YaHei UI" : "Microsoft JhengHei UI")
             font.pixelSize: tokens ? tokens.fontSizeControl : 13
         }
 
@@ -1392,7 +1413,7 @@ Item {
             highlighted: injectCombo.highlightedIndex === index
             contentItem: Label {
                 text: injectOptionDelegate.option
-                    ? String(injectOptionDelegate.option.label) : ""
+                    ? qsTr(String(injectOptionDelegate.option.label)) : ""
                 color: injectOptionDelegate.unavailable
                     ? tokens.disabledText : tokens.textPrimary
                 font.family: tokens.fontFamily
@@ -1448,7 +1469,7 @@ Item {
             }
         }
         readonly property string headerText: buttonName.length > 0
-            ? qsTr("编辑：") + buttonName
+            ? qsTr("编辑：") + qsTr(buttonName)
             : qsTr("编辑")
         title: headerText
         standardButtons: Dialog.NoButton
@@ -1556,6 +1577,7 @@ Item {
         // 双击/长按可以选「未设置」来清掉这一条手势。
         readonly property var actionSections: {
             const options = SettingsController.primaryActionOptionsFor(buttonId)
+            const savedMacros = SettingsController.keyboardMacros
             if (activeTrigger !== "single_click")
                 options.push("未设置")
             const sections = []
@@ -1569,6 +1591,14 @@ Item {
                     section = { "title": key, "items": [] }
                     byTitle[key] = section
                     sections.push(section)
+                }
+                if (option === "键盘宏") {
+                    for (let m = 0; m < savedMacros.length; ++m) {
+                        const macroText = SettingsController.keyboardMacroText(
+                            String(savedMacros[m].id || ""))
+                        if (macroText.length > 0)
+                            section.items.push(macroText)
+                    }
                 }
                 section.items.push(option)
             }
@@ -1600,6 +1630,11 @@ Item {
             if (SettingsController.isLaunchApplicationText(
                     SettingsController.formatActionText(option))) {
                 root.openApplicationPicker(rowIndex, activeTrigger, option)
+                return
+            }
+            // 「键盘宏」通用入口打开编辑器；已保存的具体宏直接绑定到当前手势。
+            if (String(option).trim() === "键盘宏") {
+                root.openMacroPicker(rowIndex, activeTrigger, activeText())
                 return
             }
             syncing = true
@@ -1856,6 +1891,21 @@ Item {
             if (!visible || targetRow !== rowIndex)
                 return
             const text = SettingsController.applicationLaunchText(process)
+            syncing = true
+            if (trigger === "single_click")
+                primaryText = text
+            else if (trigger === "double_click")
+                doubleText = text
+            else if (trigger === "long_press")
+                longText = text
+            syncing = false
+        }
+
+        // 「键盘宏」选中或新建宏后回填当前手势，落盘等「完成」。
+        function applyPickedMacro(targetRow, trigger, macroId) {
+            if (!visible || targetRow !== rowIndex)
+                return
+            const text = SettingsController.keyboardMacroText(macroId)
             syncing = true
             if (trigger === "single_click")
                 primaryText = text
@@ -2195,7 +2245,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 28
                             hoverEnabled: true
-                            Accessible.name: actionSection.sectionTitle
+                            Accessible.name: qsTr(actionSection.sectionTitle)
                             onClicked: actionEditor.toggleSection(
                                 actionSection.sectionTitle)
 
@@ -2206,7 +2256,7 @@ Item {
                                     tokens: root.tokens
                                     kind: bodyKind
                                     Layout.fillWidth: true
-                                    text: actionSection.sectionTitle
+                                    text: qsTr(actionSection.sectionTitle)
                                     font.weight: Font.Medium
                                 }
                                 DropDownIndicator {
@@ -2260,7 +2310,7 @@ Item {
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: 28
                                         hoverEnabled: true
-                                        Accessible.name: modelData
+                                        Accessible.name: qsTr(SettingsController.formatActionText(modelData))
                                         onClicked: actionEditor.applyOptionToActiveTrigger(
                                             modelData)
 
@@ -2271,7 +2321,7 @@ Item {
                                             rightPadding: 6
                                             elide: Text.ElideRight
                                             verticalAlignment: Text.AlignVCenter
-                                            text: SettingsController.formatActionText(modelData)
+                                            text: qsTr(SettingsController.formatActionText(modelData))
                                             font.weight: parent.current
                                                 ? Font.DemiBold : Font.Normal
                                         }
@@ -2313,7 +2363,7 @@ Item {
                 kind: noteKind
                 Layout.fillWidth: true
                 visible: text.length > 0
-                text: actionEditor.validationRequested ? actionEditor.validationError : ""
+                text: actionEditor.validationRequested ? qsTr(actionEditor.validationError) : ""
                 color: tokens.errorColor
                 wrapMode: Text.WordWrap
                 Accessible.name: text
@@ -3239,6 +3289,16 @@ Item {
                         verticalAlignment: Text.AlignVCenter
                     }
                 }
+                CompactButton {
+                    id: macroManagerButton
+                    objectName: "macroManagerButton"
+                    tokens: root.tokens
+                    compactMinimumWidth: tokens.buttonWidth4Chars
+                    flat: true
+                    text: qsTr("管理键盘宏…")
+                    Accessible.name: qsTr("管理键盘宏")
+                    onClicked: macroEditorDialog.openManager()
+                }
                 // 两种驱动统一收进二级弹窗里管理：装哪种、装几种、卸哪种都由用户决定。
                 CompactButton {
                     id: driverManagerButton
@@ -3298,7 +3358,7 @@ Item {
                 lineHeight: 1
                 verticalAlignment: Text.AlignVCenter
                 // 气泡是短提示，不带句尾句号
-                text: root.mappingMessage.replace(/。+$/, "")
+                text: qsTr(root.mappingMessage.replace(/。+$/, ""))
                 color: root.tokens.textSecondary
                 elide: Text.ElideRight
                 maximumLineCount: 1

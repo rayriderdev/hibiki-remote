@@ -83,8 +83,21 @@ CloseApplications=no
 RestartApplications=no
 
 [Languages]
-; 简体中文界面：官方 istrans 提供的语言文件（要求 Inno Setup 6.5.0+）。
+; 繁體中文（台灣）優先，並保留簡體中文語言選項（要求 Inno Setup 6.5.0+）。
+Name: "chinesetrad"; MessagesFile: "ChineseTraditional.isl"
 Name: "chinesesimp"; MessagesFile: "ChineseSimplified.isl"
+
+[CustomMessages]
+chinesetrad.CreateDesktopIcon=建立桌面捷徑
+chinesesimp.CreateDesktopIcon=创建桌面快捷方式
+chinesetrad.AdditionalTasks=附加工作:
+chinesesimp.AdditionalTasks=附加任务:
+chinesetrad.StopApp=停止
+chinesesimp.StopApp=停止
+chinesetrad.UninstallApp=解除安裝
+chinesesimp.UninstallApp=卸载
+chinesetrad.LaunchApp=立即執行
+chinesesimp.LaunchApp=立即运行
 
 [Files]
 ; Install the main executable last so the post-copy runtime check follows it
@@ -134,7 +147,7 @@ Type: files; Name: "{app}\.installing-previous.state"
 Type: files; Name: "{app}\{#AppExeName}.installing-previous"
 
 [Tasks]
-Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务:"
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalTasks}"
 ; Deliberately no "start on login" task here.
 
 [Icons]
@@ -142,8 +155,8 @@ Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: 
 ; window and notification-area icon; bridge startup remains controlled by
 ; the saved in-app option.
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\MoteDeck.ico"
-Name: "{group}\停止 {#AppName}"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\stop-app.ps1"" -AppPath ""{app}"" -ConfigRoot ""{localappdata}\{#AppFolder}"""; WorkingDir: "{app}"; Flags: runminimized
-Name: "{group}\卸载 {#AppName}"; Filename: "{uninstallexe}"
+Name: "{group}\{cm:StopApp} {#AppName}"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\stop-app.ps1"" -AppPath ""{app}"" -ConfigRoot ""{localappdata}\{#AppFolder}"""; WorkingDir: "{app}"; Flags: runminimized
+Name: "{group}\{cm:UninstallApp} {#AppName}"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\MoteDeck.ico"; Tasks: desktopicon
 ; Deliberately no {userstartup} icon anywhere in this file.
 
@@ -152,7 +165,7 @@ Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; IconFilename:
 ; bridge (that would touch BLE/HID/audio before the user has configured
 ; anything). The finish-page action is checked by default so a successful
 ; upgrade visibly opens the newly installed version.
-Filename: "{app}\{#AppExeName}"; Parameters: "--settings"; Description: "立即运行 {#AppName}"; Flags: postinstall nowait skipifsilent; Check: ShouldLaunchInstalledApplication
+Filename: "{app}\{#AppExeName}"; Parameters: "--settings"; Description: "{cm:LaunchApp} {#AppName}"; Flags: postinstall nowait skipifsilent; Check: ShouldLaunchInstalledApplication
 
 [Code]
 const

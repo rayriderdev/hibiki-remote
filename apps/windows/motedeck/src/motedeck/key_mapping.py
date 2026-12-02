@@ -110,6 +110,12 @@ class ActionKind(str, Enum):
     # 切到下一套语音键。它是普通按键动作（不是语音动作），所以可以映射到
     # 任意按键的单击/双击/长按；是否可用由「使用其他按键切换模式」开关决定。
     VOICE_MODE_CYCLE = "voice_mode_cycle"
+    # 觸發「語音修改上一句」待命：可指派給靜音鍵等任意按鍵（單擊/雙擊/長按），
+    # 按下後彈出提示，接著按住語音鍵說修改指令即可原地替換上一句。
+    VOICE_EDIT_LAST = "voice_edit_last"
+    # 文字選取模式（Shift 鎖定）：單手遙控器按一下開啟，方向鍵自動加上 Shift
+    # 並支援按住連續圈選文字，按刪除/Esc/巨集或再按一次自動解除。
+    TEXT_SELECTION_TOGGLE = "text_selection_toggle"
     OPEN_REMOTE_MIC = "open_remote_mic"
     # 通用「启动应用」：启动用户在界面上选中的任意程序，目标存在 target 里。
     OPEN_APPLICATION = "open_application"
@@ -127,6 +133,8 @@ class ActionKind(str, Enum):
     # 直接控制 OpenMexia 里的一台米家设备。动作本身只描述「哪台设备 + 哪个
     # 操作」，具体怎么执行由 OpenMexia 自己决定。
     OPENMEXIA_DEVICE = "openmexia_device"
+    # 可編輯的鍵盤巨集：按鍵觸發時依序執行 macros.json 中對應識別碼的步驟。
+    KEYBOARD_MACRO = "keyboard_macro"
 
     @classmethod
     def _missing_(cls, value: object):
@@ -410,6 +418,18 @@ def validate_openmexia_label(value: object) -> str:
 
 
 MAX_APPLICATION_TARGET_LENGTH = 260
+_MACRO_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
+
+
+def normalize_macro_id(value: object) -> str:
+    """Validate the macro identifier stored on a KEYBOARD_MACRO button action."""
+
+    if not isinstance(value, str):
+        raise TypeError("macro id must be text")
+    text = value.strip()
+    if not text or not _MACRO_ID_PATTERN.fullmatch(text):
+        raise ValueError("macro id must be 1-48 ASCII letters, digits, '_' or '-'")
+    return text
 
 
 def normalize_application_target(value: object) -> str:
@@ -443,6 +463,8 @@ class ButtonAction:
     label: str = ""
     # 只有 OPEN_APPLICATION 会带：要启动的进程名或可执行文件路径。
     target: str = ""
+    # 只有 KEYBOARD_MACRO 會帶：macros.json 裡的巨集識別碼。
+    macro: str = ""
 
     def to_dict(self) -> dict:
         if self.kind in (ActionKind.MOUSE_WHEEL_UP, ActionKind.MOUSE_WHEEL_DOWN):
@@ -458,6 +480,8 @@ class ButtonAction:
                 data["label"] = validate_openmexia_label(self.label)
             elif self.kind == ActionKind.OPEN_APPLICATION:
                 data["target"] = normalize_application_target(self.target)
+            elif self.kind == ActionKind.KEYBOARD_MACRO:
+                data["macro"] = normalize_macro_id(self.macro)
         # Only written when the button opted out of the default backend, so
         # every file written before per-button injection modes existed keeps
         # its exact previous bytes.
@@ -503,6 +527,11 @@ class ButtonAction:
             target = normalize_application_target(data.get("target"))
         elif "target" in data:
             raise ValueError("non-application action must not contain a target")
+        macro = ""
+        if kind == ActionKind.KEYBOARD_MACRO:
+            macro = normalize_macro_id(data.get("macro"))
+        elif "macro" in data:
+            raise ValueError("non-macro action must not contain a macro id")
         if kind in (ActionKind.MOUSE_WHEEL_UP, ActionKind.MOUSE_WHEEL_DOWN):
             page_key = "pageup" if kind == ActionKind.MOUSE_WHEEL_UP else "pagedown"
             return cls(
@@ -517,6 +546,7 @@ class ButtonAction:
             op=op,
             label=label,
             target=target,
+            macro=macro,
         )
 
 

@@ -10,6 +10,7 @@ from . import bridge_runtime_status
 from . import button_gesture
 from . import config
 from . import hotkey
+from . import i18n
 from . import injection_backend
 from . import key_detection_bridge
 from . import key_mapping
@@ -379,6 +380,7 @@ class VoiceConfigMixin:
             voice_slot=voice_slot,
             inject_mode=self._voice_slot_inject_mode(voice_slot),
             tokens_override=tokens_override,
+            toggle_mode=config.voice_key_toggle_mode(self._config, voice_slot),
         )
         if not delivered:
             self._voice_shortcut.controller.cancel_pending()
@@ -481,6 +483,7 @@ class VoiceConfigMixin:
                 action,
                 voice_slot=voice_slot,
                 inject_mode=self._voice_slot_inject_mode(voice_slot),
+                toggle_mode=config.voice_key_toggle_mode(self._config, voice_slot),
             ):
                 self._voice_focus_before = None
                 self._voice_focus_provider = ""
@@ -502,11 +505,69 @@ class VoiceConfigMixin:
             )
 
     def _handle_voice_short_tap_locked(self, reason: str) -> None:
-        """One physical mic short press: switch the active voice mode.
+        """One physical mic short press: track voice-edit double-tap or switch voice mode.
 
-        短按（延迟窗口内松手）一个键都不发，所以这里只推进循环游标并提示
-        气泡。
+        短按（延迟窗口内松手）一个键都不发：
+        - 若開啟「連按語音鍵修改上一句」，1.0 秒內快速連按兩下短按會進入
+          「語音修正待命」（15 秒內按住即可說修改指令），或在待命期間再短按一下取消。
+        - 首次短按會記下時間戳，讓「短按一下 → 1.0 秒內緊接著長按」也能直接進入修正模式。
+        - 其餘情況依原邏輯推進語音模式循環游標並提示氣泡。
         """
+
+        if config.voice_edit_last_enabled(self._config):
+            now = time.monotonic()
+            armed_until = float(getattr(self, "_voice_edit_armed_until", 0.0) or 0.0)
+            if armed_until > now:
+                self._voice_edit_armed_until = 0.0
+                self._last_voice_short_tap_at = 0.0
+                self._show_direct_asr_notice(i18n.t("已取消语音修正"))
+                self._logger.info("voice edit disarmed by short press: reason=%s", reason)
+                return
+
+            last_tap_at = float(getattr(self, "_last_voice_short_tap_at", 0.0) or 0.0)
+            if last_tap_at > 0.0 and (now - last_tap_at) <= 1.0:
+                self._last_voice_short_tap_at = 0.0
+                # 若第一次短按把循環游標切離直出語音槽，雙擊時自動切回原槽位。
+                prev_slot = getattr(self, "_last_voice_short_tap_prev_slot", None)
+                last_asr_slot = getattr(self, "_last_direct_asr_slot", None)
+                restore_slot = (
+                    last_asr_slot
+                    if self._direct_asr_slot_ready(last_asr_slot)
+                    else prev_slot
+                )
+                if restore_slot is not None and self._voice_cycle_slot != restore_slot:
+                    self._voice_cycle_slot = int(restore_slot)
+                    self._set_runtime_voice_active_slot(int(restore_slot))
+                if (
+                    self._has_recent_direct_asr_text(now)
+                    and self._resolve_voice_edit_slot_locked(self._active_voice_slot())
+                    is not None
+                ):
+                    self._voice_edit_armed_until = now + 30.0
+                    self._show_direct_asr_notice(
+                        self._voice_edit_armed_notice_text(),
+                        duration_ms=30000,
+                        theme=config.VOICE_CYCLE_TOAST_DARK,
+                        text_color="#FBBF24",
+                    )
+                    self._logger.info(
+                        "voice edit armed by double tap: reason=%s", reason
+                    )
+                else:
+                    self._voice_edit_armed_until = 0.0
+                    self._show_direct_asr_notice(
+                        i18n.t("尚无刚才输出的语音可修改"),
+                        duration_ms=2600,
+                        theme=config.VOICE_CYCLE_TOAST_DARK,
+                        text_color="#F87171",
+                    )
+                    self._logger.info(
+                        "voice edit double tap ignored: no recent direct asr text"
+                    )
+                return
+
+            self._last_voice_short_tap_prev_slot = self._active_voice_slot()
+            self._last_voice_short_tap_at = now
 
         if not self._voice_cycle_enabled():
             return
@@ -544,6 +605,70 @@ class VoiceConfigMixin:
             button_id,
             trigger.value,
         )
+
+    def _arm_voice_edit_by_button(
+        self, button_id: str, trigger: button_gesture.ButtonTrigger
+    ) -> None:
+        """Ordinary button mapped to “语音修改上一句”: arm/cancel voice edit mode.
+
+        讓使用者可以將任意按鍵（例如靜音鍵）指定為「語音修改上一句」：
+        按一下立即進入 20 秒語音修正待命並顯示氣泡，接著按住語音鍵說修改指令
+        （如「把A改成B」「刪掉最後兩個字」）即可原地替換上一句；待命期間再按
+        一次則取消。
+        """
+
+        with self._voice_shortcut.lock:
+            now = time.monotonic()
+            armed_until = float(getattr(self, "_voice_edit_armed_until", 0.0) or 0.0)
+            if armed_until > now:
+                self._voice_edit_armed_until = 0.0
+                self._last_voice_short_tap_at = 0.0
+                self._show_direct_asr_notice(
+                    i18n.t("已取消语音修正"),
+                    duration_ms=2000,
+                    theme=config.VOICE_CYCLE_TOAST_DARK,
+                    text_color="#E5E7EB",
+                )
+                self._logger.info(
+                    "voice edit disarmed by button: button=%s trigger=%s",
+                    button_id,
+                    trigger.value,
+                )
+                return
+
+            edit_slot = self._resolve_voice_edit_slot_locked(self._active_voice_slot())
+            if not self._has_recent_direct_asr_text(now) or edit_slot is None:
+                self._voice_edit_armed_until = 0.0
+                self._show_direct_asr_notice(
+                    i18n.t("尚无刚才输出的语音可修改"),
+                    duration_ms=2600,
+                    theme=config.VOICE_CYCLE_TOAST_DARK,
+                    text_color="#F87171",
+                )
+                self._logger.info(
+                    "voice edit button ignored (no recent text or direct asr slot): button=%s trigger=%s",
+                    button_id,
+                    trigger.value,
+                )
+                return
+
+            if self._voice_cycle_slot != edit_slot:
+                self._voice_cycle_slot = int(edit_slot)
+                self._set_runtime_voice_active_slot(int(edit_slot))
+            self._voice_edit_armed_until = now + 30.0
+            self._last_voice_short_tap_at = 0.0
+            self._show_direct_asr_notice(
+                self._voice_edit_armed_notice_text(),
+                duration_ms=30000,
+                theme=config.VOICE_CYCLE_TOAST_DARK,
+                text_color="#FBBF24",
+            )
+            self._logger.info(
+                "voice edit armed by button: button=%s trigger=%s slot=%s",
+                button_id,
+                trigger.value,
+                edit_slot,
+            )
 
     def _end_latched_voice_session_for_cycle_locked(self) -> None:
         """Close a latched mic session because the user switched voice mode.

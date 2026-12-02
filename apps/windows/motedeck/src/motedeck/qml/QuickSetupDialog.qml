@@ -1,5 +1,5 @@
-// 「快速配置」：把常用语音应用的接入步骤列出来，点某一行的「配置」展开时间轴。
-// 微信输入法这一项已接后端：检测安装、创建语音键并录制快捷键；其余仍是界面占位。
+// 「快速配置」：預設優先顯示台灣常用語音打字方案（離線繁中、雲端 AI、Windows Win+H、Wispr Flow），
+// 大陸生態工具（OpenMexia 米家、Vokie、微信輸入法、豆包輸入法、Chatterfly）收折於進階區塊。
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -14,13 +14,116 @@ SettingsDialog {
     preferredWidth: 560
     standardButtons: Dialog.NoButton
 
-    // 图标块：有原版图形标（mark）就放图，否则用线条图标（icon）。
     readonly property int iconSize: 28
     readonly property int iconGap: 10
-    // 步骤文字与上方应用名左侧对齐：都从图标块右侧这道线起排。
     readonly property int stepTextIndent: iconSize + iconGap
 
-    // 微信输入法：装没装→建语音键（录一次微信输入法的语音快捷键）→去微信输入法里开全局生效。
+    // 預設收合進階／其他地區工具，讓台灣使用者打開介面時一眼看到最常用的項目。
+    property bool showAdvancedTargets: false
+
+    // 1. 本機離線語音打字（免虛擬音效卡・自動轉台灣繁體慣用語）
+    function localAsrSteps() {
+        const modelReady = SettingsController.asrModelReady
+        const modelBusy = SettingsController.asrModelBusy
+        const keyCreated = SettingsController.localAsrVoiceKeyCreated
+        return [
+            {
+                text: modelReady
+                    ? qsTr("语音识别模型已下载")
+                    : modelBusy
+                        ? qsTr("正在下载语音识别模型…")
+                        : qsTr("点击下载 Breeze-ASR-26 语音模型（约 1.56GB）"),
+                done: modelReady,
+                action: "installAsrModel"
+            },
+            {
+                text: keyCreated
+                    ? qsTr("已创建「离线繁体语音」键（免虚拟声卡，自动转台湾繁体）")
+                    : qsTr("点击创建离线繁体语音打字键，并绑定到遥控器麦克风键"),
+                done: keyCreated,
+                action: "createLocalAsrVoiceKey"
+            }
+        ]
+    }
+
+    // 2. 雲端 AI 語音打字（Gemini / Groq / OpenAI・免虛擬音效卡）
+    function cloudAsrSteps() {
+        const apiReady = SettingsController.cloudAsrReady
+        const keyCreated = SettingsController.cloudAsrVoiceKeyCreated
+        return [
+            {
+                text: apiReady
+                    ? qsTr("云端语音 API 已就绪（点击可修改供应商或密钥）")
+                    : qsTr("点击设置 Gemini / Groq / OpenAI API 密钥"),
+                done: apiReady,
+                action: "configureCloudAsr"
+            },
+            {
+                text: keyCreated
+                    ? qsTr("已创建「云端 AI 繁体语音」键（免虚拟声卡，精准转台湾繁体）")
+                    : qsTr("点击创建云端 AI 繁体语音打字键，并绑定到遥控器麦克风键"),
+                done: keyCreated,
+                action: "createCloudAsrVoiceKey"
+            }
+        ]
+    }
+
+    // 3. Windows 內建語音輸入（Win+H，自動開啟切換模式）
+    function windowsVoiceTypingSteps() {
+        const hotkeyText = SettingsController.windowsVoiceTypingHotkeyText
+        const cableReady = SettingsController.vbCableInstalled
+        return [
+            {
+                text: cableReady
+                    ? qsTr("虚拟声卡（VB-CABLE）已安装")
+                    : qsTr("点击安装虚拟声卡（若改用电脑麦克风可跳过）"),
+                done: cableReady,
+                action: "installVbCable"
+            },
+            {
+                text: hotkeyText
+                    ? qsTr("Windows 语音输入键已创建（%1，切换模式）").arg(hotkeyText)
+                    : qsTr("点击一键创建 Windows 语音输入键（Win+H，自动启用切换模式）"),
+                done: hotkeyText !== "",
+                action: "createWindowsVoiceTypingKey"
+            },
+            {
+                text: qsTr("在 Windows 声音设置将默认输入设备设为 CABLE Output（按住遥控器语音键说话，松手自动结束）"),
+                done: false,
+                manual: hotkeyText !== ""
+            }
+        ]
+    }
+
+    // 4. Wispr Flow（台灣常用繁中語音工具）
+    function wisprFlowSteps() {
+        const hotkeyText = SettingsController.wisprFlowVoiceKeyHotkeyText
+        return [
+            {
+                text: SettingsController.wisprFlowInstalled
+                    ? qsTr("检测 Wispr Flow 是否已安装")
+                    : qsTr("点击访问官网下载安装软件"),
+                done: SettingsController.wisprFlowInstalled,
+                action: "openWisprFlowWebsite"
+            },
+            {
+                text: hotkeyText
+                    ? qsTr("Wispr Flow 语音键已创建（%1）").arg(hotkeyText)
+                    : qsTr("点击创建 Wispr Flow 语音键，并按下它在 Wispr Flow 里的快捷键"),
+                done: hotkeyText !== "",
+                action: "wisprFlowVoiceKey"
+            },
+            {
+                text: qsTr("在 Wispr Flow 里将麦克风设为 CABLE Output，并确认快捷键一致"),
+                done: false,
+                manual: SettingsController.wisprFlowInstalled && hotkeyText !== ""
+            }
+        ]
+    }
+
+    // -- 以下收折於進階／其他地區工具 ------------------------------------
+
+    // 微信输入法
     function wetypeSteps() {
         const hotkeyText = SettingsController.wetypeVoiceKeyHotkeyText
         return [
@@ -41,14 +144,12 @@ SettingsDialog {
             {
                 text: qsTr("去微信输入法里开启“快捷键全局生效”，并取消勾选“启动语音输入”，仅保留“按住说话”，并把麦克风设置为 CABLE Output，注意快捷键要和刚才设置的快捷键一致"),
                 done: false,
-                // 这一步要用户自己去微信输入法里设置，程序检测不到；前两步做完
-                // 后用感叹号提示该去手动完成了。
                 manual: SettingsController.wetypeInstalled && hotkeyText !== ""
             }
         ]
     }
 
-    // 豆包输入法：装没装→装驱动级注入→建语音键（注入改成驱动级）→去豆包输入法里手动设置。
+    // 豆包输入法
     function doubaoSteps() {
         const hotkeyText = SettingsController.doubaoVoiceKeyHotkeyText
         const driverReady = SettingsController.inputDriverInstalled
@@ -77,16 +178,13 @@ SettingsDialog {
             {
                 text: qsTr("去豆包输入法里禁用免按模式（在免按模式快捷键里点错叉），开启全局唤起语音，并把麦克风设置为 CABLE Output，注意快捷键要和刚才设置的快捷键一致"),
                 done: false,
-                // 这一步要用户自己去豆包输入法里设置，程序检测不到；前三步做完
-                // 后用感叹号提示该去手动完成了。
                 manual: SettingsController.doubaoInstalled && driverReady
                     && hotkeyText !== ""
             }
         ]
     }
 
-    // Chatterfly：装没装→装驱动级注入→依次建三个语音键（注入改成驱动级、打开延迟发送）
-    // →去 Chatterfly 里手动设置。
+    // Chatterfly
     function chatterflySteps() {
         const labels = [qsTr("语音输入"), qsTr("指令模式"), qsTr("翻译")]
         const hotkeyTexts = SettingsController.chatterflyVoiceKeyHotkeyTexts
@@ -121,8 +219,6 @@ SettingsDialog {
         steps.push({
             text: qsTr("去Chatterfly里开启快捷键全局可用，并把麦克风设置为 CABLE Output，注意快捷键要和刚才设置的快捷键一致"),
             done: false,
-            // 这一步要用户自己去 Chatterfly 里设置，程序检测不到；前五步做完
-            // 后用感叹号提示该去手动完成了。
             manual: SettingsController.chatterflyInstalled && driverReady
                 && hotkeyTexts.length === 3
                 && hotkeyTexts[0] !== "" && hotkeyTexts[1] !== "" && hotkeyTexts[2] !== ""
@@ -130,7 +226,7 @@ SettingsDialog {
         return steps
     }
 
-    // OpenMexia：装没装→下载语音模型→开启连接。
+    // OpenMexia
     function openmexiaSteps() {
         const installed = SettingsController.openMexiaInstalled
         const modelReady = SettingsController.asrModelReady
@@ -149,7 +245,7 @@ SettingsDialog {
                     ? qsTr("语音识别模型已下载")
                     : modelBusy
                         ? qsTr("正在下载语音识别模型…")
-                        : qsTr("点击下载语音模型（约 228MB）"),
+                        : qsTr("点击下载 Breeze-ASR-26 语音模型（约 1.56GB）"),
                 done: modelReady,
                 action: "installAsrModel"
             },
@@ -163,7 +259,6 @@ SettingsDialog {
         ]
     }
 
-    // Vokie：装没装→下载插件→用户自己导入插件→开启连接。
     property bool vokiePluginDownloaded: false
 
     function vokieSteps() {
@@ -179,8 +274,6 @@ SettingsDialog {
                 action: "openVokieWebsite"
             },
             {
-                // 开始下载只能说明打开了下载链接，不能确认用户已经下载完，
-                // 所以这一步一直可点、不计入进度，用感叹号提示用户去完成。
                 text: qsTr("点击下载插件（最新版 MoteDeck2Vokie）"),
                 done: false,
                 manual: true,
@@ -189,8 +282,6 @@ SettingsDialog {
             {
                 text: qsTr("解压缩插件并放在不包含中文的目录，打开 Vokie，点击“账户与设置 > 设备实验室 > 添加更多设备 > 选择插件文件夹”，在文件浏览器中选择刚才的插件文件夹导入插件"),
                 done: false,
-                // 这一步要用户自己去 Vokie 里导入插件，程序检测不到；点过下载插件
-                // 后用感叹号提示该去手动完成了。
                 manual: installed && downloaded
             },
             {
@@ -203,46 +294,82 @@ SettingsDialog {
         ]
     }
 
-    // 后端接入后换成真实数据；每项形如 { name: "", mark, markInset, steps: [{ text: "", done: false }] }
-    property var setupTargets: [
+    // 預設顯示台灣常用方案
+    property var primaryTargets: [
         {
-            name: qsTr("微信输入法"),
-            mark: Qt.resolvedUrl(root.tokens.darkMode ? "assets/wetype-dark.png" : "assets/wetype.png"),
-            steps: wetypeSteps()
+            id: "local_asr",
+            name: qsTr("离线繁体语音打字（免虚拟声卡・推荐）"),
+            glyph: "mic",
+            steps: localAsrSteps()
         },
         {
-            name: qsTr("豆包输入法"),
-            mark: Qt.resolvedUrl(root.tokens.darkMode ? "assets/doubao-dark.png" : "assets/doubao.png"),
-            markBackground: root.tokens.darkMode ? "#FFFFFF" : "#141414",
-            steps: doubaoSteps()
+            id: "cloud_asr",
+            name: qsTr("云端 AI 语音打字（Gemini / Groq / OpenAI）"),
+            glyph: "sparkle",
+            steps: cloudAsrSteps()
         },
         {
-            name: qsTr("Chatterfly"),
-            mark: Qt.resolvedUrl(root.tokens.darkMode ? "assets/chatterfly-dark.png" : "assets/chatterfly.png"),
-            steps: chatterflySteps()
+            id: "windows_dictation",
+            name: qsTr("Windows 内建语音输入（Win+H）"),
+            glyph: "keyboard",
+            steps: windowsVoiceTypingSteps()
         },
         {
+            id: "wispr_flow",
+            name: qsTr("Wispr Flow"),
+            glyph: "mic",
+            steps: wisprFlowSteps()
+        }
+    ]
+
+    // 進階／其他地區工具（預設收合）
+    property var advancedTargets: [
+        {
+            id: "openmexia",
             name: qsTr("OpenMexia（米家控制）"),
             mark: Qt.resolvedUrl(root.tokens.darkMode ? "assets/openmexia-mark-dark.png" : "assets/openmexia-mark.svg"),
             markInset: 5,
             steps: openmexiaSteps()
         },
         {
+            id: "vokie",
             name: qsTr("Vokie"),
             mark: Qt.resolvedUrl(root.tokens.darkMode ? "assets/vokie-mark-dark.png" : "assets/vokie-mark.svg"),
             markInset: 5,
             steps: vokieSteps()
+        },
+        {
+            id: "wetype",
+            name: qsTr("微信输入法"),
+            mark: Qt.resolvedUrl(root.tokens.darkMode ? "assets/wetype-dark.png" : "assets/wetype.png"),
+            steps: wetypeSteps()
+        },
+        {
+            id: "doubao",
+            name: qsTr("豆包输入法"),
+            mark: Qt.resolvedUrl(root.tokens.darkMode ? "assets/doubao-dark.png" : "assets/doubao.png"),
+            markBackground: root.tokens.darkMode ? "#FFFFFF" : "#141414",
+            steps: doubaoSteps()
+        },
+        {
+            id: "chatterfly",
+            name: qsTr("Chatterfly"),
+            mark: Qt.resolvedUrl(root.tokens.darkMode ? "assets/chatterfly-dark.png" : "assets/chatterfly.png"),
+            steps: chatterflySteps()
         }
     ]
-    // 同一时间只展开一行；-1 表示全部收起。
-    property int expandedIndex: -1
 
-    function toggleRow(index) {
-        expandedIndex = expandedIndex === index ? -1 : index
+    // 兼容屬性：依展開狀態回傳目前顯示清單
+    property var setupTargets: showAdvancedTargets
+        ? primaryTargets.concat(advancedTargets)
+        : primaryTargets
+
+    property string expandedId: ""
+
+    function toggleRow(rowId) {
+        expandedId = expandedId === rowId ? "" : rowId
     }
 
-    // 需要用户自己去应用里完成的步骤（manual）不计入「x/y 步」，
-    // 否则程序检测不到它们，计数永远到不了满。
     function totalStepCount(steps) {
         let total = 0
         for (let i = 0; i < steps.length; ++i) {
@@ -261,37 +388,34 @@ SettingsDialog {
         return done
     }
 
-    // 第 2 步：先录一次微信输入法的语音快捷键，再据此创建语音键。
-    function startWetypeVoiceKey() {
-        wetypeRecorder.openRecorder()
-    }
+    function startWetypeVoiceKey() { wetypeRecorder.openRecorder() }
+    function startDoubaoVoiceKey() { doubaoRecorder.openRecorder() }
+    function startWisprFlowVoiceKey() { wisprFlowRecorder.openRecorder() }
 
-    // 豆包输入法同理，只是建好后会把麦克风键的注入方式切成已装的驱动。
-    function startDoubaoVoiceKey() {
-        doubaoRecorder.openRecorder()
-    }
-
-    // Chatterfly 的三个语音键共用一次录制，用下标区分是哪一个。
     property int chatterflyVoiceKeyIndex: 0
-
     function startChatterflyVoiceKey(index) {
         chatterflyVoiceKeyIndex = index
         chatterflyRecorder.openRecorder()
     }
 
-    // 豆包第 2 步：没装驱动时点一下，走既有的 WinUHid 安装流程。
-    function installInputDriver() {
-        driverInstallConfirmDialog.open()
-    }
-
+    function installInputDriver() { driverInstallConfirmDialog.open() }
     property string driverInstallMessage: ""
 
     onOpened: {
-        expandedIndex = -1
+        expandedId = ""
+        showAdvancedTargets = false
         SettingsController.refreshQuickSetup()
     }
 
-    // 录制微信输入法的语音快捷键；取到和弦后写入语音键配置。
+    ShortcutRecorderDialog {
+        id: wisprFlowRecorder
+        objectName: "wisprFlowVoiceKeyRecorder"
+        tokens: root.tokens
+        onChordAccepted: function(chord) {
+            SettingsController.createWisprFlowVoiceKey(chord)
+        }
+    }
+
     ShortcutRecorderDialog {
         id: wetypeRecorder
         objectName: "wetypeVoiceKeyRecorder"
@@ -301,7 +425,6 @@ SettingsDialog {
         }
     }
 
-    // 录制豆包输入法的语音快捷键。
     ShortcutRecorderDialog {
         id: doubaoRecorder
         objectName: "doubaoVoiceKeyRecorder"
@@ -311,13 +434,115 @@ SettingsDialog {
         }
     }
 
-    // 录制 Chatterfly 里某一个语音功能的快捷键。
     ShortcutRecorderDialog {
         id: chatterflyRecorder
         objectName: "chatterflyVoiceKeyRecorder"
         tokens: root.tokens
         onChordAccepted: function(chord) {
             SettingsController.createChatterflyVoiceKey(root.chatterflyVoiceKeyIndex, chord)
+        }
+    }
+
+    // 雲端 AI 語音 API 快速設定視窗
+    SettingsDialog {
+        id: cloudAsrSetupDialog
+        objectName: "cloudAsrSetupDialog"
+        tokens: root.tokens
+        preferredWidth: 460
+        modal: true
+        anchors.centerIn: parent
+        title: qsTr("云端 AI 语音打字设置")
+        titleNote: qsTr("API 密钥仅加密保存于本机，不上传到任何第三方服务器。")
+        standardButtons: Dialog.Ok | Dialog.Cancel
+
+        onAboutToShow: {
+            cloudApiKeyField.text = ""
+            cloudModelField.text = SettingsController.cloudAsrModel
+            cloudEndpointField.text = SettingsController.cloudAsrEndpoint
+        }
+        onAccepted: {
+            SettingsController.setCloudAsrModel(cloudModelField.text)
+            SettingsController.setCloudAsrEndpoint(cloudEndpointField.text)
+            if (cloudApiKeyField.text.trim().length > 0)
+                SettingsController.saveCloudAsrApiKey(cloudApiKeyField.text)
+        }
+
+        contentItem: ColumnLayout {
+            spacing: root.tokens.spacingMedium
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                UiLabel {
+                    tokens: root.tokens
+                    kind: bodyKind
+                    text: qsTr("语音识别服务")
+                }
+                ChipGroup {
+                    objectName: "quickCloudProviderChips"
+                    tokens: root.tokens
+                    model: ["Gemini", "Groq", "OpenAI", qsTr("自定义")]
+                    currentIndex: SettingsController.cloudAsrProviderIndex
+                    onActivated: function(index) {
+                        SettingsController.setCloudAsrProviderIndex(index)
+                    }
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                UiLabel {
+                    tokens: root.tokens
+                    kind: bodyKind
+                    text: qsTr("API 密钥")
+                }
+                CompactTextField {
+                    id: cloudApiKeyField
+                    objectName: "quickCloudApiKeyField"
+                    tokens: root.tokens
+                    Layout.fillWidth: true
+                    echoMode: TextInput.Password
+                    placeholderText: SettingsController.cloudAsrKeyConfigured
+                        ? qsTr("已保存密钥（留空保持不变，输入新值可覆盖）")
+                        : qsTr("输入 API 密钥")
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                UiLabel {
+                    tokens: root.tokens
+                    kind: bodyKind
+                    text: qsTr("模型名称（可选）")
+                }
+                CompactTextField {
+                    id: cloudModelField
+                    objectName: "quickCloudModelField"
+                    tokens: root.tokens
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("默认：%1").arg(SettingsController.cloudAsrDefaultModel)
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                visible: SettingsController.cloudAsrProvider === "custom"
+                UiLabel {
+                    tokens: root.tokens
+                    kind: bodyKind
+                    text: qsTr("自定义 API 地址")
+                }
+                CompactTextField {
+                    id: cloudEndpointField
+                    objectName: "quickCloudEndpointField"
+                    tokens: root.tokens
+                    Layout.fillWidth: true
+                    placeholderText: "https://example.com/v1/audio/transcriptions"
+                }
+            }
         }
     }
 
@@ -361,7 +586,270 @@ SettingsDialog {
             kind: bodyKind
             width: 340
             wrapMode: Text.WordWrap
-            text: root.driverInstallMessage
+            text: qsTr(root.driverInstallMessage)
+        }
+    }
+
+    function executeStepAction(step) {
+        const action = step.action
+        if (action === "installAsrModel")
+            SettingsController.installAsrModel()
+        else if (action === "createLocalAsrVoiceKey")
+            SettingsController.createLocalAsrVoiceKey()
+        else if (action === "configureCloudAsr")
+            cloudAsrSetupDialog.open()
+        else if (action === "createCloudAsrVoiceKey")
+            SettingsController.createCloudAsrVoiceKey()
+        else if (action === "installVbCable")
+            DiagnosticsController.launchVbCableSetup()
+        else if (action === "createWindowsVoiceTypingKey")
+            SettingsController.createWindowsVoiceTypingKey()
+        else if (action === "openWisprFlowWebsite")
+            SettingsController.openWisprFlowWebsite()
+        else if (action === "wisprFlowVoiceKey")
+            root.startWisprFlowVoiceKey()
+        else if (action === "wetypeVoiceKey")
+            root.startWetypeVoiceKey()
+        else if (action === "doubaoVoiceKey")
+            root.startDoubaoVoiceKey()
+        else if (action === "chatterflyVoiceKey")
+            root.startChatterflyVoiceKey(step.actionIndex)
+        else if (action === "installInputDriver")
+            root.installInputDriver()
+        else if (action === "openOpenMexiaWebsite")
+            SettingsController.openOpenMexiaWebsite()
+        else if (action === "openWetypeWebsite")
+            SettingsController.openWetypeWebsite()
+        else if (action === "openDoubaoWebsite")
+            SettingsController.openDoubaoWebsite()
+        else if (action === "openChatterflyWebsite")
+            SettingsController.openChatterflyWebsite()
+        else if (action === "connectOpenMexia")
+            SettingsController.connectOpenMexia()
+        else if (action === "openVokieWebsite")
+            SettingsController.openVokieWebsite()
+        else if (action === "downloadVokiePlugin") {
+            if (SettingsController.openVokiePluginDownload())
+                root.vokiePluginDownloaded = true
+        }
+        else if (action === "connectVokie")
+            SettingsController.connectVoicePlugin()
+    }
+
+    component SetupTargetCard: Rectangle {
+        id: setupRow
+        property var targetData
+        property int rowIndex: 0
+        readonly property bool expanded: root.expandedId === String(targetData.id || "")
+
+        objectName: "quickSetupRow_" + rowIndex
+        Layout.fillWidth: true
+        implicitHeight: setupRowHeader.height
+            + (setupRow.expanded ? setupTimeline.implicitHeight : 0)
+        radius: root.tokens.cornerRadiusControl
+        color: !setupRow.expanded && setupRowHover.hovered
+            ? root.tokens.surfaceMuted : root.tokens.surface
+        border.width: root.tokens.hairlineWidth
+        border.color: setupRow.expanded
+            ? root.tokens.borderStrong : root.tokens.cardBorder
+        clip: true
+
+        HoverHandler { id: setupRowHover }
+
+        Behavior on implicitHeight {
+            NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+        }
+
+        Item {
+            id: setupRowHeader
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: 52
+
+            Rectangle {
+                id: setupRowIcon
+                anchors.left: parent.left
+                anchors.leftMargin: root.tokens.spacingMedium
+                anchors.verticalCenter: parent.verticalCenter
+                width: root.iconSize
+                height: root.iconSize
+                radius: root.tokens.cornerRadiusSmall
+                color: setupRow.targetData.markBackground || (root.tokens.darkMode ? "#EBEBEB" : "#141414")
+                clip: true
+
+                Image {
+                    anchors.fill: parent
+                    anchors.margins: setupRow.targetData.markInset || 0
+                    visible: !!setupRow.targetData.mark
+                    source: setupRow.targetData.mark || ""
+                    sourceSize.width: root.iconSize * 2
+                    sourceSize.height: root.iconSize * 2
+                    smooth: true
+                    fillMode: Image.PreserveAspectFit
+                }
+
+                SvgIcon {
+                    anchors.centerIn: parent
+                    visible: !setupRow.targetData.mark
+                    name: setupRow.targetData.glyph || "mic"
+                    size: 16
+                    color: root.tokens.darkMode ? "#141414" : "#FFFFFF"
+                }
+            }
+
+            Column {
+                id: setupRowLabels
+                anchors.left: setupRowIcon.right
+                anchors.leftMargin: root.iconGap
+                anchors.right: parent.right
+                anchors.rightMargin: root.tokens.spacingMedium
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
+
+                UiLabel {
+                    objectName: "quickSetupRowName_" + setupRow.rowIndex
+                    width: parent.width
+                    tokens: root.tokens
+                    kind: bodyKind
+                    text: setupRow.targetData.name
+                    elide: Text.ElideRight
+                }
+                UiLabel {
+                    width: parent.width
+                    tokens: root.tokens
+                    kind: noteKind
+                    text: qsTr("%1/%2 步")
+                        .arg(root.completedCount(setupRow.targetData.steps))
+                        .arg(root.totalStepCount(setupRow.targetData.steps))
+                }
+            }
+
+            MouseArea {
+                objectName: "quickSetupRowToggle_" + setupRow.rowIndex
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                Accessible.name: setupRow.targetData.name
+                onClicked: root.toggleRow(String(setupRow.targetData.id || ""))
+            }
+        }
+
+        Item {
+            id: setupTimeline
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: setupRowHeader.bottom
+            anchors.leftMargin: root.tokens.spacingMedium
+            anchors.rightMargin: root.tokens.spacingMedium
+            implicitHeight: setupSteps.implicitHeight + root.tokens.spacingMedium
+
+            Column {
+                id: setupSteps
+                width: parent.width
+
+                Repeater {
+                    model: setupRow.targetData.steps
+
+                    delegate: Item {
+                        id: setupStep
+                        required property var modelData
+                        required property int index
+                        readonly property bool last:
+                            index === setupRow.targetData.steps.length - 1
+                        readonly property bool manualPending:
+                            !!modelData.manual && !modelData.done
+                        readonly property bool alwaysClickable:
+                            modelData.action === "configureCloudAsr"
+                            || modelData.action === "wisprFlowVoiceKey"
+                            || modelData.action === "wetypeVoiceKey"
+                            || modelData.action === "doubaoVoiceKey"
+                            || modelData.action === "chatterflyVoiceKey"
+                        readonly property bool actionPending:
+                            !!modelData.action && !modelData.done
+
+                        width: setupSteps.width
+                        height: Math.max(34, setupStepText.implicitHeight + 12)
+
+                        HoverHandler { id: setupStepHover }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: root.tokens.cornerRadiusSmall
+                            color: setupStepHover.hovered
+                                ? root.tokens.hover : "transparent"
+                        }
+
+                        Rectangle {
+                            x: 14 - width / 2
+                            y: 0
+                            width: root.tokens.hairlineWidth
+                            height: setupStep.index > 0 ? setupStep.height / 2 - 8 : 0
+                            visible: setupStep.index > 0
+                            color: root.tokens.border
+                        }
+                        Rectangle {
+                            x: 14 - width / 2
+                            y: setupStep.height / 2 + 8
+                            width: root.tokens.hairlineWidth
+                            height: setupStep.last ? 0 : setupStep.height / 2 - 8
+                            visible: !setupStep.last
+                            color: root.tokens.border
+                        }
+
+                        Rectangle {
+                            x: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 16
+                            height: 16
+                            radius: width / 2
+                            color: setupStep.modelData.done || setupStep.manualPending
+                                ? root.tokens.accent : "transparent"
+                            border.width: root.tokens.hairlineWidth
+                            border.color: setupStep.modelData.done || setupStep.manualPending
+                                ? root.tokens.accent : root.tokens.borderStrong
+
+                            SvgIcon {
+                                anchors.centerIn: parent
+                                visible: setupStep.modelData.done
+                                name: "check"
+                                size: 10
+                                color: root.tokens.accentText
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                visible: setupStep.manualPending
+                                text: "!"
+                                font.pixelSize: 11
+                                font.bold: true
+                                color: root.tokens.accentText
+                            }
+                        }
+
+                        UiLabel {
+                            id: setupStepText
+                            anchors.left: parent.left
+                            anchors.leftMargin: root.stepTextIndent
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            tokens: root.tokens
+                            kind: bodyKind
+                            text: setupStep.modelData.text
+                            wrapMode: Text.WordWrap
+                            color: setupStep.modelData.done
+                                ? root.tokens.textTertiary : root.tokens.textPrimary
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            visible: setupStep.alwaysClickable || setupStep.actionPending
+                            enabled: visible
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.executeStepAction(setupStep.modelData)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -372,7 +860,6 @@ SettingsDialog {
             id: setupScroll
             objectName: "quickSetupList"
             Layout.fillWidth: true
-            // 高度跟着内容走，展开才长高；超过上限再滚动。
             Layout.preferredHeight: Math.min(setupList.implicitHeight, 420)
             clip: true
             contentWidth: availableWidth
@@ -385,268 +872,63 @@ SettingsDialog {
                 spacing: root.tokens.spacingSmall
 
                 Repeater {
-                    model: root.setupTargets
-
-                    delegate: Rectangle {
-                        id: setupRow
+                    model: root.primaryTargets
+                    delegate: SetupTargetCard {
                         required property var modelData
                         required property int index
-                        readonly property bool expanded: root.expandedIndex === index
+                        targetData: modelData
+                        rowIndex: index
+                    }
+                }
 
-                        objectName: "quickSetupRow_" + index
-                        Layout.fillWidth: true
-                        implicitHeight: setupRowHeader.height
-                            + (setupRow.expanded ? setupTimeline.implicitHeight : 0)
-                        radius: root.tokens.cornerRadiusControl
-                        // 收起时整块浮上变灰提示可点；展开后只有时间轴每一项单独有热区。
-                        color: !setupRow.expanded && setupRowHover.hovered
-                            ? root.tokens.surfaceMuted : root.tokens.surface
-                        border.width: root.tokens.hairlineWidth
-                        border.color: setupRow.expanded
-                            ? root.tokens.borderStrong : root.tokens.cardBorder
-                        clip: true
+                // 進階／其他地區工具收折列（預設收合）
+                Rectangle {
+                    objectName: "quickSetupAdvancedToggle"
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    implicitHeight: 36
+                    radius: root.tokens.cornerRadiusSmall
+                    color: advancedToggleHover.hovered
+                        ? root.tokens.surfaceMuted : "transparent"
 
-                        HoverHandler { id: setupRowHover }
+                    HoverHandler { id: advancedToggleHover }
 
-                        Behavior on implicitHeight {
-                            NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        spacing: 6
+
+                        UiLabel {
+                            tokens: root.tokens
+                            kind: noteKind
+                            text: root.showAdvancedTargets
+                                ? qsTr("▾ 隐藏进阶／其他地区工具（米家、Vokie、微信、豆包、Chatterfly）")
+                                : qsTr("▸ 展开进阶／其他地区工具（米家、Vokie、微信、豆包、Chatterfly）")
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
                         }
+                    }
 
-                        Item {
-                            id: setupRowHeader
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            height: 52
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.showAdvancedTargets = !root.showAdvancedTargets
+                    }
+                }
 
-                            // 应用图标：官方图标直接铺满小块；Vokie/OpenMexia 的白线条标留内边距。
-                            Rectangle {
-                                id: setupRowIcon
-                                anchors.left: parent.left
-                                anchors.leftMargin: root.tokens.spacingMedium
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: root.iconSize
-                                height: root.iconSize
-                                radius: root.tokens.cornerRadiusSmall
-                                color: setupRow.modelData.markBackground || (root.tokens.darkMode ? "#EBEBEB" : "#141414")
-                                clip: true
-
-                                Image {
-                                    anchors.fill: parent
-                                    anchors.margins: setupRow.modelData.markInset || 0
-                                    visible: !!setupRow.modelData.mark
-                                    source: setupRow.modelData.mark || ""
-                                    sourceSize.width: root.iconSize * 2
-                                    sourceSize.height: root.iconSize * 2
-                                    smooth: true
-                                    fillMode: Image.PreserveAspectFit
-                                }
-                            }
-
-                            Column {
-                                id: setupRowLabels
-                                anchors.left: setupRowIcon.right
-                                anchors.leftMargin: root.iconGap
-                                anchors.right: parent.right
-                                anchors.rightMargin: root.tokens.spacingMedium
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 2
-
-                                UiLabel {
-                                    objectName: "quickSetupRowName_" + setupRow.index
-                                    width: parent.width
-                                    tokens: root.tokens
-                                    kind: bodyKind
-                                    text: setupRow.modelData.name
-                                    elide: Text.ElideRight
-                                }
-                                UiLabel {
-                                    width: parent.width
-                                    tokens: root.tokens
-                                    kind: noteKind
-                                    text: qsTr("%1/%2 步")
-                                        .arg(root.completedCount(setupRow.modelData.steps))
-                                        .arg(root.totalStepCount(setupRow.modelData.steps))
-                                }
-                            }
-
-                            // 整行头都是点击区：点一下展开，再点一下收起。
-                            MouseArea {
-                                objectName: "quickSetupRowToggle_" + setupRow.index
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                Accessible.name: setupRow.modelData.name
-                                onClicked: root.toggleRow(setupRow.index)
-                            }
-                        }
-
-                        Item {
-                            id: setupTimeline
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: setupRowHeader.bottom
-                            anchors.leftMargin: root.tokens.spacingMedium
-                            anchors.rightMargin: root.tokens.spacingMedium
-                            implicitHeight: setupSteps.implicitHeight
-                                + root.tokens.spacingMedium
-
-                            Column {
-                                id: setupSteps
-                                width: parent.width
-
-                                Repeater {
-                                    model: setupRow.modelData.steps
-
-                                    delegate: Item {
-                                        id: setupStep
-
-                                        required property var modelData
-                                        required property int index
-                                        readonly property bool last:
-                                            index === setupRow.modelData.steps.length - 1
-                                        // 需要用户手动完成、且前序步骤已就绪：圆点显示感叹号。
-                                        readonly property bool manualPending:
-                                            !!modelData.manual && !modelData.done
-                                        // 还没做完的带动作步骤都可点：装驱动、打开官网、
-                                        // 下载模型/插件、开启连接。
-                                        readonly property bool actionPending:
-                                            !!modelData.action && !modelData.done
-
-                                        width: setupSteps.width
-                                        // 文字放不下就换行，步高跟着文字长。
-                                        height: Math.max(34,
-                                            setupStepText.implicitHeight + 12)
-
-                                        HoverHandler { id: setupStepHover }
-
-                                        // 每一项自己的悬停热区。
-                                        Rectangle {
-                                            anchors.fill: parent
-                                            radius: root.tokens.cornerRadiusSmall
-                                            color: setupStepHover.hovered
-                                                ? root.tokens.hover : "transparent"
-                                        }
-
-                                        // 时间轴连线：分两段画，行与行之间就不会因为该行
-                                        // 高度不同（文字换行）而断开。
-                                        // 上段：行首连到本行圆点上方。
-                                        Rectangle {
-                                            x: 14 - width / 2
-                                            y: 0
-                                            width: root.tokens.hairlineWidth
-                                            height: setupStep.index > 0
-                                                ? setupStep.height / 2 - 8 : 0
-                                            visible: setupStep.index > 0
-                                            color: root.tokens.border
-                                        }
-                                        // 下段：本行圆点下方连到行尾，接下一行的上段。
-                                        Rectangle {
-                                            x: 14 - width / 2
-                                            y: setupStep.height / 2 + 8
-                                            width: root.tokens.hairlineWidth
-                                            height: setupStep.last ? 0
-                                                : setupStep.height / 2 - 8
-                                            visible: !setupStep.last
-                                            color: root.tokens.border
-                                        }
-
-                                        // 圆点：做过的步骤显示对勾；需手动完成的步骤显示感叹号。
-                                        // 中点对齐上方图标块的竖直中线。
-                                        Rectangle {
-                                            x: 6
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            width: 16
-                                            height: 16
-                                            radius: width / 2
-                                            color: setupStep.modelData.done || setupStep.manualPending
-                                                ? root.tokens.accent : "transparent"
-                                            border.width: root.tokens.hairlineWidth
-                                            border.color: setupStep.modelData.done || setupStep.manualPending
-                                                ? root.tokens.accent : root.tokens.borderStrong
-
-                                            SvgIcon {
-                                                anchors.centerIn: parent
-                                                visible: setupStep.modelData.done
-                                                name: "check"
-                                                size: 10
-                                                color: root.tokens.accentText
-                                            }
-
-                                            Text {
-                                                anchors.centerIn: parent
-                                                visible: setupStep.manualPending
-                                                text: "!"
-                                                font.pixelSize: 11
-                                                font.bold: true
-                                                color: root.tokens.accentText
-                                            }
-                                        }
-
-                                        UiLabel {
-                                            id: setupStepText
-                                            anchors.left: parent.left
-                                            anchors.leftMargin: root.stepTextIndent
-                                            anchors.right: parent.right
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            tokens: root.tokens
-                                            kind: bodyKind
-                                            text: setupStep.modelData.text
-                                            wrapMode: Text.WordWrap
-                                            color: setupStep.modelData.done
-                                                ? root.tokens.textTertiary : root.tokens.textPrimary
-                                        }
-
-                                        // 带 action 的步骤可点；语音键建好以后还能重录。
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            visible: setupStep.modelData.action === "wetypeVoiceKey"
-                                                || setupStep.modelData.action === "doubaoVoiceKey"
-                                                || setupStep.modelData.action === "chatterflyVoiceKey"
-                                                || setupStep.actionPending
-                                            enabled: visible
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                const action = setupStep.modelData.action
-                                                if (action === "wetypeVoiceKey")
-                                                    root.startWetypeVoiceKey()
-                                                else if (action === "doubaoVoiceKey")
-                                                    root.startDoubaoVoiceKey()
-                                                else if (action === "chatterflyVoiceKey")
-                                                    root.startChatterflyVoiceKey(setupStep.modelData.actionIndex)
-                                                else if (action === "installInputDriver")
-                                                    root.installInputDriver()
-                                                else if (action === "openOpenMexiaWebsite")
-                                                    SettingsController.openOpenMexiaWebsite()
-                                                else if (action === "openWetypeWebsite")
-                                                    SettingsController.openWetypeWebsite()
-                                                else if (action === "openDoubaoWebsite")
-                                                    SettingsController.openDoubaoWebsite()
-                                                else if (action === "openChatterflyWebsite")
-                                                    SettingsController.openChatterflyWebsite()
-                                                else if (action === "installAsrModel")
-                                                    SettingsController.installAsrModel()
-                                                else if (action === "connectOpenMexia")
-                                                    SettingsController.connectOpenMexia()
-                                                else if (action === "openVokieWebsite")
-                                                    SettingsController.openVokieWebsite()
-                                                else if (action === "downloadVokiePlugin") {
-                                                    if (SettingsController.openVokiePluginDownload())
-                                                        root.vokiePluginDownloaded = true
-                                                }
-                                                else if (action === "connectVokie")
-                                                    SettingsController.connectVoicePlugin()
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                Repeater {
+                    model: root.showAdvancedTargets ? root.advancedTargets : []
+                    delegate: SetupTargetCard {
+                        required property var modelData
+                        required property int index
+                        targetData: modelData
+                        rowIndex: root.primaryTargets.length + index
                     }
                 }
             }
         }
 
-        // 底栏：虚拟声卡（VB-CABLE）没装时提示先安装并重启。
         Rectangle {
             Layout.fillWidth: true
             Layout.topMargin: root.tokens.spacingMedium
@@ -665,7 +947,7 @@ SettingsDialog {
                 kind: bodyKind
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("未检测到虚拟声卡（VB-CABLE），要先安装虚拟声卡并重启电脑（如果只用 Vokie 和 OpenMexia，不需要安装虚拟声卡）。")
+                text: qsTr("未检测到虚拟声卡（VB-CABLE）。若只使用「离线繁体语音」或「云端 AI 语音打字」则免安装；使用 Windows Win+H 或第三方语音软件时需安装并重启电脑。")
             }
 
             CompactButton {

@@ -10,6 +10,10 @@ Item {
     signal openDeviceRequested()
     signal openButtonsRequested()
     property var tokens
+    VoiceDictionaryDialog {
+        id: voiceDictionaryDialog
+        tokens: root.tokens
+    }
     property var backTabTarget: null
     property var tabTarget: null
     readonly property var firstFocusItem: installVirtualAudioButton
@@ -87,7 +91,8 @@ Item {
         if (row.status === "manual")
             return qsTr("请手动验证")
         if (checkId === "vb_cable_endpoints")
-            return String(row.detail || "").indexOf(qsTr("缺少")) >= 0
+            return (String(row.detail || "").indexOf("缺少") >= 0
+                    || String(row.detail || "").indexOf(qsTr("缺少")) >= 0)
                 ? qsTr("点击“安装”") : qsTr("点击“重新检查”")
         if (checkId === "output_endpoint")
             return qsTr("请重新选择端点")
@@ -96,13 +101,14 @@ Item {
 
     function checkColor(checkId) {
         const state = checkState(checkId)
-        if (state === qsTr("正常"))
+        if (state === "正常" || state === qsTr("正常"))
             return tokens.successColor
-        if (state === qsTr("点击“安装”")
-                || state === qsTr("点击“重新检查”")
-                || state === qsTr("请重新选择端点"))
+        if (state === "点击“安装”" || state === qsTr("点击“安装”")
+                || state === "点击“重新检查”" || state === qsTr("点击“重新检查”")
+                || state === "请重新选择端点" || state === qsTr("请重新选择端点"))
             return tokens.errorColor
-        if (state === qsTr("正在检查") || state === qsTr("请手动验证"))
+        if (state === "正在检查" || state === qsTr("正在检查")
+                || state === "请手动验证" || state === qsTr("请手动验证"))
             return tokens.voiceAccent
         return tokens.disabledText
     }
@@ -110,7 +116,7 @@ Item {
     function checkDetail(checkId, fallback) {
         const row = checkResult(checkId)
         return row && String(row.detail).length > 0
-            ? String(row.detail).trim().replace(/[。；;]+$/, "") : fallback
+            ? qsTr(String(row.detail).trim().replace(/[。；;]+$/, "")) : fallback
     }
 
     // One entry point for every saved-profile action so the status line and the
@@ -360,7 +366,7 @@ Item {
                                         kind: bodyKind
                                         Layout.fillWidth: true
                                         Layout.minimumWidth: 0
-                                        text: String(profileRow.modelData.label || "")
+                                        text: qsTr(String(profileRow.modelData.label || ""))
                                         font.weight: Font.Medium
                                         elide: Text.ElideRight
                                         HoverHandler { id: profileLabelHover }
@@ -368,7 +374,7 @@ Item {
                                             tokens: root.tokens
                                             active: profileLabelHover.hovered
                                                 && profileLabel.truncated
-                                            text: String(profileRow.modelData.label || "")
+                                            text: qsTr(String(profileRow.modelData.label || ""))
                                         }
                                     }
                                     UiLabel {
@@ -388,7 +394,7 @@ Item {
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 0
                                     visible: profileRow.conflictText.length > 0
-                                    text: profileRow.conflictText
+                                    text: qsTr(profileRow.conflictText)
                                     color: root.tokens.errorColor
                                     wrapMode: Text.WordWrap
                                 }
@@ -495,7 +501,7 @@ Item {
                 kind: noteKind
                 Layout.fillWidth: true
                 visible: text.length > 0
-                text: root.voiceProfileMessage
+                text: qsTr(root.voiceProfileMessage)
                 textFormat: Text.PlainText
                 wrapMode: Text.WrapAnywhere
             }
@@ -615,12 +621,22 @@ Item {
                             // 插件带来的语音键固定由插件维护：快捷键不能改、也不能删。
                             readonly property bool pluginLocked:
                                 Boolean(modelData.locked)
-                            // OpenMexia 联动加的那条键同样锁快捷键，但说明文字要
-                            // 说清是联动提供的，不能写成 Vokie。
+                            readonly property string pluginId:
+                                String(modelData.plugin || "")
                             readonly property bool openMexiaKey:
-                                String(modelData.plugin || "") === "openmexia"
+                                pluginId === "openmexia"
+                            readonly property bool localAsrKey:
+                                pluginId === "local_asr"
+                            readonly property bool cloudAsrKey:
+                                pluginId === "cloud_asr"
+                            readonly property bool directAsrKey:
+                                localAsrKey || cloudAsrKey
+                            readonly property bool shortcutManaged:
+                                Boolean(modelData.shortcutManaged) || pluginLocked || directAsrKey
                             readonly property bool shortPressResend:
                                 modelData.shortPressResend === true
+                            readonly property bool toggleMode:
+                                modelData.toggleMode === true
                             readonly property bool tsfSwitch:
                                 modelData.tsfSwitch === true
                             // 拖动时整行跟着指针走，松手后由后端重排列表。
@@ -760,7 +776,7 @@ Item {
                                         Layout.fillWidth: true
                                         Layout.minimumWidth: 96
                                         placeholderText: qsTr("留空为 %1")
-                                            .arg(String(keyCard.modelData.displayName))
+                                            .arg(qsTr(String(keyCard.modelData.displayName)))
                                         text: String(keyCard.modelData.name || "")
                                         enabled: !root.configurationWriteBusy
                                         Accessible.name: qsTr("语音键名称")
@@ -783,27 +799,25 @@ Item {
                                         selectByMouse: false
                                         enabled: !root.voiceHotkeyBusy
                                             && !root.configurationWriteBusy
-                                            && !keyCard.pluginLocked
+                                            && !keyCard.shortcutManaged
                                         text: keyCard.slotHotkey.length > 0
                                             ? SettingsController.formatHotkeyText(
                                                 keyCard.slotHotkey)
                                             : ""
-                                        placeholderText: keyCard.pluginLocked
-                                            ? qsTr("由插件提供")
-                                            : qsTr("尚未录入")
+                                        placeholderText: keyCard.localAsrKey
+                                            ? qsTr("本机离线直出")
+                                            : keyCard.cloudAsrKey
+                                                ? qsTr("云端 AI 直出")
+                                                : keyCard.pluginLocked
+                                                    ? qsTr("由插件提供")
+                                                    : qsTr("尚未录入")
                                         Accessible.name: qsTr("录入语音快捷键")
 
-                                        // 插件语音键的说明跟在快捷键框后面同一行；
-                                        // 挂在框内、不参与行布局，名称框和快捷键框才能
-                                        // 和普通语音键保持对齐。横向居中于快捷键框和
-                                        // 右侧调整顺序按钮之间的空白。
                                         UiLabel {
                                             objectName: "voiceKeyPluginNote"
                                             tokens: root.tokens
                                             kind: noteKind
-                                            visible: keyCard.pluginLocked
-                                            // 只占快捷键框和右边「录音增益」之间的空白：
-                                            // 居中显示，太窄就省略，绝不压到按钮上。
+                                            visible: keyCard.shortcutManaged
                                             readonly property real noteLeft:
                                                 keyHotkeyField.width
                                                     + root.tokens.spacingSmall
@@ -818,9 +832,13 @@ Item {
                                             elide: Text.ElideRight
                                             maximumLineCount: 1
                                             anchors.verticalCenter: parent.verticalCenter
-                                            text: keyCard.openMexiaKey
-                                                ? qsTr("来自 OpenMexia 插件，快捷键由插件提供")
-                                                : qsTr("来自 Vokie 插件，快捷键由插件提供")
+                                            text: keyCard.localAsrKey
+                                                ? qsTr("离线 Breeze-ASR-26 辨识并直接输入（免虚拟声卡）")
+                                                : keyCard.cloudAsrKey
+                                                    ? qsTr("云端 AI 语音辨识并直接输入（免虚拟声卡）")
+                                                    : keyCard.openMexiaKey
+                                                        ? qsTr("来自 OpenMexia 插件，快捷键由插件提供")
+                                                        : qsTr("来自 Vokie 插件，快捷键由插件提供")
                                         }
                                     }
 
@@ -828,14 +846,10 @@ Item {
                                         objectName: "recordVoiceHotkeyButton"
                                         tokens: root.tokens
                                         flat: true
-                                        // 只占两个字宽，省下的横向空间留给名称输入框。
                                         compactMinimumWidth: tokens.buttonWidth2Chars
                                         text: qsTr("录入")
-                                        // 插件语音键不录快捷键：控件保留占位，名称框才和其他行一样长。
-                                        opacity: keyCard.pluginLocked ? 0 : 1
-                                        // 录入只负责打开弹窗，本身不写配置，不能受保存/启动/语音进行中等忙碌状态限制，
-                                        // 否则忙碌期间点录入毫无反应（禁用态在这个按钮上几乎看不出来）。
-                                        enabled: !keyCard.pluginLocked
+                                        opacity: keyCard.shortcutManaged ? 0 : 1
+                                        enabled: !keyCard.shortcutManaged
                                         onClicked: {
                                             root.voiceRecorderSlot = keyCard.slot
                                             voiceShortcutRecorder.openRecorder()
@@ -908,7 +922,7 @@ Item {
                                         }
 
                                         contentItem: Label {
-                                            text: "录音\n增益"
+                                            text: qsTr("录音\n增益")
                                             textFormat: Text.PlainText
                                             horizontalAlignment: Text.AlignHCenter
                                             verticalAlignment: Text.AlignVCenter
@@ -925,27 +939,23 @@ Item {
                                     CompactButton {
                                         objectName: "voiceKeyShortPressResendButton"
                                         tokens: root.tokens
-                                        // 固定小方块：激活与否尺寸不变，整行不会位移。
                                         implicitWidth: 32
                                         Layout.preferredWidth: 32
                                         compactMinimumWidth: 32
                                         leftPadding: 4
                                         rightPadding: 4
-                                        // 插件语音键的快捷键由插件接管，按钮不可用；
-                                        // 保留占位，名称框和快捷键框才能和普通行对齐。
-                                        opacity: keyCard.pluginLocked ? 0 : 1
+                                        opacity: keyCard.shortcutManaged ? 0 : 1
                                         flat: !keyCard.shortPressResend
                                         highlighted: keyCard.shortPressResend
-                                        enabled: !keyCard.pluginLocked
+                                        enabled: !keyCard.shortcutManaged
                                             && !root.configurationWriteBusy
                                             && !root.voiceHotkeyBusy
                                         Accessible.name: qsTr("短按延迟发送")
                                         onClicked: SettingsController.setVoiceKeyConfigShortPressResend(
                                             keyCard.slot, !keyCard.shortPressResend)
 
-                                        // 两行两字排成小方块，尽量少占地儿。
                                         contentItem: Label {
-                                            text: "延迟\n发送"
+                                            text: qsTr("延迟\n发送")
                                             textFormat: Text.PlainText
                                             horizontalAlignment: Text.AlignHCenter
                                             verticalAlignment: Text.AlignVCenter
@@ -958,15 +968,43 @@ Item {
                                         }
                                     }
 
-                                    // TSF 切换：按下这条语音键前先切到指定输入法。
-                                    // 插件语音键不提供这个按钮（快捷键和输入法都由插件接管）。
+                                    // 切換模式（例如 Windows Win+H）：按住時點按一次開始，放開時再點按一次結束。
+                                    CompactButton {
+                                        objectName: "voiceKeyToggleModeButton"
+                                        tokens: root.tokens
+                                        implicitWidth: 32
+                                        Layout.preferredWidth: 32
+                                        compactMinimumWidth: 32
+                                        leftPadding: 4
+                                        rightPadding: 4
+                                        opacity: keyCard.shortcutManaged ? 0 : 1
+                                        flat: !keyCard.toggleMode
+                                        highlighted: keyCard.toggleMode
+                                        enabled: !keyCard.shortcutManaged
+                                            && !root.configurationWriteBusy
+                                            && !root.voiceHotkeyBusy
+                                        Accessible.name: qsTr("切换模式（适用 Win+H 等按一下开关的语音输入）")
+                                        onClicked: SettingsController.setVoiceKeyConfigToggleMode(
+                                            keyCard.slot, !keyCard.toggleMode)
+
+                                        contentItem: Label {
+                                            text: qsTr("切换\n模式")
+                                            textFormat: Text.PlainText
+                                            horizontalAlignment: Text.AlignHCenter
+                                            verticalAlignment: Text.AlignVCenter
+                                            color: keyCard.toggleMode
+                                                ? root.tokens.accentText
+                                                : root.tokens.textSecondary
+                                            font.family: root.tokens.fontFamily
+                                            font.pixelSize: root.tokens.fontSizeTiny
+                                            font.weight: Font.Medium
+                                        }
+                                    }
+
                                     CompactButton {
                                         objectName: "voiceKeyTsfSwitchButton"
                                         tokens: root.tokens
-                                        // 插件语音键不提供这个按钮；保留占位，
-                                        // 名称框才和其它行一样长、左边对齐。
-                                        opacity: keyCard.pluginLocked ? 0 : 1
-                                        // 固定小方块：激活与否尺寸不变，整行不会位移。
+                                        opacity: keyCard.shortcutManaged ? 0 : 1
                                         implicitWidth: 32
                                         Layout.preferredWidth: 32
                                         compactMinimumWidth: 32
@@ -974,7 +1012,7 @@ Item {
                                         rightPadding: 4
                                         flat: !keyCard.tsfSwitch
                                         highlighted: keyCard.tsfSwitch
-                                        enabled: !keyCard.pluginLocked
+                                        enabled: !keyCard.shortcutManaged
                                             && !root.configurationWriteBusy
                                             && !root.voiceHotkeyBusy
                                         Accessible.name: qsTr("TSF 切换")
@@ -986,7 +1024,7 @@ Item {
                                         }
 
                                         contentItem: Label {
-                                            text: "TSF\n切换"
+                                            text: qsTr("TSF\n切换")
                                             textFormat: Text.PlainText
                                             horizontalAlignment: Text.AlignHCenter
                                             verticalAlignment: Text.AlignVCenter
@@ -1406,26 +1444,61 @@ Item {
         }
     }
 
-    // 语音识别：本地 SenseVoice 离线模型，不联网也不需要密钥。
+    // 语音识别：免虚拟声卡直出繁体语音打字（本地 SenseVoice 离线模型 + 云端 AI API）。
     SettingsDialog {
         id: asrSettingsDialog
         objectName: "asrSettingsDialog"
         tokens: root.tokens
-        preferredWidth: 520
+        preferredWidth: 580
         title: qsTr("语音识别")
-        titleNote: qsTr("给 OpenMexia 语音键用的语音转文字")
+        titleNote: qsTr("免虚拟声卡直出语音打字（离线繁体／云端 AI）与 OpenMexia 语音识别")
         closeButtonObjectName: "closeAsrSettingsButton"
+
+        onAboutToShow: {
+            asrCloudApiKeyField.text = ""
+            asrCloudModelField.text = SettingsController.cloudAsrModel
+            asrCloudEndpointField.text = SettingsController.cloudAsrEndpoint
+        }
 
         contentItem: ColumnLayout {
             spacing: root.tokens.spacingMedium
 
-            UiLabel {
-                objectName: "asrSettingsNote"
+            InlineSettingsRow {
+                objectName: "asrOutputScriptRow"
                 tokens: root.tokens
-                kind: noteKind
                 Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: qsTr("使用本地 SenseVoice 模型离线识别：不用联网、不用注册、不限次数。模型需要先安装（约 228MB，只下一次）；安装后按住 OpenMexia 语音键说话，松手后识别出的文字交给 OpenMexia 执行。")
+                titleText: qsTr("输出文字格式")
+                descriptionText: qsTr("自动将识别结果转为台湾繁体惯用语")
+                showDivider: true
+
+                ChipGroup {
+                    objectName: "asrOutputScriptChips"
+                    tokens: root.tokens
+                    model: ["繁體中文（台灣）", "简体中文", qsTr("原文")]
+                    currentIndex: SettingsController.asrOutputScriptIndex
+                    onActivated: function(index) {
+                        SettingsController.setAsrOutputScriptIndex(index)
+                    }
+                }
+            }
+
+            InlineSettingsRow {
+                objectName: "directTextInputModeRow"
+                tokens: root.tokens
+                Layout.fillWidth: true
+                titleText: qsTr("文字输入方式")
+                descriptionText: qsTr("Unicode 不碰剪贴板；剪贴板粘贴适合长句或部分网页应用")
+                showDivider: true
+
+                ChipGroup {
+                    objectName: "directTextInputModeChips"
+                    tokens: root.tokens
+                    model: [qsTr("直接输入"), qsTr("剪贴板粘贴")]
+                    currentIndex: SettingsController.directTextInputModeIndex
+                    onActivated: function(index) {
+                        SettingsController.setDirectTextInputModeIndex(index)
+                    }
+                }
             }
 
             InlineSettingsRow {
@@ -1433,12 +1506,12 @@ Item {
                 tokens: root.tokens
                 Layout.fillWidth: true
                 actionColumnWidth: root.settingsActionColumnWidth
-                titleText: qsTr("识别模型")
-                descriptionText: qsTr("SenseVoice 中文模型（本地）")
+                titleText: qsTr("本地离线模型")
+                descriptionText: qsTr("Breeze-ASR-26 离线识别（约 1.56GB，支持国台语、不联网、不限次数）")
                 stateText: SettingsController.asrModelStatusText
                 stateColor: SettingsController.asrModelReady
                     ? tokens.successColor : tokens.textSecondary
-                showDivider: false
+                showDivider: true
 
                 CompactButton {
                     objectName: "asrModelActionButton"
@@ -1453,11 +1526,128 @@ Item {
                 }
             }
 
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                InlineSettingsRow {
+                    objectName: "cloudAsrProviderRow"
+                    tokens: root.tokens
+                    Layout.fillWidth: true
+                    titleText: qsTr("云端 AI 语音打字")
+                    descriptionText: qsTr("对台湾口音与中英夹杂最精准，密钥仅加密保存于本机")
+                    stateText: SettingsController.cloudAsrReady
+                        ? qsTr("已就绪") : qsTr("未设置")
+                    stateColor: SettingsController.cloudAsrReady
+                        ? tokens.successColor : tokens.textSecondary
+                    showDivider: false
+
+                    ChipGroup {
+                        objectName: "cloudAsrProviderChips"
+                        tokens: root.tokens
+                        model: ["Gemini", "Groq", "OpenAI", qsTr("自定义")]
+                        currentIndex: SettingsController.cloudAsrProviderIndex
+                        onActivated: function(index) {
+                            SettingsController.setCloudAsrProviderIndex(index)
+                        }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: root.tokens.spacingSmall
+
+                    CompactTextField {
+                        id: asrCloudApiKeyField
+                        objectName: "asrCloudApiKeyField"
+                        tokens: root.tokens
+                        Layout.fillWidth: true
+                        echoMode: TextInput.Password
+                        placeholderText: SettingsController.cloudAsrKeyConfigured
+                            ? qsTr("已保存 API 密钥（输入新密钥可覆盖）")
+                            : qsTr("输入 API 密钥")
+                    }
+
+                    CompactButton {
+                        objectName: "saveCloudApiKeyButton"
+                        tokens: root.tokens
+                        compactMinimumWidth: tokens.buttonWidth4Chars
+                        text: qsTr("保存")
+                        enabled: asrCloudApiKeyField.text.trim().length > 0
+                        onClicked: {
+                            if (SettingsController.saveCloudAsrApiKey(asrCloudApiKeyField.text))
+                                asrCloudApiKeyField.text = ""
+                        }
+                    }
+
+                    CompactButton {
+                        objectName: "clearCloudApiKeyButton"
+                        tokens: root.tokens
+                        flat: true
+                        text: qsTr("清除")
+                        visible: SettingsController.cloudAsrKeyConfigured
+                        onClicked: SettingsController.clearCloudAsrApiKey()
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: root.tokens.spacingSmall
+
+                    CompactTextField {
+                        id: asrCloudModelField
+                        objectName: "asrCloudModelField"
+                        tokens: root.tokens
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("模型（留空使用默认：%1）").arg(SettingsController.cloudAsrDefaultModel)
+                        onEditingFinished: SettingsController.setCloudAsrModel(text)
+                    }
+
+                    CompactTextField {
+                        id: asrCloudEndpointField
+                        objectName: "asrCloudEndpointField"
+                        tokens: root.tokens
+                        Layout.fillWidth: true
+                        visible: SettingsController.cloudAsrProvider === "custom"
+                        placeholderText: "https://example.com/v1/audio/transcriptions"
+                        onEditingFinished: SettingsController.setCloudAsrEndpoint(text)
+                    }
+                }
+            }
+
             RowLayout {
                 Layout.fillWidth: true
                 spacing: root.tokens.spacingSmall
 
+                CompactButton {
+                    objectName: "addLocalAsrKeyButton"
+                    tokens: root.tokens
+                    flat: true
+                    text: SettingsController.localAsrVoiceKeyCreated
+                        ? qsTr("已建立离线繁体语音键") : qsTr("+ 建立离线繁体语音键")
+                    enabled: !SettingsController.localAsrVoiceKeyCreated
+                    onClicked: SettingsController.createLocalAsrVoiceKey()
+                }
+
+                CompactButton {
+                    objectName: "addCloudAsrKeyButton"
+                    tokens: root.tokens
+                    flat: true
+                    text: SettingsController.cloudAsrVoiceKeyCreated
+                        ? qsTr("已建立云端 AI 语音键") : qsTr("+ 建立云端 AI 语音键")
+                    enabled: !SettingsController.cloudAsrVoiceKeyCreated
+                    onClicked: SettingsController.createCloudAsrVoiceKey()
+                }
+
                 Item { Layout.fillWidth: true }
+
+                CompactButton {
+                    objectName: "openVoiceDictionaryFromAsrButton"
+                    tokens: root.tokens
+                    flat: true
+                    text: qsTr("常用字字典…")
+                    onClicked: voiceDictionaryDialog.open()
+                }
 
                 CompactButton {
                     objectName: "closeAsrSettingsButton"
@@ -1827,25 +2017,28 @@ Item {
                             actionColumnWidth: root.settingsActionColumnWidth
                             titleText: qsTr("虚拟音频")
                             descriptionText: DiagnosticsController.vbCableTestMessage.length > 0
-                                ? DiagnosticsController.vbCableTestMessage
+                                ? qsTr(DiagnosticsController.vbCableTestMessage)
                                 : DiagnosticsController.driverErrorMessage.length > 0
-                                    ? DiagnosticsController.driverErrorMessage
+                                    ? qsTr(DiagnosticsController.driverErrorMessage)
                                     : DiagnosticsController.driverInfoMessage.length > 0
-                                        ? DiagnosticsController.driverInfoMessage
+                                        ? qsTr(DiagnosticsController.driverInfoMessage)
                                         : qsTr("安装后提供虚拟声卡")
                             stateText: DiagnosticsController.driverErrorMessage.length > 0
                                 ? qsTr("点击“安装”")
                                 : DiagnosticsController.driverStatusMessage.length > 0
                                     ? qsTr("已安装")
                                     : DiagnosticsController.driverInfoMessage.length > 0
-                                        ? (DiagnosticsController.driverInfoMessage.indexOf(
-                                            qsTr("正在")) >= 0
+                                        ? ((DiagnosticsController.driverInfoMessage.indexOf("正在") >= 0
+                                            || DiagnosticsController.driverInfoMessage.indexOf(
+                                                qsTr("正在")) >= 0)
                                             ? qsTr("正在处理")
-                                            : DiagnosticsController.driverInfoMessage.indexOf(
-                                                qsTr("重启电脑")) >= 0
+                                            : (DiagnosticsController.driverInfoMessage.indexOf("重启电脑") >= 0
+                                                || DiagnosticsController.driverInfoMessage.indexOf(
+                                                    qsTr("重启电脑")) >= 0)
                                                 ? qsTr("请重启电脑")
                                                 : qsTr("点击“安装”"))
-                                        : root.checkState("vb_cable_endpoints") === qsTr("正常")
+                                        : (root.checkState("vb_cable_endpoints") === "正常"
+                                            || root.checkState("vb_cable_endpoints") === qsTr("正常"))
                                             ? qsTr("已安装")
                                             : root.checkState("vb_cable_endpoints")
                             stateColor: DiagnosticsController.driverErrorMessage.length > 0
@@ -1957,7 +2150,7 @@ Item {
                             actionColumnWidth: root.settingsActionColumnWidth
                             titleText: qsTr("已保存配置")
                             descriptionText: root.activeVoiceProfileName.length > 0
-                                ? qsTr("当前使用「%1」").arg(root.activeVoiceProfileName)
+                                ? qsTr("当前使用「%1」").arg(qsTr(root.activeVoiceProfileName))
                                 : qsTr("切换按键映射与语音模式")
                             showDivider: false
 
@@ -1977,7 +2170,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.bottomMargin: 12
                             visible: text.length > 0 && !voiceProfileManagerDialog.visible
-                            text: root.voiceProfileMessage
+                            text: qsTr(root.voiceProfileMessage)
                             textFormat: Text.PlainText
                             wrapMode: Text.WrapAnywhere
                         }
@@ -2086,7 +2279,7 @@ Item {
                                 ChipGroup {
                                     objectName: "voiceCycleToastChips"
                                     tokens: root.tokens
-                                    model: SettingsController.voiceCycleToastThemeOptions
+                                    model: [qsTr("深色"), qsTr("浅色"), qsTr("关闭")]
                                     currentIndex: SettingsController.voiceCycleToastThemeIndex
                                     onActivated: SettingsController.setVoiceCycleToastThemeIndex(index)
                                 }
@@ -2113,72 +2306,142 @@ Item {
                 }
             }
 
-            // 外部语音工具独占一整行：Vokie 插件连上后会把它的语音模式写进上面的语音键。
+            // 直出語音打字（免虛擬音效卡）：本機離線 Breeze-ASR-26 繁體中文 + 雲端 AI API。
             SectionFrame {
-                objectName: "externalAppsSection"
+                objectName: "directAsrSection"
                 tokens: root.tokens
                 Layout.fillWidth: true
                 Layout.topMargin: 16
-                titleText: qsTr("外部应用程序支持")
-                titleObjectName: "externalAppsSectionTitle"
+                titleText: qsTr("免虚拟声卡直出语音打字")
+                titleObjectName: "directAsrSectionTitle"
 
                 InlineSettingsRow {
-                    objectName: "externalAppsRow"
+                    objectName: "directAsrSummaryRow"
                     tokens: root.tokens
-                    titleText: qsTr("语音插件")
-                    descriptionText: SettingsController.voicePluginConnected
-                        ? qsTr("已接收 %1 个语音模式")
-                            .arg(SettingsController.voicePluginModeCount)
-                        : SettingsController.openMexiaConnected
-                            ? qsTr("已连接 OpenMexia · %1 台设备")
-                                .arg(SettingsController.openMexiaDeviceCount)
-                            : String(SettingsController.voicePluginState) === "listening"
-                                ? qsTr("等待 MoteDeck2Vokie 插件连接")
-                                : qsTr("接入第三方语音工具")
-                    stateText: (SettingsController.voicePluginConnected
-                            || SettingsController.openMexiaConnected)
-                        ? qsTr("已连接")
-                        : String(SettingsController.voicePluginState) === "listening"
-                            ? qsTr("等待连接") : qsTr("未连接")
-                    stateColor: (SettingsController.voicePluginConnected
-                            || SettingsController.openMexiaConnected)
-                        ? tokens.successColor
-                        : String(SettingsController.voicePluginState) === "listening"
-                            ? tokens.voiceAccent : tokens.textSecondary
-                    showDivider: false
+                    titleText: qsTr("离线繁体 / 云端 AI 语音识别")
+                    descriptionText: qsTr("按住遥控器麦克风说话，自动转台湾繁体并直接输入当前窗口")
+                    stateText: (SettingsController.asrModelReady || SettingsController.cloudAsrReady)
+                        ? qsTr("已就绪") : qsTr("未设置")
+                    stateColor: (SettingsController.asrModelReady || SettingsController.cloudAsrReady)
+                        ? tokens.successColor : tokens.textSecondary
+                    showDivider: true
 
                     CompactButton {
-                        objectName: "manageExternalAppsButton"
+                        objectName: "openDirectAsrSettingsButton"
                         tokens: root.tokens
-                        text: qsTr("管理插件")
+                        text: qsTr("语音识别设置…")
                         enabled: !root.configurationWriteBusy
-                        onClicked: externalAppsDialog.open()
+                        onClicked: asrSettingsDialog.open()
+                    }
+                }
+
+                InlineSettingsRow {
+                    objectName: "voiceDictionarySummaryRow"
+                    tokens: root.tokens
+                    titleText: qsTr("常用字字典")
+                    descriptionText: qsTr("编辑专有名词提示与错字自动修正，避免语音乱出字")
+                    stateText: SettingsController.voiceDictionaryCount > 0
+                        ? qsTr("已启用 %1 笔").arg(SettingsController.voiceDictionaryCount)
+                        : qsTr("未设置")
+                    stateColor: SettingsController.voiceDictionaryCount > 0
+                        ? tokens.successColor : tokens.textSecondary
+                    showDivider: true
+
+                    CompactButton {
+                        objectName: "openVoiceDictionaryButton"
+                        tokens: root.tokens
+                        text: qsTr("编辑字典…")
+                        enabled: !root.configurationWriteBusy
+                        onClicked: voiceDictionaryDialog.open()
+                    }
+                }
+
+                InlineSettingsRow {
+                    objectName: "voiceEditLastRow"
+                    tokens: root.tokens
+                    titleText: qsTr("连按语音键修改上一句")
+                    descriptionText: qsTr("短按后长按或连按两下语音键进入修正；也可在「按键」页将静音键等任意键设为「语音修改上一句」")
+                    showDivider: false
+
+                    CompactSwitch {
+                        id: voiceEditLastSwitch
+                        objectName: "voiceEditLastSwitch"
+                        tokens: root.tokens
+                        Binding {
+                            target: voiceEditLastSwitch
+                            property: "checked"
+                            value: SettingsController.voiceEditLastEnabled
+                            restoreMode: Binding.RestoreNone
+                        }
+                        enabled: !root.configurationWriteBusy
+                        Accessible.name: qsTr("连按语音键修改上一句")
+                        onToggled: SettingsController.setVoiceEditLastEnabled(checked)
                     }
                 }
             }
-        }
-    }
 
-    // ── 底部电平纹波：和稿子一样贴到窗口下边缘（负边距吃掉页面底部留白）──
-    WaveRipple {
-        objectName: "voiceLevelRipple"
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: -root.tokens.pageBottomPadding
-        // 稿子默认窗口尺寸下 .vu 实测 52px 高（9 行格子）。
-        height: 52
-        tokens: root.tokens
-        level: SettingsController.microphoneLevel
-        onVisibleChanged: {
-            if (visible)
-                SettingsController.startMicrophoneLevelMonitor()
-            else
-                SettingsController.stopMicrophoneLevelMonitor()
-        }
-        Component.onCompleted: {
-            if (visible)
-                SettingsController.startMicrophoneLevelMonitor()
+            // 進階／其他地區外掛支援（Vokie / OpenMexia）：預設收合，已連線或點擊展開時顯示。
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: 12
+                spacing: 6
+                property bool expanded: SettingsController.voicePluginConnected
+                    || SettingsController.openMexiaConnected
+                    || String(SettingsController.voicePluginState) === "listening"
+
+                CompactButton {
+                    objectName: "toggleExternalAppsSectionButton"
+                    tokens: root.tokens
+                    flat: true
+                    text: parent.expanded
+                        ? qsTr("▾ 收起进阶外挂与联动（OpenMexia 米家 / Vokie）")
+                        : qsTr("▸ 展开进阶外挂与联动（OpenMexia 米家 / Vokie）")
+                    onClicked: parent.expanded = !parent.expanded
+                }
+
+                SectionFrame {
+                    objectName: "externalAppsSection"
+                    visible: parent.expanded
+                    tokens: root.tokens
+                    Layout.fillWidth: true
+                    titleText: qsTr("外部应用程序支持")
+                    titleObjectName: "externalAppsSectionTitle"
+
+                    InlineSettingsRow {
+                        objectName: "externalAppsRow"
+                        tokens: root.tokens
+                        titleText: qsTr("语音插件")
+                        descriptionText: SettingsController.voicePluginConnected
+                            ? qsTr("已接收 %1 个语音模式")
+                                .arg(SettingsController.voicePluginModeCount)
+                            : SettingsController.openMexiaConnected
+                                ? qsTr("已连接 OpenMexia · %1 台设备")
+                                    .arg(SettingsController.openMexiaDeviceCount)
+                                : String(SettingsController.voicePluginState) === "listening"
+                                    ? qsTr("等待 MoteDeck2Vokie 插件连接")
+                                    : qsTr("接入第三方语音工具")
+                        stateText: (SettingsController.voicePluginConnected
+                                || SettingsController.openMexiaConnected)
+                            ? qsTr("已连接")
+                            : String(SettingsController.voicePluginState) === "listening"
+                                ? qsTr("等待连接") : qsTr("未连接")
+                        stateColor: (SettingsController.voicePluginConnected
+                                || SettingsController.openMexiaConnected)
+                            ? tokens.successColor
+                            : String(SettingsController.voicePluginState) === "listening"
+                                ? tokens.voiceAccent : tokens.textSecondary
+                        showDivider: false
+
+                        CompactButton {
+                            objectName: "manageExternalAppsButton"
+                            tokens: root.tokens
+                            text: qsTr("管理插件")
+                            enabled: !root.configurationWriteBusy
+                            onClicked: externalAppsDialog.open()
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -2310,7 +2573,7 @@ Item {
                     spacing: 12
 
                     Label {
-                        text: qsTr("拖动胶囊，或用 ↑ ↓ 微调")
+                        text: qsTr("拖动气泡，或用 ↑ ↓ 微调")
                         color: root.tokens.textSecondary
                         font.family: root.tokens.fontFamily
                         font.pixelSize: root.tokens.fontSizeBody

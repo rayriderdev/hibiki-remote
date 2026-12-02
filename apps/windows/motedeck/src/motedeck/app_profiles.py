@@ -64,7 +64,8 @@ VOICE_KEY_FIELDS = ("id", "name", "hotkey", "source", "device", "enabled", "plug
 # config.json 的语音键后来多了“延迟发送”开关和录音增益；旧版保存的 profile
 # 快照里没有这些字段，所以它们只能是可选字段，不能参与“字段集合必须完全相等”
 # 的校验，否则老数据会让整份配置读取失败。
-OPTIONAL_VOICE_KEY_FIELDS = ("short_press_resend", "gain_steps", "gain_auto",
+OPTIONAL_VOICE_KEY_FIELDS = ("short_press_resend", "toggle_mode",
+                            "gain_steps", "gain_auto",
                             "tsf_switch", "tsf_profile", "plugin_mode",
                             "badge_text", "badge_glyph", "badge_color",
                             "badge_bg")
@@ -204,6 +205,8 @@ def validate_voice_keys(value: object) -> list[dict]:
                        "plugin": plugin.strip().lower(),
                        "plugin_mode": plugin_mode.strip().lower(),
                        "short_press_resend": raw.get("short_press_resend", False) is not False,
+                       "toggle_mode": (not plugin.strip()
+                                       and raw.get("toggle_mode", False) is not False),
                        "gain_steps": max(-3, min(3, gain_steps)),
                        "gain_auto": raw.get("gain_auto", False) is not False,
                        "tsf_switch": tsf_enabled,

@@ -17,7 +17,7 @@ import threading
 from pathlib import Path
 from typing import Callable
 
-from . import bridge_runtime_status, config, device_catalog, product_identity, resources
+from . import bridge_runtime_status, config, device_catalog, i18n, product_identity, resources
 
 
 WM_DESTROY = 0x0002
@@ -191,7 +191,7 @@ class BridgeTray:
         self._on_open_settings = on_open_settings
         self._on_exit_requested = on_exit_requested
         self._status_handler = status_handler or (lambda _message: None)
-        self._tooltip = tooltip[:127]
+        self._tooltip = i18n.t(tooltip)[:127]
         self._show_icon = bool(show_icon)
         self._thread: threading.Thread | None = None
         self._ready = threading.Event()
@@ -636,9 +636,9 @@ class BridgeTray:
         if not menu:
             return
         try:
-            user32.AppendMenuW(menu, MF_STRING, MENU_OPEN_SETTINGS, "打开设置")
+            user32.AppendMenuW(menu, MF_STRING, MENU_OPEN_SETTINGS, i18n.t("打开设置"))
             user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
-            user32.AppendMenuW(menu, MF_STRING, MENU_EXIT_BRIDGE, "退出桥接")
+            user32.AppendMenuW(menu, MF_STRING, MENU_EXIT_BRIDGE, i18n.t("退出桥接"))
             point = wintypes.POINT()
             user32.GetCursorPos(ctypes.byref(point))
             user32.SetForegroundWindow(hwnd)

@@ -38,7 +38,7 @@ RC001_BLUETOOTH_NAMES = frozenset(
     }
 )
 
-# Google Chromecast Voice Remote advertises this exact name.
+# Google Chromecast Voice Remote (G9N9N) advertises this exact name.
 CHROMECAST_BLUETOOTH_NAMES = frozenset({"chromecast remote"})
 
 HID_VENDOR_ID = 0x2717

@@ -1,5 +1,6 @@
 import QtQuick
 import QtCore
+import MoteDeckSettings 1.0
 
 // 设计变量：与高保真稿（v2/styles.css）的 CSS 变量一一对应。
 // 只保留黑白灰；绿色/红色只用于电量、状态灯和语音电平。
@@ -17,52 +18,52 @@ QtObject {
     // 外观：0 跟随系统，1 浅色，2 深色；本地持久化
     property Settings uiSettings: Settings {
         category: "appearance"
-        location: StandardPaths.writableLocation(StandardPaths.AppConfigLocation) + "/ui.ini"
+        location: SettingsController.uiIniPath
         property int themeMode: 0
     }
     readonly property int themeMode: uiSettings.themeMode
     function setThemeMode(mode) { uiSettings.themeMode = mode }
     readonly property bool darkMode: themeMode === 2 || (themeMode === 0 && systemDark)
 
-    // ── 颜色 ──────────────────────────────────────────────
-    property color background: darkMode ? "#0f0f0f" : "#f5f5f5"   // --bg
-    property color surface: darkMode ? "#181818" : "#ffffff"      // --panel
-    property color surfaceMuted: darkMode ? "#212121" : "#f0f0f0" // --inset
-    property color fieldBackground: darkMode ? "#212121" : "#f0f0f0"
-    property color sidebar: darkMode ? "#181818" : "#ffffff"
-    property color line: darkMode ? Qt.rgba(1, 1, 1, 0.07) : "#e6e6e6"       // --line
+    // ── 颜色（深色模式：暗深紫色系） ──────────────────────
+    property color background: darkMode ? "#110B1C" : "#f5f5f5"        // --bg
+    property color surface: darkMode ? "#1B122B" : "#ffffff"           // --panel
+    property color surfaceMuted: darkMode ? "#24193A" : "#f0f0f0"      // --inset
+    property color fieldBackground: darkMode ? "#24193A" : "#f0f0f0"
+    property color sidebar: darkMode ? "#160E24" : "#ffffff"
+    property color line: darkMode ? Qt.rgba(0.76, 0.58, 1.0, 0.12) : "#e6e6e6"       // --line
     property color border: line
-    property color borderStrong: darkMode ? Qt.rgba(1, 1, 1, 0.14) : "#d4d4d4" // --line2
+    property color borderStrong: darkMode ? Qt.rgba(0.76, 0.58, 1.0, 0.24) : "#d4d4d4" // --line2
     property color cardBorder: line
-    property color textPrimary: darkMode ? "#f2f2f2" : "#141414"
-    property color textSecondary: darkMode ? "#b3b3b3" : "#525252"
-    property color textTertiary: darkMode ? "#949494" : "#6b6b6b"
+    property color textPrimary: darkMode ? "#F5F0FF" : "#141414"
+    property color textSecondary: darkMode ? "#B8A8D4" : "#525252"
+    property color textTertiary: darkMode ? "#8B79AD" : "#6b6b6b"
     property color disabledText: textTertiary
-    property color hover: darkMode ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.05)
-    property color accent: darkMode ? "#f2f2f2" : "#141414"      // --ink
-    property color accentText: darkMode ? "#111111" : "#ffffff"  // --on-accent
-    property color accentSoft: darkMode ? "#242424" : "#f0f0f0"  // --sel-bg
-    property color accentLine: darkMode ? Qt.rgba(1, 1, 1, 0.35) : "#bdbdbd"
-    property color wire: darkMode ? Qt.rgba(1, 1, 1, 0.18) : "#c8c8c8"
-    property color halo: darkMode ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.08)
+    property color hover: darkMode ? Qt.rgba(0.72, 0.48, 1.0, 0.12) : Qt.rgba(0, 0, 0, 0.05)
+    property color accent: darkMode ? "#A855F7" : "#141414"            // --ink
+    property color accentText: darkMode ? "#FFFFFF" : "#ffffff"        // --on-accent
+    property color accentSoft: darkMode ? "#2E1D4C" : "#f0f0f0"        // --sel-bg
+    property color accentLine: darkMode ? Qt.rgba(0.75, 0.52, 1.0, 0.50) : "#bdbdbd"
+    property color wire: darkMode ? Qt.rgba(0.75, 0.55, 1.0, 0.26) : "#c8c8c8"
+    property color halo: darkMode ? Qt.rgba(0.66, 0.33, 0.97, 0.18) : Qt.rgba(0, 0, 0, 0.08)
     property color successColor: darkMode ? "#4ade80" : "#16a34a"
     property color successText: darkMode ? "#6ee7a0" : "#15803d"
-    property color successSoft: darkMode ? Qt.rgba(0.29, 0.87, 0.5, 0.12)
+    property color successSoft: darkMode ? Qt.rgba(0.29, 0.87, 0.5, 0.14)
                                             : Qt.rgba(0.086, 0.64, 0.29, 0.10)
-    property color errorColor: darkMode ? "#ff6764" : "#c42b1c"
-    property color errorBackground: darkMode ? "#422421" : "#fdeceb"
-    property color voiceAccent: darkMode ? "#4ade80" : "#16a34a"
+    property color errorColor: darkMode ? "#ff6b81" : "#c42b1c"
+    property color errorBackground: darkMode ? "#3F1B2E" : "#fdeceb"
+    property color voiceAccent: darkMode ? "#C084FC" : "#7E22CE"
 
     // 兼容旧页面的别名
     property color windowFrame: background
     property color windowFrameBorder: line
-    property color nativeWindowBorder: darkMode ? "#4a5059" : "#a8adb4"
+    property color nativeWindowBorder: darkMode ? "#4B3275" : "#a8adb4"
     property color nativeCaptionColor: sidebar
     property color nativeCaptionTextColor: textPrimary
     property color buttonBackground: surfaceMuted
     property color buttonHover: hover
     property color buttonText: textPrimary
-    property color remotePhotoShadowColor: darkMode ? "#99000000" : "#40000000"
+    property color remotePhotoShadowColor: darkMode ? "#B306020E" : "#40000000"
     property int remotePhotoShadowRadius: 22
     property int remotePhotoShadowOffset: 12
 

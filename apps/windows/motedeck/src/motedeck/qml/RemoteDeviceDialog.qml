@@ -7,7 +7,7 @@ SettingsDialog {
     id: root
     objectName: "remoteDeviceDialog"
     title: qsTr("选择设备")
-    titleNote: qsTr("当前使用：") + SettingsController.activeRemoteLabel
+    titleNote: qsTr("当前使用：") + qsTr(SettingsController.activeRemoteLabel)
     dismissalEnabled: !SettingsController.remoteSelectionBusy
     closeButtonObjectName: "closeRemoteDialogButton"
     preferredWidth: 520
@@ -93,7 +93,7 @@ SettingsDialog {
             tokens: root.tokens
             kind: noteKind
             Layout.fillWidth: true
-            text: SettingsController.remoteSelectionMessage
+            text: qsTr(SettingsController.remoteSelectionMessage)
             visible: text.length > 0
             wrapMode: Text.WordWrap
         }

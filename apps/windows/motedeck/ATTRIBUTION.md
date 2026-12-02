@@ -47,6 +47,20 @@ GPL 许可适用于本目录中的派生代码，
 - 许可：上游代码与本目录的派生代码均按 `GPL-3.0-only` 分发，完整许可见仓库根目录
   [`LICENSE.md`](../../../LICENSE.md)；上游原始版权声明归上游作者所有。
 
+### 台灣繁體中文改造版本「響（Hibiki Remote）」修改聲明（GPL-3.0 §5(a)）
+
+本倉庫現行的 Windows 桌面應用程式 **「響」（Hibiki Remote）** 是基於上述 [`HZDavy/MoteDeck`](https://github.com/HZDavy/MoteDeck)（`0.3.7`，commit `e828146`）的**修改版本**，按 GPL-3.0 第 5(a) 條聲明如下：
+
+- 修改方：`rayriderdev`，修改後倉庫為 [`rayriderdev/hibiki-remote`](https://github.com/rayriderdev/hibiki-remote)。
+- 上游基線：[`HZDavy/MoteDeck`](https://github.com/HZDavy/MoteDeck)（其上游為 [`nijez/open-voice-bridge`](https://github.com/nijez/open-voice-bridge) 與 [`ZSTDJan/windows-remote-mic-app`](https://github.com/ZSTDJan/windows-remote-mic-app)）。
+- 修改時間：2026-11 至 2026-12。
+- 主要修改範圍：
+  - 全面台灣繁體中文在地化（介面文案、氣泡提示、離線／雲端簡轉繁與台灣常用詞彙轉換）並將使用者可見品牌更名為 **「響」**、重繪向量 Logo 與暗深紫色系深色主題（保留 `%LOCALAPPDATA%\MoteDeck` 設定相容路徑）；
+  - 新增直出 AI 語音打字（雲端 Groq / Gemini / OpenAI 與本機離線 Whisper／Breeze-ASR-26）、**語音修改上一句**（支援本機規則與雲端同音字智慧修句）與**常用字字典**；
+  - 新增**可編輯鍵盤巨集**錄製器與**單手文字選取模式（Shift 鎖定）**；
+  - 移除語音設定頁常駐麥克風音量波紋監聽，並新增單檔離線繁體中文 HTML 使用說明書（[`響－使用說明書.html`](../../../響－使用說明書.html) 與 [`docs/index.html`](../../../docs/index.html)）。
+- 授權條款：維持 `GPL-3.0-only` 開源授權，完整授權條款見倉庫根目錄 [`LICENSE.md`](../../../LICENSE.md)；所有上游原始著作權聲明均完整保留。
+
 ## 其他参考来源
 
 - `scripts/voice_hotkey_probe.py` 的手动扫描码对照参考

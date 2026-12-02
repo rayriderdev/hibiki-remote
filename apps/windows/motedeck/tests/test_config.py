@@ -86,7 +86,7 @@ class ConfigRootMigrationTests(unittest.TestCase):
 class DefaultConfigPrivacyTests(unittest.TestCase):
     def test_default_config_starts_with_no_voice_shortcut(self):
         defaults = config.default_config()
-        self.assertEqual(defaults["selected_device_profile"], "xiaomi-rc003")
+        self.assertEqual(defaults["selected_device_profile"], "chromecast-remote")
         self.assertEqual(defaults["voice_hotkey"], "")
         self.assertNotIn("voice_trigger_mode", defaults)
         self.assertEqual(defaults["voice_hotkeys"]["hold"], "")

@@ -83,7 +83,7 @@ _TOAST_CLASS_NAME = "MoteDeckVoiceModeToast"
 _FONT_FACE_PRIMARY = "Microsoft YaHei UI"
 _FONT_FACE_FALLBACK = "Microsoft YaHei"
 _TOAST_THEMES = {
-    "dark": {"fill": (18, 18, 20), "border": (92, 92, 98), "text": (255, 255, 255)},
+    "dark": {"fill": (24, 15, 40), "border": (132, 86, 198), "text": (245, 240, 255)},
     "light": {
         "fill": (255, 255, 255),
         "border": (218, 218, 222),
@@ -244,7 +244,7 @@ class VoiceModeToast:
         self._thread: Optional[threading.Thread] = None
         self._thread_id = 0
         self._ready_event = threading.Event()
-        self._pending: Optional[Tuple[str, dict, int]] = None
+        self._pending: Optional[Tuple[str, dict, int, int]] = None
         # 电平胶囊的状态：样式（调色板 + 上移像素）、每根柱子的电平、是否可见。
         self._level_style: Optional[Tuple[dict, int]] = None
         self._level_values: Tuple[float, ...] = ()
@@ -258,12 +258,14 @@ class VoiceModeToast:
         theme: str = "dark",
         offset: int = 0,
         text_color: str = "",
+        duration_ms: Optional[int] = None,
     ) -> None:
         """Request one bubble; never blocks and never raises.
 
         ``offset`` 是相对默认贴底位置的额外上移像素，由设置页的「调整位置」
         写入配置；负值按 0 处理。``text_color`` 是当前语音键徽章的 "#RRGGBB"
-        颜色：只换字色，底色和描边仍按深浅主题。
+        颜色：只换字色，底色和描边仍按深浅主题。``duration_ms`` 可覆盖默认
+        自动隐藏时长（例如语音修正待命常驻提示）。
         """
 
         if sys.platform != "win32":
@@ -283,12 +285,20 @@ class VoiceModeToast:
             offset_px = max(0, int(offset))
         except (TypeError, ValueError):
             offset_px = 0
+        try:
+            resolved_duration = (
+                self._duration_ms
+                if duration_ms is None
+                else max(200, int(duration_ms))
+            )
+        except (TypeError, ValueError):
+            resolved_duration = self._duration_ms
         with self._lock:
             if self._stopped or self._failed:
                 return
             if not self._ensure_thread_locked():
                 return
-            self._pending = (label, palette, offset_px)
+            self._pending = (label, palette, offset_px, resolved_duration)
             thread_id = self._thread_id
         if thread_id:
             try:
@@ -533,7 +543,9 @@ class VoiceModeToast:
                         pending = self._pending
                         self._pending = None
                     if pending is not None:
-                        self._draw(hwnd, pending[0], pending[1], pending[2])
+                        self._draw(
+                            hwnd, pending[0], pending[1], pending[2], pending[3]
+                        )
                     continue
                 if message.message == WM_TOAST_HIDE:
                     self._hide(hwnd)
@@ -803,7 +815,14 @@ class VoiceModeToast:
             return None, None
         return monitor, info
 
-    def _draw(self, hwnd, text: str, palette: dict, offset: int = 0) -> None:
+    def _draw(
+        self,
+        hwnd,
+        text: str,
+        palette: dict,
+        offset: int = 0,
+        duration_ms: Optional[int] = None,
+    ) -> None:
         user32, gdi32, _ = self._bind_win32()
         monitor, info = self._monitor_for_cursor(user32)
         if info is None:
@@ -942,7 +961,12 @@ class VoiceModeToast:
             self._raise(hwnd)
             # 气泡可见期间持续重申置顶（防止被输入法候选气泡盖住），到点再隐藏。
             user32.SetTimer(hwnd, TIMER_RAISE_ID, _TOAST_RAISE_INTERVAL_MS, None)
-            user32.SetTimer(hwnd, TIMER_ID, self._duration_ms, None)
+            resolved_duration = (
+                self._duration_ms
+                if duration_ms is None
+                else max(200, int(duration_ms))
+            )
+            user32.SetTimer(hwnd, TIMER_ID, resolved_duration, None)
         finally:
             if destination_dc:
                 try:

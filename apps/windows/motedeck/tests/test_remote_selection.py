@@ -915,6 +915,7 @@ from PySide6.QtCore import QObject, QMetaObject, QUrl, QPointF
 classes = m._load_qt_classes()
 classes['QQuickStyle'].setStyle(os.environ.get('REMOTE_SELECTION_STYLE', 'Basic'))
 app = classes['QGuiApplication']([])
+m._apply_application_identity(app)
 from PySide6.QtGui import QFontDatabase
 font_path = Path(os.environ.get('WINDIR', 'C:/Windows')) / 'Fonts' / 'msyh.ttc'
 if font_path.is_file():

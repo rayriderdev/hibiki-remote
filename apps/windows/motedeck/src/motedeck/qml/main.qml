@@ -438,7 +438,7 @@ ApplicationWindow {
                 kind: bodyKind
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: SettingsController.applicationUpdateMessage
+                text: qsTr(SettingsController.applicationUpdateMessage)
                 color: SettingsController.applicationUpdateState === "check_error"
                     || SettingsController.applicationUpdateState === "download_error"
                     ? window.tokens.errorColor : window.tokens.textPrimary
@@ -527,7 +527,7 @@ ApplicationWindow {
                 kind: noteKind
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignRight
-                text: SettingsController.applicationUpdateDownloadProgressText
+                text: qsTr(SettingsController.applicationUpdateDownloadProgressText)
             }
 
             RowLayout {
@@ -559,8 +559,8 @@ ApplicationWindow {
                     visible: SettingsController.applicationUpdateDownloadBusy
                     tokens: window.tokens
                     text: qsTr("取消下载")
-                    enabled: SettingsController.applicationUpdateMessage
-                        !== qsTr("正在取消下载…")
+                    enabled: SettingsController.applicationUpdateMessage !== "正在取消下载…"
+                        && SettingsController.applicationUpdateMessage !== qsTr("正在取消下载…")
                     onClicked: SettingsController.cancelApplicationUpdateDownload()
                 }
 
@@ -624,7 +624,7 @@ ApplicationWindow {
                         ? qsTr("设置已保存，正在完全退出…")
                         : unsavedExitDialog.saveAttempted
                             && SettingsController.errorMessage.length > 0
-                            ? SettingsController.errorMessage
+                            ? qsTr(SettingsController.errorMessage)
                             : qsTr("退出前要保存当前设置吗？")
                 color: unsavedExitDialog.saveAttempted
                     && SettingsController.errorMessage.length > 0
@@ -677,11 +677,11 @@ ApplicationWindow {
         objectName: "exitFailedDialog"
         anchors.centerIn: parent
         modal: true
-        title: window.lifecycleErrorTitle
+        title: qsTr(window.lifecycleErrorTitle)
         standardButtons: Dialog.Ok
         Label {
             width: 360
-            text: window.applicationExitError
+            text: qsTr(window.applicationExitError)
             wrapMode: Text.Wrap
             color: window.tokens.textPrimary
         }
@@ -1144,7 +1144,7 @@ ApplicationWindow {
                     anchors.rightMargin: window.tokens.pageRightPadding
                     anchors.topMargin: visible ? 12 : 0
                     visible: SettingsController.configurationReadOnly
-                    text: SettingsController.configurationError
+                    text: qsTr(SettingsController.configurationError)
                     wrapMode: Text.WordWrap
                 }
 
@@ -1271,16 +1271,16 @@ ApplicationWindow {
                             verticalAlignment: Text.AlignVCenter
                             // 气泡是短提示，不带句尾句号
                             text: (globalStatusBar.hasError
-                                ? SettingsController.errorMessage
+                                ? qsTr(SettingsController.errorMessage)
                                 : globalStatusBar.hasKeyDetection
                                     ? (SettingsController.isRc003Device
-                                        ? SettingsController.keyDetectionText
-                                        : SettingsController.keyDetectionText + qsTr("；检测时不启动录音"))
+                                        ? qsTr(SettingsController.keyDetectionText)
+                                        : qsTr(SettingsController.keyDetectionText) + qsTr("；检测时不启动录音"))
                                 : globalStatusBar.hasDirtySettings
                                     ? (globalStatusBar.hasMessage
-                                        ? SettingsController.statusMessage
+                                        ? qsTr(SettingsController.statusMessage)
                                         : qsTr("按键映射正在等待自动保存"))
-                                    : SettingsController.statusMessage).replace(/。+$/, "")
+                                    : qsTr(SettingsController.statusMessage)).replace(/。+$/, "")
                             color: globalStatusBar.hasError
                                 ? tokens.errorColor
                                 : globalStatusBar.hasDirtySettings && !globalStatusBar.hasKeyDetection

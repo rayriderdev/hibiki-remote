@@ -9,16 +9,20 @@ from typing import Tuple
 from .voice_shortcut_session import _VOICE_HOTKEY_BACKEND_MARKED
 import array
 from . import bridge_runtime_status
+from . import cloud_asr
 from . import config
 from . import diagnostic_trace
+from . import i18n
 from . import key_mapping
 from . import local_asr
 from . import local_microphone_windows
+from . import text_injector_windows
 import math
 import os
 import threading
 import time
 from . import tsf_input_windows
+from . import voice_dictionary
 from . import voice_interaction_diagnostics_windows
 from . import vokie_bridge
 from . import win32_input
@@ -139,17 +143,109 @@ class VoiceCaptureMixin:
         self._logger.info("plugin voice capture armed: slot=%s", slot)
         return True
 
-    def _openmexia_asr_ready(self, slot: Optional[int]) -> bool:
-        """这条语音键是不是 OpenMexia 的，并且本地识别模型已经装好。"""
+    def _cloud_asr_settings(self) -> cloud_asr.CloudAsrSettings:
+        """Build the live cloud ASR settings from config + local secret store."""
+
+        return cloud_asr.CloudAsrSettings(
+            provider=config.cloud_asr_provider(self._config),
+            model=config.cloud_asr_model(self._config),
+            endpoint=config.cloud_asr_endpoint(self._config),
+            output_script=config.asr_output_script(self._config),
+            api_key=cloud_asr.load_api_key(self._config_root),
+            dictionary_entries=tuple(voice_dictionary.load_entries(self._config_root)),
+        )
+
+    def _asr_slot_mode(self, slot: Optional[int]) -> str:
+        """Return ``openmexia``, ``local_asr``, ``cloud_asr``, or ``""``."""
 
         if slot is None:
-            return False
+            return ""
         entry = config.voice_key_config(self._config, slot)
         if entry is None:
+            return ""
+        plugin = entry.get("plugin")
+        if config.is_openmexia_plugin_id(plugin):
+            return config.VOICE_KEY_PLUGIN_OPENMEXIA
+        if config.is_local_asr_plugin_id(plugin):
+            return config.VOICE_KEY_PLUGIN_LOCAL_ASR
+        if config.is_cloud_asr_plugin_id(plugin):
+            return config.VOICE_KEY_PLUGIN_CLOUD_ASR
+        return ""
+
+    def _openmexia_asr_ready(self, slot: Optional[int]) -> bool:
+        """這條語音鍵是否走內建 ASR 管線（OpenMexia／離線打字／雲端打字）且已就緒。"""
+
+        mode = self._asr_slot_mode(slot)
+        if not mode:
             return False
-        if not config.is_openmexia_plugin_id(entry.get("plugin")):
+        if mode in {
+            config.VOICE_KEY_PLUGIN_OPENMEXIA,
+            config.VOICE_KEY_PLUGIN_LOCAL_ASR,
+        }:
+            return local_asr.model_available(self._config_root)
+        if mode == config.VOICE_KEY_PLUGIN_CLOUD_ASR:
+            settings = self._cloud_asr_settings()
+            if settings.provider == cloud_asr.PROVIDER_CUSTOM:
+                return bool(settings.resolved_endpoint())
+            return bool(settings.api_key)
+        return False
+
+    def _direct_asr_slot_ready(self, slot: Optional[int]) -> bool:
+        """這條語音鍵是否為已就緒的直出語音打字槽（離線／雲端，不含 OpenMexia）。"""
+
+        mode = self._asr_slot_mode(slot)
+        if mode not in {
+            config.VOICE_KEY_PLUGIN_LOCAL_ASR,
+            config.VOICE_KEY_PLUGIN_CLOUD_ASR,
+        }:
             return False
-        return local_asr.model_available(self._config_root)
+        return self._openmexia_asr_ready(slot)
+
+    def _has_recent_direct_asr_text(self, now: Optional[float] = None) -> bool:
+        text = str(getattr(self, "_last_direct_asr_text", "") or "")
+        recorded_at = float(getattr(self, "_last_direct_asr_at", 0.0) or 0.0)
+        if not text or recorded_at <= 0.0:
+            return False
+        current = time.monotonic() if now is None else float(now)
+        return (current - recorded_at) <= 300.0
+
+    def _resolve_voice_edit_slot_locked(
+        self, active_slot: Optional[int]
+    ) -> Optional[int]:
+        """Pick the ready direct-ASR slot to use for a voice-edit command."""
+
+        last_slot = getattr(self, "_last_direct_asr_slot", None)
+        if self._direct_asr_slot_ready(last_slot):
+            return int(last_slot)
+        if self._direct_asr_slot_ready(active_slot):
+            return int(active_slot)
+        return None
+
+    def _peek_voice_edit_slot_locked(
+        self, active_slot: Optional[int]
+    ) -> Optional[int]:
+        """Check whether the upcoming hold should enter voice-edit mode without consuming tap state.
+
+        Called on key-down BEFORE knowing whether this press is a long hold
+        (Gesture A: tap + hold, or Gesture B: double-tap -> hold) or a second
+        short tap (which completes Gesture B's double-tap arming).
+        """
+
+        now = time.monotonic()
+        if not self._has_recent_direct_asr_text(now):
+            return None
+        armed_until = float(getattr(self, "_voice_edit_armed_until", 0.0) or 0.0)
+        is_armed = armed_until > now
+        if is_armed:
+            # 透過專用按鍵（如靜音鍵）或雙擊進入待命時，一律允許接下來的語音鍵長按執行修改。
+            return self._resolve_voice_edit_slot_locked(active_slot)
+        if not config.voice_edit_last_enabled(self._config):
+            return None
+        last_tap_at = float(getattr(self, "_last_voice_short_tap_at", 0.0) or 0.0)
+        is_tap_then_hold = last_tap_at > 0.0 and (now - last_tap_at) <= 1.0
+        if not is_tap_then_hold:
+            return None
+        return self._resolve_voice_edit_slot_locked(active_slot)
 
     def _voice_key_gain_locked(self, slot: Optional[int]) -> float:
         """这条语音键的录音增益倍数（1.0 表示不调整）。"""
@@ -277,7 +373,9 @@ class VoiceCaptureMixin:
                 type(exc).__name__,
             )
 
-    def _arm_openmexia_asr_locked(self, slot: int) -> bool:
+    def _arm_openmexia_asr_locked(
+        self, slot: int, *, edit_pending: bool = False
+    ) -> bool:
         """按下 OpenMexia 语音键：先开遥控器话筒，PCM 攒着等长按阈值。
 
         不到 ``_OPENMEXIA_ASR_HOLD_SECONDS`` 就松手算短按：只切模式，不弹
@@ -288,6 +386,9 @@ class VoiceCaptureMixin:
         self._cancel_openmexia_asr_hold_locked()
         self._reset_asr_capture_locked()
         self._asr_slot = int(slot)
+        self._asr_mode = self._asr_slot_mode(slot)
+        self._asr_edit_pending = bool(edit_pending)
+        self._asr_edit_target_text = ""
         session = self._ble_session
         if session is None:
             self._logger.info(
@@ -362,9 +463,31 @@ class VoiceCaptureMixin:
 
         self._asr_capture_armed = False
         self._asr_active = True
+        if getattr(self, "_text_selection_active", False):
+            exit_sel = getattr(self, "_exit_text_selection_mode", None)
+            if callable(exit_sel):
+                exit_sel(notify=False)
         # 这一下已经用于语音识别，不能再被当成短按切模式。
         self._plugin_voice_started_this_press = True
         self._voice_pcm_forwarding_enabled = False
+        now = time.monotonic()
+        if getattr(self, "_asr_edit_pending", False) and self._has_recent_direct_asr_text(now):
+            self._asr_edit_pending = False
+            self._asr_edit_target_text = str(getattr(self, "_last_direct_asr_text", "") or "")
+            self._voice_edit_armed_until = 0.0
+            self._last_voice_short_tap_at = 0.0
+            if self._voice_cycle_slot != slot:
+                self._voice_cycle_slot = int(slot)
+                self._set_runtime_voice_active_slot(int(slot))
+            self._logger.info(
+                "direct asr edit capture started: slot=%s orig_chars=%s",
+                slot,
+                len(self._asr_edit_target_text),
+            )
+        else:
+            self._asr_edit_pending = False
+            self._asr_edit_target_text = ""
+            self._last_voice_short_tap_at = 0.0
         self._set_runtime_voice_active(True)
         self._set_runtime_voice_result(bridge_runtime_status.VOICE_RUNTIME_ACTIVE)
         # 长按期间的反馈：在模式气泡的位置弹出电平胶囊，告诉用户开始说话。
@@ -411,6 +534,10 @@ class VoiceCaptureMixin:
 
         was_active = self._asr_active
         slot = self._asr_slot
+        asr_mode = getattr(self, "_asr_mode", "") or self._asr_slot_mode(slot)
+        edit_target = str(getattr(self, "_asr_edit_target_text", "") or "")
+        self._asr_edit_target_text = ""
+        self._asr_edit_pending = False
         self._asr_finalize_pending = False
         timer = self._asr_tail_timer
         self._asr_tail_timer = None
@@ -422,6 +549,7 @@ class VoiceCaptureMixin:
         self._asr_active = False
         self._asr_capture_armed = False
         self._asr_slot = None
+        self._asr_mode = ""
         self._voice_pcm_forwarding_enabled = False
         self._set_runtime_voice_active(False)
         frames = self._asr_frames
@@ -489,18 +617,89 @@ class VoiceCaptureMixin:
                     type(exc).__name__,
                 )
         try:
-            self._asr_runner.submit(
-                pcm,
-                on_result=self._on_asr_result,
-            )
+            if edit_target and asr_mode == config.VOICE_KEY_PLUGIN_CLOUD_ASR:
+                self._logger.info(
+                    "direct asr edit submit: mode=cloud_asr provider=%s samples=%s peak=%s orig_chars=%s",
+                    config.cloud_asr_provider(self._config),
+                    len(pcm) // 2,
+                    peak,
+                    len(edit_target),
+                )
+                self._show_direct_asr_notice(
+                    i18n.t("正在修正上一句…"),
+                    duration_ms=15000,
+                    theme=config.VOICE_CYCLE_TOAST_DARK,
+                    text_color="#38BDF8",
+                )
+                self._cloud_asr_runner.submit_edit(
+                    pcm,
+                    edit_target,
+                    on_result=lambda edited, err, orig=edit_target, s=slot: (
+                        self._on_direct_asr_edit_result(orig, edited, err, slot=s)
+                    ),
+                )
+            elif edit_target and asr_mode == config.VOICE_KEY_PLUGIN_LOCAL_ASR:
+                self._logger.info(
+                    "direct asr edit submit: mode=local_asr samples=%s peak=%s orig_chars=%s",
+                    len(pcm) // 2,
+                    peak,
+                    len(edit_target),
+                )
+                self._show_direct_asr_notice(
+                    i18n.t("正在修正上一句…"),
+                    duration_ms=15000,
+                    theme=config.VOICE_CYCLE_TOAST_DARK,
+                    text_color="#38BDF8",
+                )
+                self._asr_runner.submit_edit(
+                    pcm,
+                    edit_target,
+                    on_result=lambda edited, err, orig=edit_target, s=slot: (
+                        self._on_direct_asr_edit_result(orig, edited, err, slot=s)
+                    ),
+                    output_script=config.asr_output_script(self._config),
+                )
+            elif asr_mode == config.VOICE_KEY_PLUGIN_CLOUD_ASR:
+                self._logger.info(
+                    "direct asr submit: mode=cloud_asr provider=%s samples=%s peak=%s",
+                    config.cloud_asr_provider(self._config),
+                    len(pcm) // 2,
+                    peak,
+                )
+                self._cloud_asr_runner.submit(
+                    pcm,
+                    on_result=lambda txt, err, s=slot: self._on_direct_asr_result(
+                        txt, err, slot=s
+                    ),
+                )
+            elif asr_mode == config.VOICE_KEY_PLUGIN_LOCAL_ASR:
+                self._logger.info(
+                    "direct asr submit: mode=local_asr samples=%s peak=%s",
+                    len(pcm) // 2,
+                    peak,
+                )
+                self._asr_runner.submit(
+                    pcm,
+                    on_result=lambda txt, err, s=slot: self._on_direct_asr_result(
+                        txt, err, slot=s
+                    ),
+                    output_script=config.asr_output_script(self._config),
+                )
+            else:
+                self._asr_runner.submit(
+                    pcm,
+                    on_result=self._on_asr_result,
+                    output_script="zh-CN",
+                )
         except BaseException as exc:  # noqa: BLE001 - never trap input
             self._logger.warning(
-                "openmexia asr submit failed: error_type=%s",
+                "asr submit failed (mode=%s): error_type=%s",
+                asr_mode,
                 type(exc).__name__,
             )
 
     def _begin_chromecast_openmexia_voice(self) -> bool:
-        """Chromecast 按下麦克风：OpenMexia 槽由本机识别接管这次录音。
+        """Chromecast 按下麦克风：OpenMexia 或內建直出語音槽由 ASR 管線接管。
 
         谷歌遥控器按下时会自己开麦，链路不需要 MIC_OPEN，也没有快捷键可重放；
         这里先把 PCM 攒起来，按满长按阈值才算识别，短按仍然只切模式。
@@ -508,11 +707,19 @@ class VoiceCaptureMixin:
         """
 
         slot = self._active_voice_slot()
+        edit_slot = self._peek_voice_edit_slot_locked(slot)
+        edit_pending = edit_slot is not None
+        if edit_pending:
+            slot = edit_slot
         if not self._openmexia_asr_ready(slot):
+            self._asr_edit_pending = False
             return False
         self._cancel_openmexia_asr_hold_locked()
         self._reset_asr_capture_locked()
         self._asr_slot = int(slot)
+        self._asr_mode = self._asr_slot_mode(slot)
+        self._asr_edit_pending = edit_pending
+        self._asr_edit_target_text = ""
         return self._arm_asr_hold_timer_locked(int(slot))
 
     def _feed_chromecast_openmexia_pcm(self, samples) -> None:
@@ -547,6 +754,160 @@ class VoiceCaptureMixin:
             return
         self._logger.info("openmexia asr text: %s", value)
         self._openmexia_runner.submit_text(value)
+
+    def _show_direct_asr_notice(
+        self,
+        message: str,
+        *,
+        duration_ms: Optional[int] = None,
+        theme: Optional[str] = None,
+        text_color: str = "",
+    ) -> None:
+        """Show an on-screen bubble for direct ASR / voice-edit status feedback."""
+
+        text = str(message or "").strip()
+        if not text:
+            return
+        resolved_theme = theme or config.voice_cycle_toast_theme(self._config)
+        if resolved_theme == config.VOICE_CYCLE_TOAST_OFF:
+            resolved_theme = config.VOICE_CYCLE_TOAST_DARK
+        try:
+            self._voice_mode_toast.show(
+                text,
+                resolved_theme,
+                config.voice_cycle_toast_offset(self._config),
+                text_color=text_color,
+                duration_ms=duration_ms,
+            )
+        except BaseException as exc:  # noqa: BLE001 - toast is best effort
+            self._logger.warning(
+                "direct asr notice toast failed: error_type=%s",
+                type(exc).__name__,
+            )
+
+    def _voice_edit_armed_notice_text(self) -> str:
+        """Format a clear persistent prompt showing the sentence queued for editing."""
+
+        raw = str(getattr(self, "_last_direct_asr_text", "") or "").replace("\n", " ").strip()
+        if len(raw) > 14:
+            preview = raw[:14] + "…"
+        else:
+            preview = raw
+        if preview:
+            return i18n.t(f"修正待命｜请按住语音键说修改指令（原句：{preview}）")
+        return i18n.t("修正待命｜请按住语音键说修改指令")
+
+    def _on_direct_asr_result(
+        self, text: str, error: Optional[str], *, slot: Optional[int] = None
+    ) -> None:
+        """直出語音辨識回呼：將辨識結果直接輸入到目前前景視窗。"""
+
+        if error:
+            self._logger.warning("direct asr failed: %s", error)
+            self._show_direct_asr_notice(error)
+            return
+        value = str(text).strip()
+        if not value:
+            self._logger.info("direct asr returned no text")
+            return
+        mode = config.direct_text_input_mode(self._config)
+        try:
+            delivered = text_injector_windows.inject_text(value, mode=mode)
+            self._logger.info(
+                "direct asr text injected: mode=%s chars=%s ok=%s",
+                mode,
+                len(value),
+                delivered,
+            )
+            if delivered:
+                with self._voice_shortcut.lock:
+                    self._last_direct_asr_text = value
+                    self._last_direct_asr_at = time.monotonic()
+                    if slot is not None:
+                        self._last_direct_asr_slot = int(slot)
+            else:
+                self._show_direct_asr_notice(
+                    i18n.t("语音已识别，但无法输入到当前窗口（请确认游标位置或切换为剪贴板粘贴）")
+                )
+        except BaseException as exc:  # noqa: BLE001 - never crash worker
+            self._logger.warning(
+                "direct asr text injection failed: mode=%s error_type=%s",
+                mode,
+                type(exc).__name__,
+            )
+            self._show_direct_asr_notice(i18n.t("语音已识别，但文字输出失败"))
+
+    def _on_direct_asr_edit_result(
+        self,
+        original_text: str,
+        edited_text: str,
+        error: Optional[str],
+        *,
+        slot: Optional[int] = None,
+    ) -> None:
+        """語音修正回呼：以最小退格鍵數原地替換剛才輸出的上一句。"""
+
+        if error:
+            self._logger.warning("direct asr edit failed: %s", error)
+            self._show_direct_asr_notice(
+                error,
+                duration_ms=3200,
+                theme=config.VOICE_CYCLE_TOAST_DARK,
+                text_color="#F87171",
+            )
+            return
+        updated = str(edited_text or "")
+        if updated == original_text:
+            self._show_direct_asr_notice(
+                i18n.t("内容未变更"),
+                duration_ms=2400,
+                theme=config.VOICE_CYCLE_TOAST_DARK,
+                text_color="#FBBF24",
+            )
+            return
+        mode = config.direct_text_input_mode(self._config)
+        try:
+            delivered = text_injector_windows.replace_previous_text(
+                original_text, updated, mode=mode
+            )
+            self._logger.info(
+                "direct asr edit applied: mode=%s orig_chars=%s new_chars=%s ok=%s",
+                mode,
+                len(original_text),
+                len(updated),
+                delivered,
+            )
+            if delivered:
+                with self._voice_shortcut.lock:
+                    self._last_direct_asr_text = updated
+                    self._last_direct_asr_at = time.monotonic() if updated else 0.0
+                    if slot is not None:
+                        self._last_direct_asr_slot = int(slot)
+                self._show_direct_asr_notice(
+                    i18n.t("已删除上一句") if not updated else i18n.t("已修正上一句"),
+                    duration_ms=2600,
+                    theme=config.VOICE_CYCLE_TOAST_DARK,
+                    text_color="#34D399",
+                )
+            else:
+                self._show_direct_asr_notice(
+                    i18n.t("修改结果已生成，但无法替换当前窗口文字"),
+                    duration_ms=3200,
+                    theme=config.VOICE_CYCLE_TOAST_DARK,
+                    text_color="#F87171",
+                )
+        except BaseException as exc:  # noqa: BLE001 - never crash worker
+            self._logger.warning(
+                "direct asr edit replace failed: mode=%s error_type=%s",
+                mode,
+                type(exc).__name__,
+            )
+            self._show_direct_asr_notice(
+                i18n.t("语音修改输出失败"),
+                duration_ms=3200,
+                theme=config.VOICE_CYCLE_TOAST_DARK,
+                text_color="#F87171",
+            )
 
     def _reset_plugin_voice_capture_locked(self) -> None:
         """清空预录缓冲与待定状态，不碰话筒与插件会话。"""
@@ -1066,6 +1427,7 @@ class VoiceCaptureMixin:
         caller (an extra voice key) does not supply one.
         """
 
+        edit_pending = False
         if voice_slot is None:
             if self._voice_cycle_enabled():
                 # 短按切换模式：话筒键跟着循环游标走，而不是它自己绑的那一条。
@@ -1074,6 +1436,10 @@ class VoiceCaptureMixin:
                 voice_slot = key_mapping.voice_slot_for_action(
                     self._primary_button_action("mic")
                 )
+            edit_slot = self._peek_voice_edit_slot_locked(voice_slot)
+            if edit_slot is not None:
+                voice_slot = edit_slot
+                edit_pending = True
 
         if self._voice_slot_is_plugin(voice_slot):
             # 插件模式（Vokie）：插件已连接时长按会把遥控器的 PCM 直接推给
@@ -1086,7 +1452,9 @@ class VoiceCaptureMixin:
                     "openmexia asr press superseded"
                 )
                 self._plugin_voice_started_this_press = False
-                return self._arm_openmexia_asr_locked(voice_slot)
+                return self._arm_openmexia_asr_locked(
+                    voice_slot, edit_pending=edit_pending
+                )
             self._drop_voice_delayed_press_locked()
             self._voice_pcm_forwarding_enabled = False
             if self._voice_shortcut.pending_tokens is not None:
@@ -1192,6 +1560,7 @@ class VoiceCaptureMixin:
                 action,
                 voice_slot=voice_slot,
                 inject_mode=self._voice_slot_inject_mode(voice_slot),
+                toggle_mode=config.voice_key_toggle_mode(self._config, voice_slot),
             )
         if not action_delivered:
             self._voice_focus_before = None
