@@ -28,7 +28,7 @@ Contract (mirrors :mod:`vb_cable_bundle`'s vendor-launch contract):
   driver cannot load behind HVCI, and a registered filter it cannot drive leaves
   the keyboard dead after the next reboot.  Uninstalling is never refused, since
   that is the way back.
-- Each run leaves a log under ``%LOCALAPPDATA%\\MoteDeck\\logs`` with the
+- Each run leaves a log under ``%LOCALAPPDATA%\\Hibiki\\logs`` with the
   installer output and a summary of the driver state, and failure messages point
   at that log.
 
@@ -201,7 +201,7 @@ def _verify_installer(path: str) -> None:
 def _log_path(argument: str) -> str:
     base = os.environ.get("LOCALAPPDATA", "").strip() or tempfile.gettempdir()
     name = "install" if argument == INSTALL_ARGUMENT else "uninstall"
-    return os.path.join(base, "MoteDeck", "logs", f"interception-{name}.log")
+    return os.path.join(base, "Hibiki", "logs", f"interception-{name}.log")
 
 
 def _elevated_parameters(path: str, arguments: str, log_path: str) -> str:

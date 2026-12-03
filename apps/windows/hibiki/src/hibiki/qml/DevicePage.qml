@@ -76,7 +76,7 @@ Item {
                 .arg(SettingsController.bridgeConnected)
                 .arg(SettingsController.hidTapState)
                 .arg(SettingsController.rawInputState),
-            qsTr("日志文件在 %LOCALAPPDATA%\\MoteDeck\\logs\\（app.log、hid-helper.log），请先读日志再下结论。"),
+            qsTr("日志文件在 %LOCALAPPDATA%\\Hibiki\\logs\\（app.log、hid-helper.log），请先读日志再下结论。"),
             qsTr("排查规则：按键要过几道关才能到达目标应用。每一步先告诉我要做什么，一步一步来，不要一次性丢一堆命令。"),
             qsTr("第 0 步（永远先做）：在两个日志文件里搜 PhysicalKeyInUseError、injection_attempt_id、hid_copy_health、connect_gatt、waiting_neutral、cleanup_pending、ERROR、Traceback，以及“服务无法在此时接受控制信息”，告诉我命中哪些，再按下面分类排查。"),
             qsTr("【专项】仅当界面显示「待启动服务」/「未完成管理员授权」，或启动服务、以管理员身份运行报“服务无法在此时接受控制信息”时才进入（否则跳过）。这是提权通道问题，按顺序走："),

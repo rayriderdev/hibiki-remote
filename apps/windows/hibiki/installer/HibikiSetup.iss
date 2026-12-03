@@ -51,17 +51,17 @@
 #define RuntimeDirName "app"
 #define HidHelperExeName "MoteDeckHidHelper.exe"
 #define LegacyHidHelperExeName "RemoteMicRC003HidHelper.exe"
-; 設定/紀錄檔根資料夾為 %LOCALAPPDATA%\MoteDeck；舊版本遺留的 RemoteMic\RC003
+; 設定/紀錄檔根資料夾為 %LOCALAPPDATA%\Hibiki；舊版本遺留的 MoteDeck 與 RemoteMic\RC003
 ; 資料夾由應用程式啟動時自動遷移，不會自動刪除。
-#define AppFolder "MoteDeck"
-#define DistDir "..\dist\MoteDeck"
+#define AppFolder "Hibiki"
+#define DistDir "..\dist\Hibiki-Remote"
 
 [Setup]
 AppId={{B6E8B6F0-7B9B-4B7C-9E7E-3B7B2C6B0F5C}}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
-DefaultDirName={localappdata}\MoteDeck
+DefaultDirName={localappdata}\Hibiki
 DefaultGroupName=MoteDeck
 UsePreviousGroup=no
 DisableProgramGroupPage=yes

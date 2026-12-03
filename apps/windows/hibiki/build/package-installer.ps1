@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     The installer is the primary distribution format: it installs per-user
-    under %LOCALAPPDATA%\MoteDeck, creates Start Menu/desktop shortcuts and
+    under %LOCALAPPDATA%\Hibiki, creates Start Menu/desktop shortcuts and
     registers a standard uninstaller (unins000.exe), so users no longer have
     to copy or extract a folder by hand.
 

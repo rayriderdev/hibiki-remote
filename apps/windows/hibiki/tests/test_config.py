@@ -82,6 +82,22 @@ class ConfigRootMigrationTests(unittest.TestCase):
             self.assertEqual((root / "config.json").read_text(encoding="utf-8"), "{}")
             self.assertTrue((root / config.CONFIG_ROOT_MIGRATION_MARKER).exists())
 
+    def test_migrates_previous_motedeck_tree_into_hibiki_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            self.assertEqual(config.APP_ID, "Hibiki")
+            legacy = base / "MoteDeck"
+            legacy.mkdir(parents=True)
+            (legacy / "macros.json").write_text('{"macros":[]}', encoding="utf-8")
+            (legacy / config.CONFIG_ROOT_MIGRATION_MARKER).write_text("", encoding="utf-8")
+            with mock.patch.dict("os.environ", {"LOCALAPPDATA": str(base)}):
+                root = config.config_root()
+            self.assertEqual(root, base / "Hibiki")
+            self.assertEqual(
+                (root / "macros.json").read_text(encoding="utf-8"), '{"macros":[]}'
+            )
+            self.assertTrue((root / config.CONFIG_ROOT_MIGRATION_MARKER).exists())
+
 
 class DefaultConfigPrivacyTests(unittest.TestCase):
     def test_default_config_starts_with_no_voice_shortcut(self):

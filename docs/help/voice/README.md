@@ -131,7 +131,7 @@
 2. **在系統管理員權限視窗或遊戲內快捷鍵無效？**
    - Windows UIPI 會阻擋一般權限程式的 `SendInput`。可至「按鍵」分頁驅動管理安裝並切換為 **WinUHid** 或 **Interception** 驅動層後端。
 3. **Breeze-ASR-26 模型檔案存在哪裡？可以拷貝到別台電腦嗎？**
-   - 可攜版在程式旁的 `data\models\breeze-asr-26\`；一般版在 `%LOCALAPPDATA%\MoteDeck\models\breeze-asr-26\`。整包資料夾複製過去即可免重新下載直接離線使用。
+   - 可攜版在程式旁的 `data\models\breeze-asr-26\`；一般版在 `%LOCALAPPDATA%\Hibiki\models\breeze-asr-26\`。整包資料夾複製過去即可免重新下載直接離線使用。
 4. **Breeze-ASR-26 第一次說話等了幾秒，之後很快正常嗎？**
    - 正常。首次辨識會將模型載入記憶體（約 2～5 秒），之後常駐記憶體就會快速出字。
 5. **Windows `Win+H` 按住說完不會自動停止？**

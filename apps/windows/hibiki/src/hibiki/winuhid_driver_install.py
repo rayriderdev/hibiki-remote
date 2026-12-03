@@ -238,7 +238,7 @@ def driver_state() -> Dict[str, Optional[bool]]:
 
 def _log_path(action: str) -> str:
     base = os.environ.get("LOCALAPPDATA", "").strip() or os.path.expanduser("~")
-    directory = os.path.join(base, "MoteDeck", "logs")
+    directory = os.path.join(base, "Hibiki", "logs")
     os.makedirs(directory, exist_ok=True)
     return os.path.join(directory, f"winuhid-{action.lower()}.log")
 

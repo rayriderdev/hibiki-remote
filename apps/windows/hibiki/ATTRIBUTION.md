@@ -55,7 +55,7 @@ GPL 授權適用於本資料夾中的派生程式碼，
 - 上游基線：[`HZDavy/MoteDeck`](https://github.com/HZDavy/MoteDeck)（其上游為 [`nijez/open-voice-bridge`](https://github.com/nijez/open-voice-bridge) 與 [`ZSTDJan/windows-remote-mic-app`](https://github.com/ZSTDJan/windows-remote-mic-app)）。
 - 修改時間：2026-11 至 2026-12。
 - 主要修改範圍：
-  - 全面台灣繁體中文在地化（介面文案、氣泡提示、離線／雲端簡轉繁與台灣常用詞彙轉換）並將使用者可見品牌更名為 **「響」**、重繪向量 Logo 與暗深紫色系深色主題（保留 `%LOCALAPPDATA%\MoteDeck` 設定相容路徑）；
+  - 全面台灣繁體中文在地化（介面文案、氣泡提示、離線／雲端簡轉繁與台灣常用詞彙轉換）並將使用者可見品牌更名為 **「響」**、重繪向量 Logo 與雙主題（瓷白優雅／星雲極光）介面，設定目錄統一為 `%LOCALAPPDATA%\Hibiki`（支援自舊版 `%LOCALAPPDATA%\MoteDeck` 自動一次性移轉）；
   - 新增直出 AI 語音打字（雲端 Groq / Gemini / OpenAI 與本機離線 Whisper／Breeze-ASR-26）、**語音修改上一句**（支援本機規則與雲端同音字智慧修句）與**常用字字典**；
   - 新增**可編輯鍵盤巨集**錄製器與**單手文字選取模式（Shift 鎖定）**；
   - 移除語音設定頁常駐麥克風音量波紋監聽，並新增單檔離線繁體中文 HTML 使用說明書（[`響－使用說明書.html`](../../../響－使用說明書.html) 與 [`docs/index.html`](../../../docs/index.html)）。

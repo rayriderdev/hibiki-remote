@@ -216,7 +216,7 @@ class InstallDriverLaunchTests(unittest.TestCase):
                 with self.assertRaises(installer.DriverInstallerError) as caught:
                     installer.install_driver()
             message = str(caught.exception)
-            log_path = Path(root) / "local" / "MoteDeck" / "logs" / "winuhid-install.log"
+            log_path = Path(root) / "local" / "Hibiki" / "logs" / "winuhid-install.log"
             self.assertIn("5", message)
             self.assertIn(str(log_path), message)
 

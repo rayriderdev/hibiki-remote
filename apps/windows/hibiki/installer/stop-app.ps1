@@ -424,7 +424,7 @@ if ([string]::IsNullOrWhiteSpace($ConfigRoot)) {
     $localAppData = [Environment]::GetFolderPath(
         [Environment+SpecialFolder]::LocalApplicationData
     )
-    $ConfigRoot = [System.IO.Path]::Combine($localAppData, "MoteDeck")
+    $ConfigRoot = [System.IO.Path]::Combine($localAppData, "Hibiki")
 }
 function Exit-ForRestrictedProcess {
     if (-not $script:isElevated) {

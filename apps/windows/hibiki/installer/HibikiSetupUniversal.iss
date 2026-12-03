@@ -22,15 +22,15 @@
 ; 主程式檔案名固定為 MoteDeck.exe，與正常安裝檔一致（含相同 AppId），
 ; 升級/救援互相覆蓋時 Windows 系統匣圖示位置不會丟失。
 #define AppExeName AppName + ".exe"
-#define AppFolder "MoteDeck"
-#define DistDir "..\dist\MoteDeck"
+#define AppFolder "Hibiki"
+#define DistDir "..\dist\Hibiki-Remote"
 
 [Setup]
 AppId={{B6E8B6F0-7B9B-4B7C-9E7E-3B7B2C6B0F5C}}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
-DefaultDirName={localappdata}\MoteDeck
+DefaultDirName={localappdata}\Hibiki
 DefaultGroupName=MoteDeck
 UsePreviousGroup=no
 DisableProgramGroupPage=yes

@@ -24,4 +24,4 @@ labels: bug
 - **實際結果**：
 
 ## 診斷紀錄（選填）
-若有 `%LOCALAPPDATA%\MoteDeck\logs\app.log` 或可攜版 `data\logs\app.log` 的相關錯誤片段，歡迎貼上（請務必確認不含任何個人 API 金鑰）。
+若有 `%LOCALAPPDATA%\Hibiki\logs\app.log` 或可攜版 `data\logs\app.log` 的相關錯誤片段，歡迎貼上（請務必確認不含任何個人 API 金鑰）。

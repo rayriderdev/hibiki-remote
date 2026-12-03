@@ -282,7 +282,7 @@ class ProductIdentityTests(unittest.TestCase):
         self.assertLess(cleanup_call, helper_install)
         self.assertIn('#define AppExeName AppName + ".exe"', installer)
         self.assertNotIn('+ " " + AppVersion + ".exe"', installer)
-        self.assertIn("DefaultDirName={localappdata}\\MoteDeck", installer)
+        self.assertIn("DefaultDirName={localappdata}\\Hibiki", installer)
         self.assertIn("'RemoteMicRC003'", installer)
 
     def test_development_shortcut_uses_new_name_and_validates_legacy_owner(self):

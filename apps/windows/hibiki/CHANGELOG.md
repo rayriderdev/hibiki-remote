@@ -1,7 +1,7 @@
 # 更新紀錄（Changelog）
 
 ## v0.1.1（2026-12-03）
-- 正式定調英文專案名稱為 **Hibiki-Remote**、中文名稱為 **響**，主執行檔更名為 `Hibiki-Remote.exe`（保留對舊版 `MoteDeck.exe` 與 `%LOCALAPPDATA%\MoteDeck` 設定檔的向下相容）。
+- 正式定調英文專案名稱為 **Hibiki-Remote**、中文名稱為 **響**，主執行檔更名為 `Hibiki-Remote.exe`，設定目錄統一為 `%LOCALAPPDATA%\Hibiki`（支援自舊版 `MoteDeck.exe` 與 `%LOCALAPPDATA%\MoteDeck` 自動移轉）。
 - 內建「檢查更新」、關於視窗與說明文件連結全面切換至 [`rayriderdev/hibiki-remote`](https://github.com/rayriderdev/hibiki-remote) 與線上說明書 [`rayriderdev.github.io/hibiki-remote`](https://rayriderdev.github.io/hibiki-remote/)。
 - 新增 `Hibiki-Remote-<版本>-TW-Portable.zip` 自動更新檔名辨識，並發布首個免安裝可攜版與 `SHA256SUMS.txt`。
 - 全面台灣繁體中文在地化與暗深紫色系介面重塑、向量「響」Logo 替換。

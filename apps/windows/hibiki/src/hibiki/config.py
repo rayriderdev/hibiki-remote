@@ -1,6 +1,6 @@
 """Configuration persistence with an enforced privacy contract.
 
-Config root: ``%LOCALAPPDATA%\\MoteDeck`` (falls back to the
+Config root: ``%LOCALAPPDATA%\\Hibiki`` (falls back to the
 user's home directory if ``LOCALAPPDATA`` is unset, e.g. when unit testing on
 non-Windows). Two JSON files live there: ``config.json`` (tuning/behavior) and
 ``key_bindings.json`` (per-button actions plus the voice hotkey).
@@ -28,10 +28,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-APP_ID = "MoteDeck"
-# Configuration previously lived under %LOCALAPPDATA%\RemoteMic\RC003;
-# config_root() migrates that tree into the new single-level root once.
+APP_ID = "Hibiki"
+# Configuration previously lived under %LOCALAPPDATA%\MoteDeck (and earlier
+# %LOCALAPPDATA%\RemoteMic\RC003); config_root() migrates those trees into
+# the new single-level root once without overwriting existing files.
 LEGACY_CONFIG_ROOT_SEGMENTS = ("RemoteMic", "RC003")
+LEGACY_CONFIG_ROOT_CANDIDATES = (
+    ("MoteDeck",),
+    LEGACY_CONFIG_ROOT_SEGMENTS,
+)
 CONFIG_ROOT_MIGRATION_MARKER = ".legacy-config-migrated"
 
 CONFIG_FILENAME = "config.json"
@@ -174,6 +179,8 @@ def _copy_tree_merge(source: Path, target: Path) -> None:
     """Copy files/directories that do not already exist under ``target``."""
     target.mkdir(parents=True, exist_ok=True)
     for source_path in sorted(source.iterdir()):
+        if source_path.name == CONFIG_ROOT_MIGRATION_MARKER:
+            continue
         target_path = target / source_path.name
         if source_path.is_dir():
             _copy_tree_merge(source_path, target_path)
@@ -182,7 +189,7 @@ def _copy_tree_merge(source: Path, target: Path) -> None:
 
 
 def _migrate_legacy_config_root(root: Path) -> None:
-    """One-time move of the old config tree into ``root`` (old copy kept).
+    """One-time move of old config trees into ``root`` (old copies kept).
 
     The single-instance mutex serializes launches, so no extra locking is
     needed.  The marker file is only written after a fully successful pass,
@@ -192,11 +199,16 @@ def _migrate_legacy_config_root(root: Path) -> None:
     marker = root / CONFIG_ROOT_MIGRATION_MARKER
     if marker.exists():
         return
-    legacy_root = root.parent.joinpath(*LEGACY_CONFIG_ROOT_SEGMENTS)
-    if not legacy_root.is_dir():
+    legacy_roots = [
+        candidate
+        for segments in LEGACY_CONFIG_ROOT_CANDIDATES
+        if (candidate := root.parent.joinpath(*segments)) != root and candidate.is_dir()
+    ]
+    if not legacy_roots:
         return
     try:
-        _copy_tree_merge(legacy_root, root)
+        for legacy_root in legacy_roots:
+            _copy_tree_merge(legacy_root, root)
         marker.write_text("", encoding="utf-8")
     except OSError:
         return

@@ -30,7 +30,7 @@
 安裝
 ----
 1. 執行 Hibiki-RemoteSetup-<版本號碼>-unsigned.exe；
-2. 安裝程式只安裝到目前用戶資料夾（%LOCALAPPDATA%\MoteDeck），
+2. 安裝程式只安裝到目前用戶資料夾（%LOCALAPPDATA%\Hibiki），
    安裝器和主程式保持普通權限，不設定開機自動啟動，也不安裝任何驅動程式；
 3. 檔案安裝完成後會出現一次 UAC，用於把獨立的系統管理員按鍵元件寫入
    Program Files，並登記一個無登入觸發器、只接受固定注入動作的按需計畫任務。
@@ -45,7 +45,7 @@
    安裝器重試；安裝器不會強殺舊視窗，也不會丟棄尚未完成或自動儲存失敗的按鍵修改。
 6. 解除安裝：Windows 設定 → 應用程式 → 響（Hibiki-Remote） → 解除安裝，或開始功能表中的解除安裝入口。
    解除安裝會移除程式檔案和捷徑；設定、紀錄檔和錄音等個人資料保留在
-   %LOCALAPPDATA%\MoteDeck，需要徹底清理時請手動刪除該檔案夾。
+   %LOCALAPPDATA%\Hibiki，需要徹底清理時請手動刪除該檔案夾。
 
 手動檢查更新
 ------------
@@ -54,7 +54,7 @@
 手動檢查不受次數限制。不需要 GitHub 帳號或令牌。發布頁同時提供安裝器、SHA256SUMS.txt；
 GitHub 提供資產摘要時也會一並核對。最新版檔案未上傳完整時會
 直接提示，不會推薦舊版本。檔案儲存到
-%LOCALAPPDATA%\MoteDeck\updates\<版本號碼>，程式只清理自己創建的過期快取。
+%LOCALAPPDATA%\Hibiki\updates\<版本號碼>，程式只清理自己創建的過期快取。
 
 下載完成後只提供「開啟檔案夾」，不會自動執行安裝器。請先完全結束響（Hibiki-Remote），
 再手動執行已下載的安裝器。取消、中斷或驗證失敗不會覆蓋目前程式。
@@ -159,11 +159,11 @@ ASSET_LICENSES.md 和 THIRD_PARTY_LICENSES 檔案夾，用於說明隨包元件�
 
 解除安裝不會自動刪除設定和紀錄檔：config.json、key_bindings.json、
 logs\app.log 和 logs\hid-helper.log 會一直保留在
-%LOCALAPPDATA%\MoteDeck 下，因為
+%LOCALAPPDATA%\Hibiki 下，因為
 安裝腳本沒有為這些執行期生成的檔案設定解除安裝刪除規則。如果這台
 電腦上不會再使用任何 響（Hibiki-Remote） 版本（安裝器或便攜版）、也不需要
 保留這些設定和紀錄檔，可以在解除安裝完成後手動刪除整個
-%LOCALAPPDATA%\MoteDeck 檔案夾；如果還會用到同一台電腦上的
+%LOCALAPPDATA%\Hibiki 檔案夾；如果還會用到同一台電腦上的
 其它 響（Hibiki-Remote） 安裝或便攜副本，請不要刪除這個共用資料夾。
 從舊版本升級時，首次啟動會把 %LOCALAPPDATA%\RemoteMic\RC003
 裡的舊資料自動複製到上述新資料夾，舊資料夾不會被自動刪除；
