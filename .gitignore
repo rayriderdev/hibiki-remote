@@ -4,14 +4,14 @@ dist/
 __pycache__/
 *.pyc
 .pytest_cache/
-apps/windows/motedeck/build/MoteDeck/
-apps/windows/motedeck/build/Hibiki-Remote/
-apps/windows/motedeck/build/pyinstaller-work*/
-apps/windows/motedeck/build/cython-stage/
-apps/windows/motedeck/build/cython-work/
-apps/windows/motedeck/build/*.log
-apps/windows/motedeck/dist-portable/
-apps/windows/motedeck/dist-portable-*/
+apps/windows/hibiki/build/MoteDeck/
+apps/windows/hibiki/build/Hibiki-Remote/
+apps/windows/hibiki/build/pyinstaller-work*/
+apps/windows/hibiki/build/cython-stage/
+apps/windows/hibiki/build/cython-work/
+apps/windows/hibiki/build/*.log
+apps/windows/hibiki/dist-portable/
+apps/windows/hibiki/dist-portable-*/
 dist-archive/
 
 # Local portable archives and legacy launcher (publish builds via GitHub Releases)

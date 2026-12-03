@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./apps/windows/motedeck/src/motedeck/qml/assets/brand-mark-dark.svg" width="96" height="96" alt="響 Logo">
+  <img src="./apps/windows/hibiki/src/hibiki/qml/assets/brand-mark-dark.svg" width="96" height="96" alt="響 Logo">
 </p>
 
 <h1 align="center">響（Hibiki-Remote）</h1>
@@ -81,7 +81,7 @@
 ```powershell
 # 1. 取得原始碼並建立虛擬環境
 git clone https://github.com/rayriderdev/hibiki-remote.git
-cd hibiki-remote\apps\windows\motedeck
+cd hibiki-remote\apps\windows\hibiki
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
@@ -90,13 +90,13 @@ pip install -r requirements.txt
 
 # 3. 啟動「響」（或直接雙擊根目錄的 啟動 響（台灣版）.bat）
 $env:PYTHONPATH = "src"
-python -m motedeck
+python -m hibiki
 ```
 
 ### 執行自動化測試
 
 ```powershell
-cd apps\windows\motedeck
+cd apps\windows\hibiki
 $env:PYTHONPATH = "src"
 $env:QT_QPA_PLATFORM = "offscreen"
 .\.venv\Scripts\python.exe -m unittest tests.test_taiwan_localization tests.test_privacy_contract -v
@@ -128,6 +128,6 @@ $env:QT_QPA_PLATFORM = "offscreen"
 - 上游專案：[`HZDavy/MoteDeck`](https://github.com/HZDavy/MoteDeck)
 - 原始 Windows RC003／ATVV 上游：[`nijez/open-voice-bridge`](https://github.com/nijez/open-voice-bridge)（歷史倉庫 [`ZSTDJan/windows-remote-mic-app`](https://github.com/ZSTDJan/windows-remote-mic-app)）
 - 詳細上游歸屬、第三方元件清單與 GPL-3.0 §5(a) 修改聲明請參閱：
-  - [`apps/windows/motedeck/ATTRIBUTION.md`](./apps/windows/motedeck/ATTRIBUTION.md)
+  - [`apps/windows/hibiki/ATTRIBUTION.md`](./apps/windows/hibiki/ATTRIBUTION.md)
   - [`COPYRIGHT.md`](./COPYRIGHT.md)
   - [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)

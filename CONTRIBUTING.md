@@ -12,7 +12,7 @@
 
 ## 本機執行測試
 ```powershell
-cd apps\windows\motedeck
+cd apps\windows\hibiki
 $env:PYTHONPATH = "src"
 $env:QT_QPA_PLATFORM = "offscreen"
 .\.venv\Scripts\python.exe -m unittest tests.test_product_identity tests.test_application_update tests.test_taiwan_localization tests.test_privacy_contract -v

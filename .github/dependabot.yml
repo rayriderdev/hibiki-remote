@@ -5,7 +5,7 @@ version: 2
 # security updates）由倉庫設定單獨控制，不受此處影響。
 updates:
   - package-ecosystem: pip
-    directory: /apps/windows/motedeck
+    directory: /apps/windows/hibiki
     schedule:
       interval: weekly
       day: monday
