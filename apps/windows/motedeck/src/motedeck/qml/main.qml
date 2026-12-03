@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Qt.labs.platform as Platform
 import MoteDeckSettings 1.0
 
@@ -943,11 +944,76 @@ ApplicationWindow {
             SettingsController.activePageIndex = currentIndex
     }
 
+    // ── 背景大氣光暈層（純 QML 矢量徑向漸變，0% GPU / 相容純 CPU 軟體渲染） ──
+    Item {
+        id: ambientBackdrop
+        anchors.fill: parent
+        clip: true
+        z: 0
+
+        // 深色星雲極光：右上幻紫洋紅星雲 + 左下星青微光 + 中上柔紫霧氣
+        // 淺色瓷白絲韻：右上極柔和淡紫絲光，維持乾淨通透的留白感
+        Shape {
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: "transparent"
+                fillGradient: RadialGradient {
+                    centerX: ambientBackdrop.width * 0.88
+                    centerY: ambientBackdrop.height * 0.12
+                    focalX: centerX
+                    focalY: centerY
+                    centerRadius: ambientBackdrop.width * 0.58
+                    GradientStop {
+                        position: 0.0
+                        color: window.darkMode ? "#38A855F7" : "#129333EA"
+                    }
+                    GradientStop {
+                        position: 0.45
+                        color: window.darkMode ? "#1EE879F9" : "#06C084FC"
+                    }
+                    GradientStop {
+                        position: 1.0
+                        color: "transparent"
+                    }
+                }
+                PathRectangle {
+                    width: ambientBackdrop.width
+                    height: ambientBackdrop.height
+                }
+            }
+        }
+
+        Shape {
+            anchors.fill: parent
+            visible: window.darkMode
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: "transparent"
+                fillGradient: RadialGradient {
+                    centerX: ambientBackdrop.width * 0.18
+                    centerY: ambientBackdrop.height * 0.92
+                    focalX: centerX
+                    focalY: centerY
+                    centerRadius: ambientBackdrop.width * 0.50
+                    GradientStop { position: 0.0; color: "#2822D3EE" }
+                    GradientStop { position: 0.5; color: "#126366F1" }
+                    GradientStop { position: 1.0; color: "transparent" }
+                }
+                PathRectangle {
+                    width: ambientBackdrop.width
+                    height: ambientBackdrop.height
+                }
+            }
+        }
+    }
+
     // ── 視窗外殼：左側 72px 導航整列 + 上方 72px 標題區 ──
     Row {
         id: shell
         objectName: "clientShell"
         anchors.fill: parent
+        z: 1
         spacing: 0
 
         Rectangle {
@@ -955,7 +1021,10 @@ ApplicationWindow {
             objectName: "navigationBar"
             width: window.tokens.navigationWidth
             height: parent.height
-            color: window.tokens.sidebar
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: window.tokens.sidebar }
+                GradientStop { position: 1.0; color: window.tokens.sidebarGradientBottom }
+            }
             enabled: !SettingsController.settingsSaveBusy
                 && !unsavedExitDialog.exitCommitInProgress
                 && !window.applicationExitInProgress
@@ -1045,19 +1114,27 @@ ApplicationWindow {
                 }
             }
 
-            // 共享選取豎條：切換頁面時上下滑動到對應導航項（上下各留 12）
+            // 共享選取豎條：切換頁面時上下滑動到對應導航項（深色採幻紫→星青極光光柱）
             Rectangle {
                 id: navigationIndicator
                 objectName: "navigationIndicator"
                 readonly property Item target: [deviceTabButton, mappingTabButton, voiceTabButton][tabBar.currentIndex] || deviceTabButton
                 x: 0
                 y: navigationItems.y + target.y + 12
-                width: 3
+                width: window.darkMode ? 4 : 3
                 height: target.height - 24
-                topRightRadius: 3
-                bottomRightRadius: 3
+                topRightRadius: 4
+                bottomRightRadius: 4
                 color: window.tokens.accent
+                gradient: window.darkMode ? navAuroraGradient : null
                 Behavior on y { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+
+                Gradient {
+                    id: navAuroraGradient
+                    GradientStop { position: 0.0; color: "#E879F9" }
+                    GradientStop { position: 0.55; color: "#A855F7" }
+                    GradientStop { position: 1.0; color: "#22D3EE" }
+                }
             }
 
             BatteryGauge {

@@ -64,7 +64,20 @@ ColumnLayout {
         radius: root.tokens.cornerRadiusCard
         color: root.fillColor
         border.width: root.tokens.hairlineWidth
-        border.color: root.tokens.line
+        border.color: root.tokens.cardBorder
+        clip: true
+
+        // 深色星雲模式卡片頂部微光邊線，增加玻璃層次感（純軟體繪製零 GPU 開銷）
+        Rectangle {
+            visible: root.tokens && root.tokens.darkMode
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 16
+            anchors.rightMargin: 16
+            height: 1
+            color: root.tokens.cardTopHighlight
+        }
 
         ColumnLayout {
             id: sectionContent

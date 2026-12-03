@@ -391,6 +391,7 @@ hiddenimports = [
     "motedeck.text_injector_windows",
     "motedeck.voice_dictionary",
     "motedeck.voice_edit",
+    "motedeck.settings_backup",
     "motedeck.single_instance",  # XRBM-021: imported lazily inside
     # __main__.py's _run_bridge(), same as the other lazily-imported
     # modules above.

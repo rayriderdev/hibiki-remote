@@ -420,7 +420,9 @@ Item {
         background: Rectangle {
             anchors.fill: parent
             radius: 6
-            color: root.tokens.darkMode ? "#f2f2f2" : "#1f1f1f"
+            color: root.tokens.darkMode ? "#26144D" : "#1E1B2E"
+            border.width: root.tokens.darkMode ? 1 : 0
+            border.color: root.tokens.accentLine
 
             Rectangle {
                 width: 8
@@ -439,7 +441,7 @@ Item {
             rightPadding: 8
             font.family: root.tokens.fontFamily
             font.pixelSize: 12
-            color: root.tokens.darkMode ? "#141414" : "#ffffff"
+            color: "#F8F4FF"
         }
     }
 }

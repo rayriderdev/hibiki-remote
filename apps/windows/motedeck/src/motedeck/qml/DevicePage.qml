@@ -774,15 +774,15 @@ Item {
                             y2: heroBackdrop.height / 2 + heroBackdrop.reach
                             GradientStop {
                                 position: 0.0
-                                color: root.tokens && root.tokens.darkMode ? "#2a2a2a" : "#262626"
+                                color: root.tokens ? root.tokens.heroStart : "#2D2152"
                             }
                             GradientStop {
-                                position: 0.45
-                                color: root.tokens && root.tokens.darkMode ? "#1c1c1c" : "#161616"
+                                position: 0.52
+                                color: root.tokens ? root.tokens.heroMid : "#432F7A"
                             }
                             GradientStop {
                                 position: 1.0
-                                color: root.tokens && root.tokens.darkMode ? "#141414" : "#0c0c0c"
+                                color: root.tokens ? root.tokens.heroEnd : "#241942"
                             }
                         }
                         PathRectangle {
@@ -793,29 +793,35 @@ Item {
                     }
                 }
 
-                // 設計稿的兩層徑向柔光：
-                //   radial-gradient(120% 140% at 12% 0%, rgba(255,255,255,.13), transparent 55%)
-                //   radial-gradient(80% 120% at 100% 100%, rgba(255,255,255,.05), transparent 60%)
-                // 用 HeroGlow 還原成真正的橢圓徑向漸變，亮部從左上斜向衰減，
-                // 不能再用整寬的豎向漸變（那會讓卡片看起來是「上亮下暗」的直上直下）。
+                // 設計稿的兩層徑向柔光：淺色為珍珠絲光，深色為星青 × 洋紅奇幻極光暈染
                 HeroGlow {
                     hero: deviceHero
-                    centerXFactor: 0.12
+                    centerXFactor: 0.14
                     centerYFactor: 0.0
-                    radiusXFactor: 1.2
-                    radiusYFactor: 1.4
-                    edgePosition: 0.55
-                    glowColor: "#21ffffff"
+                    radiusXFactor: 1.15
+                    radiusYFactor: 1.35
+                    edgePosition: 0.58
+                    glowColor: root.tokens ? root.tokens.heroGlowPrimary : "#2CFFFFFF"
                 }
 
                 HeroGlow {
                     hero: deviceHero
-                    centerXFactor: 1.0
+                    centerXFactor: 0.96
                     centerYFactor: 1.0
-                    radiusXFactor: 0.8
-                    radiusYFactor: 1.2
-                    edgePosition: 0.6
-                    glowColor: "#0dffffff"
+                    radiusXFactor: 0.85
+                    radiusYFactor: 1.25
+                    edgePosition: 0.62
+                    glowColor: root.tokens ? root.tokens.heroGlowSecondary : "#22DDD6FE"
+                }
+
+                // 細緻微光外框
+                Rectangle {
+                    anchors.fill: parent
+                    radius: deviceHero.radius
+                    color: "transparent"
+                    border.width: 1
+                    border.color: root.tokens ? root.tokens.heroBorder : Qt.rgba(1, 1, 1, 0.2)
+                    z: 2
                 }
 
                 // .hero-pic：112 寬，實物圖高 280、top 14 只露上半截，
@@ -901,7 +907,7 @@ Item {
                             font.family: tokens.fontFamily
                             font.pixelSize: 12
                             font.weight: Font.Medium
-                            color: "#a3a3a3"
+                            color: root.tokens ? root.tokens.heroSubText : "#D6CEE8"
                             anchors.verticalCenter: parent.verticalCenter
                         }
                         StatusPill {
@@ -927,7 +933,7 @@ Item {
                         font.letterSpacing: -0.24
                         lineHeight: 32
                         lineHeightMode: Text.FixedHeight
-                        color: "#f2f2f2"
+                        color: root.tokens ? root.tokens.heroTitleText : "#FFFFFF"
                         elide: Text.ElideRight
                     }
                 }

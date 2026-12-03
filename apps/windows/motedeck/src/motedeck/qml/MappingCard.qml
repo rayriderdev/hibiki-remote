@@ -241,11 +241,23 @@ AbstractButton {
     background: Rectangle {
         radius: root.tokens.cornerRadiusCard
         color: root.selected ? root.tokens.accentSoft : root.tokens.surface
-        border.width: root.tokens.hairlineWidth
+        border.width: root.selected && root.tokens.darkMode ? 1.5 : root.tokens.hairlineWidth
         border.color: root.selected
-            ? root.tokens.accent
+            ? (root.tokens.darkMode ? "#C084FC" : root.tokens.accent)
             : root.hovered
                 ? root.tokens.borderStrong : root.tokens.cardBorder
+
+        // 深色星雲模式卡片頂部微光邊線
+        Rectangle {
+            visible: root.tokens && root.tokens.darkMode
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            height: 1
+            color: root.selected ? Qt.rgba(0.60, 0.90, 1.0, 0.45) : root.tokens.cardTopHighlight
+        }
 
         // 選取外圈：0 0 0 4px halo
         Rectangle {

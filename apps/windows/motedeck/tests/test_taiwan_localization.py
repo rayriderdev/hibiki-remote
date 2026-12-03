@@ -1488,5 +1488,91 @@ class VoiceEditTests(unittest.TestCase):
         self.assertTrue(any("结束" in m or "結束" in m for m, _ in h.notices))
 
 
+class SettingsBackupTests(unittest.TestCase):
+    def test_full_backup_roundtrip_includes_macros_dictionary_bindings_and_api_key(self):
+        from motedeck import cloud_asr, config, keyboard_macro, settings_backup, voice_dictionary
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src_root = Path(tmp) / "old_app"
+            dst_root = Path(tmp) / "new_portable" / "data"
+            src_root.mkdir(parents=True)
+
+            # Populate config, bindings, macros, dictionary, ui.ini, and cloud API key
+            cfg = config.load_config(config.config_path(src_root))
+            cfg["cloud_asr_provider"] = cloud_asr.PROVIDER_GROQ
+            cfg["cloud_asr_model"] = "whisper-large-v3-turbo"
+            config.save_config(config.config_path(src_root), cfg)
+
+            bindings_file = config.key_bindings_path(src_root)
+            bindings_file.write_text(
+                json.dumps({"version": 1, "buttons": {"volume_mute": {"single_click": {"kind": "voice_edit_last"}}}}),
+                encoding="utf-8",
+            )
+            keyboard_macro.save_macros(
+                src_root,
+                [
+                    keyboard_macro.KeyboardMacro(
+                        id="copy-all",
+                        name="全選複製",
+                        steps=(
+                            keyboard_macro.MacroStep(type="key", hotkey="ctrl+a"),
+                            keyboard_macro.MacroStep(type="delay", ms=50),
+                            keyboard_macro.MacroStep(type="key", hotkey="ctrl+c"),
+                        ),
+                    )
+                ],
+            )
+            voice_dictionary.save_entries(
+                src_root,
+                [voice_dictionary.DictionaryEntry(word="Hibiki-Remote", aliases=("響遠端",))],
+            )
+            (src_root / "ui.ini").write_text("[appearance]\nthemeMode=2\n", encoding="utf-8")
+            cloud_asr.save_api_key(src_root, "test-groq-secret-key-987654")
+
+            # 1. Export WITHOUT API key
+            no_key_path = Path(tmp) / "shareable.json"
+            s_no_key = settings_backup.export_full_backup(src_root, no_key_path, include_api_key=False)
+            self.assertFalse(s_no_key.has_api_key)
+            self.assertEqual(s_no_key.macro_count, 1)
+            self.assertEqual(s_no_key.dictionary_count, 1)
+            raw_no_key = json.loads(no_key_path.read_text(encoding="utf-8"))
+            self.assertNotIn("cloud_asr_api_key", raw_no_key)
+
+            # 2. Export WITH API key as drop-in hibiki-backup.json beside new Portable EXE
+            exe_dir = Path(tmp) / "new_portable"
+            exe_dir.mkdir(parents=True, exist_ok=True)
+            backup_path = exe_dir / "hibiki-backup.json"
+            s_full = settings_backup.export_full_backup(src_root, backup_path, include_api_key=True)
+            self.assertTrue(s_full.has_api_key)
+            self.assertTrue(settings_backup.is_full_backup_file(backup_path))
+
+            # 3. Drop-in auto-import into brand-new Portable data/
+            imported = settings_backup.auto_import_dropin_backup(
+                dst_root, search_dirs=[dst_root, exe_dir]
+            )
+            self.assertIsNotNone(imported)
+            self.assertEqual(imported.macro_count, 1)
+            self.assertEqual(imported.dictionary_count, 1)
+            self.assertTrue(imported.has_api_key)
+
+            self.assertEqual(cloud_asr.load_api_key(dst_root), "test-groq-secret-key-987654")
+            self.assertEqual(len(keyboard_macro.load_macros(dst_root)), 1)
+            self.assertEqual(keyboard_macro.load_macros(dst_root)[0].name, "全選複製")
+            self.assertEqual(voice_dictionary.load_entries(dst_root)[0].word, "Hibiki-Remote")
+            self.assertEqual(
+                config.load_config(config.config_path(dst_root))["cloud_asr_provider"],
+                cloud_asr.PROVIDER_GROQ,
+            )
+            self.assertIn("themeMode=2", (dst_root / "ui.ini").read_text(encoding="utf-8"))
+
+            # 4. Subsequent launch does NOT overwrite user's later edits
+            cloud_asr.save_api_key(dst_root, "user-updated-key-111111")
+            second_run = settings_backup.auto_import_dropin_backup(
+                dst_root, search_dirs=[dst_root, exe_dir]
+            )
+            self.assertIsNone(second_run)
+            self.assertEqual(cloud_asr.load_api_key(dst_root), "user-updated-key-111111")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -83,11 +83,11 @@ _TOAST_CLASS_NAME = "MoteDeckVoiceModeToast"
 _FONT_FACE_PRIMARY = "Microsoft YaHei UI"
 _FONT_FACE_FALLBACK = "Microsoft YaHei"
 _TOAST_THEMES = {
-    "dark": {"fill": (24, 15, 40), "border": (132, 86, 198), "text": (245, 240, 255)},
+    "dark": {"fill": (18, 10, 38), "border": (168, 85, 247), "text": (248, 244, 255)},
     "light": {
-        "fill": (255, 255, 255),
-        "border": (218, 218, 222),
-        "text": (20, 20, 22),
+        "fill": (252, 250, 255),
+        "border": (196, 181, 253),
+        "text": (30, 27, 46),
     },
 }
 

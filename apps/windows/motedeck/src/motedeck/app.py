@@ -185,6 +185,8 @@ class RC003App(
 
     def __init__(self) -> None:
         self._config_root = config.config_root()
+        from . import settings_backup
+        settings_backup.auto_import_dropin_backup(self._config_root)
         self._config_path = config.config_path(self._config_root)
         self._config = config.load_config(self._config_path)
         from . import remote_selection

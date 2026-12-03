@@ -683,27 +683,94 @@ Item {
         }
     }
 
-    // 匯入 / 匯出：一個彈出視窗兩種操作，只處理按鍵頁目前編輯的這一份版面配置。
+    // 匯入 / 匯出：預設匯出完整設定備份（含按鍵、鍵盤巨集、常用字字典、語音設定與選配 API 金鑰），
+    // 亦可切換為僅匯出目前單一按鍵版面；匯入時自動辨識完整備份或舊版單頁按鍵檔。
     SettingsDialog {
         id: mappingBundleDialog
         objectName: "mappingBundleDialog"
         tokens: root.tokens
-        preferredWidth: 360 + tokens.dialogPadding * 2
+        preferredWidth: 420 + tokens.dialogPadding * 2
         title: qsTr("导入 / 导出配置")
         closeButtonObjectName: "mappingBundleCloseButton"
+        property bool exportFullBackup: true
+        property bool includeApiKeyInBackup: true
         // 每次開啟只顯示本次操作的結果，別把上次的提示帶進來。
         onOpened: root.mappingBundleMessage = ""
 
         contentItem: ColumnLayout {
-            spacing: root.tokens.spacingLarge
+            spacing: root.tokens.spacingMedium
 
             UiLabel {
                 tokens: root.tokens
                 kind: bodyKind
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("当前操作的是「%1」：导出只写这一份布局的按键映射，导入只用文件里的映射替换它。其它布局不受影响。")
-                    .arg(root.mappingBundleTargetName)
+                text: mappingBundleDialog.exportFullBackup
+                    ? qsTr("完整備份模式：一次匯出所有按鍵對應、鍵盤巨集、常用字字典、語音設定與外觀主題。將匯出的 hibiki-backup.json 放到新版可攜版資料夾內（Hibiki-Remote.exe 旁或 data\\ 內），啟動新版就會自動匯入全部設定！")
+                    : qsTr("当前操作的是「%1」：导出只写这一份布局的按键映射，导入只用文件里的映射替换它。其它布局不受影响。")
+                        .arg(root.mappingBundleTargetName)
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: backupOptionsCol.implicitHeight + 20
+                radius: root.tokens.cornerRadiusControl
+                color: root.tokens.surfaceMuted
+                border.width: root.tokens.hairlineWidth
+                border.color: root.tokens.line
+
+                ColumnLayout {
+                    id: backupOptionsCol
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    spacing: 10
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+                        UiLabel {
+                            tokens: root.tokens
+                            kind: bodyKind
+                            Layout.fillWidth: true
+                            text: qsTr("完整設定備份（含巨集、字典與語音設定）")
+                        }
+                        CompactSwitch {
+                            objectName: "mappingBundleFullBackupSwitch"
+                            tokens: root.tokens
+                            checked: mappingBundleDialog.exportFullBackup
+                            onToggled: mappingBundleDialog.exportFullBackup = checked
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+                        visible: mappingBundleDialog.exportFullBackup
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            UiLabel {
+                                tokens: root.tokens
+                                kind: bodyKind
+                                Layout.fillWidth: true
+                                text: qsTr("一併匯出雲端 AI API 金鑰")
+                            }
+                            UiLabel {
+                                tokens: root.tokens
+                                kind: noteKind
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                text: qsTr("僅限個人換機或升級新版還原使用；切勿將含金鑰的檔案公開分享給他人。")
+                            }
+                        }
+                        CompactSwitch {
+                            objectName: "mappingBundleIncludeApiKeySwitch"
+                            tokens: root.tokens
+                            checked: mappingBundleDialog.includeApiKeyInBackup
+                            onToggled: mappingBundleDialog.includeApiKeyInBackup = checked
+                        }
+                    }
+                }
             }
 
             UiLabel {
@@ -724,7 +791,8 @@ Item {
                 CompactButton {
                     objectName: "mappingBundleExportButton"
                     tokens: root.tokens
-                    text: qsTr("导出配置…")
+                    highlighted: mappingBundleDialog.exportFullBackup
+                    text: mappingBundleDialog.exportFullBackup ? qsTr("匯出完整備份…") : qsTr("导出配置…")
                     enabled: !SettingsController.configurationReadOnly
                     onClicked: mappingBundleExportDialog.open()
                 }
@@ -818,13 +886,19 @@ Item {
     FileDialog {
         id: mappingBundleExportDialog
         objectName: "mappingBundleExportFileDialog"
-        title: qsTr("导出「%1」").arg(root.mappingBundleTargetName)
+        title: mappingBundleDialog.exportFullBackup
+            ? qsTr("匯出完整設定備份（建議檔名 hibiki-backup.json）")
+            : qsTr("导出「%1」").arg(root.mappingBundleTargetName)
         fileMode: FileDialog.SaveFile
         defaultSuffix: "json"
         nameFilters: [qsTr("配置文件 (*.json)")]
         onAccepted: {
-            const result = SettingsController.exportMappingTarget(
-                selectedFile.toString())
+            const result = mappingBundleDialog.exportFullBackup
+                ? SettingsController.exportFullSettingsBackup(
+                    selectedFile.toString(),
+                    mappingBundleDialog.includeApiKeyInBackup)
+                : SettingsController.exportMappingTarget(
+                    selectedFile.toString())
             root.mappingBundleMessage = String(result.message || "")
         }
     }
@@ -832,11 +906,11 @@ Item {
     FileDialog {
         id: mappingBundleImportDialog
         objectName: "mappingBundleImportFileDialog"
-        title: qsTr("导入到「%1」").arg(root.mappingBundleTargetName)
+        title: qsTr("匯入設定檔（支援完整備份或單頁按鍵配置）")
         fileMode: FileDialog.OpenFile
         nameFilters: [qsTr("配置文件 (*.json)")]
         onAccepted: {
-            const result = SettingsController.importMappingTarget(
+            const result = SettingsController.importFullSettingsBackup(
                 selectedFile.toString())
             root.mappingBundleMessage = String(result.message || "")
         }

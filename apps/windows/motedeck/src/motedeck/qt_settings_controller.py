@@ -39,6 +39,7 @@ from . import remote_layout
 from . import remote_selection
 from . import resources
 from . import running_apps_windows
+from . import settings_backup
 from . import settings_ui
 from . import shell_targets
 from . import single_instance
@@ -334,6 +335,7 @@ class SettingsController(QObject):
         self._input_worker_result_lock = threading.Lock()
         self._input_worker_result = None
         self._config_root = config.config_root()
+        settings_backup.auto_import_dropin_backup(self._config_root)
         application_update.cleanup_obsolete_update_downloads(
             self._config_root / "updates",
             __version__,
@@ -8740,9 +8742,67 @@ class SettingsController(QObject):
             message = detail if len(detail) <= 240 else detail[:240] + "…"
             return {"ok": False, "id": "", "message": message}
 
+    @Slot(str, bool, result="QVariantMap")
+    def exportFullSettingsBackup(self, text: str, include_api_key: bool = True) -> dict:
+        """Export a complete backup including bindings, macros, dictionary, voice config, and optional API key."""
+        try:
+            if self.configurationReadOnly:
+                raise config.ConfigReadOnlyError(self._configuration_error)
+            self._busy_for_app_edit()
+            url = QUrl(text)
+            if not url.isLocalFile():
+                raise ValueError("請選擇本機 JSON 儲存位置。")
+            if self._mapping_dirty:
+                self._run_mapping_auto_save()
+                if self._mapping_dirty:
+                    raise ValueError("按鍵對應尚未儲存完成，請稍後重試。")
+            summary = settings_backup.export_full_backup(
+                self._config_root,
+                Path(url.toLocalFile()),
+                include_api_key=bool(include_api_key),
+            )
+            return {"ok": True, "id": "", "message": summary.describe_export()}
+        except Exception as exc:  # noqa: BLE001 - Qt slots must not escape
+            detail = str(exc)
+            message = detail if len(detail) <= 240 else detail[:240] + "…"
+            return {"ok": False, "id": "", "message": message}
+
+    @Slot(str, result="QVariantMap")
+    def importFullSettingsBackup(self, text: str) -> dict:
+        """Import a full Hibiki-Remote backup JSON (or fall back to single-layout mapping JSON)."""
+        try:
+            if self.configurationReadOnly:
+                raise config.ConfigReadOnlyError(self._configuration_error)
+            self._busy_for_app_edit()
+            if self._mapping_dirty:
+                self._run_mapping_auto_save()
+                if self._mapping_dirty:
+                    raise ValueError("請先等目前按鍵對應儲存完成，再匯入設定。")
+            url = QUrl(text)
+            if not url.isLocalFile():
+                raise ValueError("請選擇本機 JSON 設定檔。")
+            source = Path(url.toLocalFile())
+            if not settings_backup.is_full_backup_file(source):
+                return self.importMappingTarget(text)
+            summary = settings_backup.import_full_backup(self._config_root, source)
+            self._config, self._bindings, _issues = config.load_window_settings(
+                self._config_root
+            )
+            self._load_bindings_into_model()
+            self.keyboardMacrosChanged.emit()
+            self.voiceDictionaryChanged.emit()
+            self.directAsrSettingsChanged.emit()
+            self.voiceHotkeySourceChanged.emit()
+            self.uiLanguageChanged.emit()
+            return {"ok": True, "id": "", "message": summary.describe_import()}
+        except Exception as exc:  # noqa: BLE001 - Qt slots must not escape
+            detail = str(exc)
+            message = detail if len(detail) <= 240 else detail[:240] + "…"
+            return {"ok": False, "id": "", "message": message}
+
     @Slot(str, result="QVariantMap")
     def importMappingTarget(self, text: str) -> dict:
-        """Replace only the layout the button page is currently editing."""
+        """Replace only the layout the button page is currently editing (or full backup if dropped)."""
         try:
             if self.configurationReadOnly:
                 raise config.ConfigReadOnlyError(self._configuration_error)
@@ -8754,8 +8814,11 @@ class SettingsController(QObject):
             url = QUrl(text)
             if not url.isLocalFile():
                 raise ValueError("请选择本地 JSON 配置文件。")
+            local_path = Path(url.toLocalFile())
+            if settings_backup.is_full_backup_file(local_path):
+                return self.importFullSettingsBackup(text)
             profile = self._selected_device_id()
-            document = app_profiles.read_export(Path(url.toLocalFile()), profile)
+            document = app_profiles.read_export(local_path, profile)
             identity, base = self._resolved_edit_target()
             # Merge the three mapping fields over the live layout so learned
             # physical signatures and the combo layer stay on this machine.

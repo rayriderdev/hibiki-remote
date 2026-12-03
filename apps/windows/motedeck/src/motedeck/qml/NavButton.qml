@@ -18,7 +18,9 @@ AbstractButton {
     topInset: 0
     bottomInset: 0
 
-    readonly property color ink: checked ? tokens.accent : tokens.textTertiary
+    readonly property color ink: checked
+        ? (tokens.darkMode ? "#F0ABFC" : tokens.accent)
+        : (hovered ? tokens.textPrimary : tokens.textTertiary)
 
     contentItem: Item {
         Column {
@@ -49,8 +51,18 @@ AbstractButton {
 
     background: Rectangle {
         objectName: root.objectName + "_background"
-        color: root.hovered ? root.tokens.hover : "transparent"
-        Behavior on color { ColorAnimation { duration: 80 } }
+        anchors.fill: parent
+        anchors.leftMargin: 8
+        anchors.rightMargin: 8
+        anchors.topMargin: 3
+        anchors.bottomMargin: 3
+        radius: 10
+        color: root.checked
+            ? root.tokens.accentSoft
+            : root.hovered ? root.tokens.hover : "transparent"
+        border.width: root.checked && root.tokens.darkMode ? 1 : 0
+        border.color: root.tokens.accentLine
+        Behavior on color { ColorAnimation { duration: 90 } }
     }
 
     // 選取豎條由 main.qml 中共享的 navigationIndicator 繪製（可在各項間滑動）；

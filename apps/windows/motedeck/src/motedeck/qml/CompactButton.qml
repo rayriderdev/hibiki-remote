@@ -22,7 +22,7 @@ Button {
     readonly property color textColor: !enabled
         ? tokens.textTertiary
         : inverse
-            ? (highlighted || !flat ? "#141414" : "#d4d4d4")
+            ? (highlighted || !flat ? "#1E1B2E" : "#E9DDFC")
             : highlighted
                 ? tokens.accentText
                 : flat
@@ -75,25 +75,47 @@ Button {
 
     background: Rectangle {
         radius: root.radiusless ? 0 : root.tokens.cornerRadiusControl
+        readonly property bool useFantasyGradient:
+            !root.inverse && !root.flat && root.highlighted && root.tokens.darkMode
         color: root.inverse
             ? (root.flat
-                ? (root.down || root.hovered ? Qt.rgba(1, 1, 1, 0.08) : "transparent")
-                : (root.down ? "#e8e8e8" : root.hovered ? "#ffffff" : "#f2f2f2"))
+                ? (root.down || root.hovered ? Qt.rgba(1, 1, 1, 0.14) : "transparent")
+                : (root.down ? "#E9DDFC" : root.hovered ? "#FFFFFF" : "#F6F2FF"))
             : root.flat
                 ? (root.down || root.hovered ? root.tokens.hover : "transparent")
                 : root.highlighted
                     ? (root.down
-                        ? (root.tokens.darkMode ? "#c9c9c9" : "#000000")
+                        ? root.tokens.accentPressed
                         : root.hovered
-                            ? (root.tokens.darkMode ? "#dcdcdc" : "#2b2b2b")
+                            ? root.tokens.accentHover
                             : root.tokens.accent)
                     : (root.down || root.hovered ? root.tokens.surfaceMuted : root.tokens.surface)
-        border.width: root.flat || root.highlighted ? 0 : root.tokens.hairlineWidth
-        border.color: root.inverse ? "#f2f2f2" : root.tokens.borderStrong
-        // 停用態壓暗：淺色模式下墨黑實心按鈕壓到 55% 灰仍偏深，降到 40% 更淺；
-        // 深色模式維持原樣。
-        opacity: root.enabled ? 1 : (root.tokens.darkMode ? 0.55 : 0.4)
-        Behavior on color { ColorAnimation { duration: 80 } }
+        gradient: useFantasyGradient ? fantasyButtonGradient : null
+        border.width: root.flat
+            ? 0
+            : (root.highlighted && root.tokens.darkMode && !root.inverse)
+                ? 1
+                : (root.highlighted ? 0 : root.tokens.hairlineWidth)
+        border.color: root.inverse
+            ? Qt.rgba(1, 1, 1, 0.85)
+            : (root.highlighted && root.tokens.darkMode)
+                ? (root.hovered ? Qt.rgba(0.95, 0.82, 1.0, 0.72) : Qt.rgba(0.85, 0.65, 1.0, 0.42))
+                : root.tokens.borderStrong
+        opacity: root.enabled ? 1 : (root.tokens.darkMode ? 0.50 : 0.42)
+        Behavior on color { ColorAnimation { duration: 90 } }
+
+        Gradient {
+            id: fantasyButtonGradient
+            orientation: Gradient.Horizontal
+            GradientStop {
+                position: 0.0
+                color: root.down ? "#7E22CE" : root.hovered ? "#A855F7" : "#9333EA"
+            }
+            GradientStop {
+                position: 1.0
+                color: root.down ? "#A21CAF" : root.hovered ? "#E879F9" : "#C026D3"
+            }
+        }
 
         // 鍵盤/遙控器導航的焦點環，滑鼠點擊時不顯示
         Rectangle {
@@ -101,8 +123,8 @@ Button {
             anchors.margins: -3
             radius: parent.radius + 3
             color: "transparent"
-            border.width: 1
-            border.color: root.tokens.accent
+            border.width: 2
+            border.color: root.tokens.darkMode ? root.tokens.accentSecondary : root.tokens.accent
             visible: root.visualFocus
         }
     }

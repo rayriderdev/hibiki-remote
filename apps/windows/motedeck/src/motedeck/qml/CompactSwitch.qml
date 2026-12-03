@@ -22,15 +22,26 @@ Switch {
         x: 0
         y: (root.height - height) / 2
         radius: height / 2
+        readonly property bool useAuroraTrack:
+            root.enabled && root.checked && root.tokens.darkMode
         color: !root.enabled
             ? root.tokens.surfaceMuted
             : root.checked
-                ? (root.hovered && root.tokens.darkMode ? "#ffffff"
-                    : root.hovered ? "#2e2e2e" : root.tokens.accent)
+                ? (root.hovered ? root.tokens.accentHover : root.tokens.accent)
                 : root.tokens.darkMode
-                    ? (root.hovered ? "#4a4a4a" : "#3a3a3a")
-                    : (root.hovered ? "#c2c2c2" : "#d6d6d6")
-        opacity: root.enabled ? 1 : 0.5
+                    ? (root.hovered ? "#37265C" : "#2A1C4A")
+                    : (root.hovered ? "#C6BED9" : "#DAD4E8")
+        gradient: useAuroraTrack ? auroraTrackGradient : null
+        border.width: root.tokens.darkMode && !root.checked ? 1 : 0
+        border.color: root.tokens.borderStrong
+        opacity: root.enabled ? 1 : 0.48
+
+        Gradient {
+            id: auroraTrackGradient
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0.0; color: root.hovered ? "#C084FC" : "#A855F7" }
+            GradientStop { position: 1.0; color: root.hovered ? "#67E8F9" : "#22D3EE" }
+        }
 
         Rectangle {
             objectName: root.objectName + "_thumb"
@@ -40,12 +51,12 @@ Switch {
             y: 3
             radius: width / 2
             color: root.checked
-                ? root.tokens.accentText
-                : root.tokens.darkMode ? "#999999" : "#ffffff"
+                ? "#FFFFFF"
+                : root.tokens.darkMode ? "#B9A5DF" : "#FFFFFF"
 
             Behavior on x {
                 NumberAnimation {
-                    duration: 110
+                    duration: 120
                     easing.type: Easing.OutCubic
                 }
             }
