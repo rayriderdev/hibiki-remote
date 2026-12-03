@@ -29,6 +29,7 @@ dist-archive/
 
 # Local project-control records are not part of the public source release.
 docs/*
+!docs/.nojekyll
 !docs/index.html
 !docs/響－使用說明書.html
 !docs/help/
