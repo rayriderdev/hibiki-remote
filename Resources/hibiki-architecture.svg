@@ -1,0 +1,206 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 1060" width="940" height="1060" role="img" aria-label="響（Hibiki-Remote）系統架構與運作流程圖">
+  <style>
+    svg { font-family: "Segoe UI Variable Text", "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", "Segoe UI", system-ui, sans-serif; }
+    /* Light Mode: 瓷白優雅 (Porcelain Elegance) */
+    .arch-canvas { fill: #F3F0FA; }
+    .arch-node { fill: #FFFFFF; stroke: #D8D0EB; stroke-width: 1.25; }
+    .arch-node-accent { fill: #FFFFFF; stroke: #6D28D9; stroke-width: 2; filter: url(#archLightShadow); }
+    .arch-node-cyan { fill: #F8F5FF; stroke: #5B21B6; stroke-width: 2; filter: url(#archLightShadow); }
+    .arch-pill { fill: #EAE4F7; stroke: #CFC5E6; stroke-width: 1.15; }
+    .arch-pill-accent { fill: #F2ECFF; stroke: #6D28D9; stroke-width: 1.6; }
+    .arch-title { fill: #1E1B2E; font-size: 13.5px; font-weight: 700; }
+    .arch-sub { fill: #564E70; font-size: 11.2px; font-weight: 500; }
+    .arch-pill-text { fill: #2E1A5E; font-size: 11.8px; font-weight: 700; }
+    .arch-kicker { fill: #6D28D9; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; }
+    .arch-sec-label { fill: #564E70; font-size: 12px; font-weight: 700; }
+    .arch-note { fill: #6B6188; font-size: 11.5px; }
+    .arch-line { stroke: #9D91BD; stroke-width: 1.55; fill: none; }
+    .arch-line-accent { stroke: #6D28D9; stroke-width: 1.85; fill: none; }
+    .arch-line-dash { stroke: #6D28D9; stroke-width: 1.65; stroke-dasharray: 5 4; fill: none; }
+    .arch-line-dash-muted { stroke: #9D91BD; stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+    .arch-divider { stroke: #D2C9E6; stroke-width: 1.2; stroke-dasharray: 3 5; }
+    .arch-arrow { fill: #8477A8; }
+    .arch-arrow-accent { fill: #6D28D9; }
+    .arch-arrow-cyan { fill: #6D28D9; }
+    .arch-orb { opacity: 0; }
+
+    /* Dark Mode: 星雲極光 (Nebula Fantasy) */
+    @media (prefers-color-scheme: dark) {
+      .arch-canvas { fill: #120B26; }
+      .arch-node { fill: #1C1338; stroke: #4B387A; stroke-width: 1.35; }
+      .arch-node-accent { fill: #231548; stroke: #C084FC; filter: url(#archGlow); }
+      .arch-node-cyan { fill: #161B3A; stroke: #22D3EE; filter: url(#archCyanGlow); }
+      .arch-pill { fill: #25194A; stroke: #604899; stroke-width: 1.25; }
+      .arch-pill-accent { fill: #2D185C; stroke: #E879F9; stroke-width: 1.65; }
+      .arch-title { fill: #F8F4FF; }
+      .arch-sub { fill: #C4B5E3; }
+      .arch-pill-text { fill: #EFE6FF; }
+      .arch-kicker { fill: #A78BFA; }
+      .arch-sec-label { fill: #B8A5DE; }
+      .arch-note { fill: #A492CC; }
+      .arch-line { stroke: #8B76BA; }
+      .arch-line-accent { stroke: #C084FC; }
+      .arch-line-dash { stroke: #22D3EE; }
+      .arch-line-dash-muted { stroke: #7C68AA; }
+      .arch-divider { stroke: #3E2D68; }
+      .arch-arrow { fill: #9C88CA; }
+      .arch-arrow-accent { fill: #C084FC; }
+      .arch-arrow-cyan { fill: #22D3EE; }
+      .arch-orb { opacity: 1; }
+    }
+  </style>
+  <defs>
+    <radialGradient id="archOrbViolet" cx="18%" cy="14%" r="48%">
+      <stop offset="0%" stop-color="#9333EA" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#9333EA" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="archOrbCyan" cx="86%" cy="38%" r="44%">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#22D3EE" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="archGlow" x="-12%" y="-24%" width="124%" height="148%">
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#A855F7" flood-opacity="0.28"/>
+    </filter>
+    <filter id="archCyanGlow" x="-12%" y="-24%" width="124%" height="148%">
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#22D3EE" flood-opacity="0.24"/>
+    </filter>
+    <filter id="archLightShadow" x="-8%" y="-16%" width="116%" height="136%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#4C1D95" flood-opacity="0.10"/>
+    </filter>
+    <marker id="mArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" class="arch-arrow"/>
+    </marker>
+    <marker id="mArrowAccent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" class="arch-arrow-accent"/>
+    </marker>
+    <marker id="mArrowCyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" class="arch-arrow-cyan"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="940" height="1060" rx="18" class="arch-canvas"/>
+  <rect x="0" y="0" width="940" height="1060" rx="18" fill="url(#archOrbViolet)" class="arch-orb"/>
+  <rect x="0" y="0" width="940" height="1060" rx="18" fill="url(#archOrbCyan)" class="arch-orb"/>
+  <text x="38" y="34" class="arch-kicker">HIBIKI-REMOTE v0.1.2 · SYSTEM ARCHITECTURE</text>
+
+  <!-- Root Device Card -->
+  <rect x="250" y="52" width="440" height="68" rx="16" class="arch-node"/>
+  <text x="470" y="81" text-anchor="middle" class="arch-title">藍牙遙控器（Google TV G9N9N ／ 小米遙控器）</text>
+  <text x="470" y="103" text-anchor="middle" class="arch-sub">實體按鍵事件（BLE / HID） ＋ 遙控器麥克風 PCM 音訊</text>
+
+  <!-- Branch Bus -->
+  <path d="M 470 120 L 470 132 M 165 140 L 165 132 L 580 132 L 580 140" class="arch-line"/>
+
+  <rect x="78" y="140" width="174" height="30" rx="15" class="arch-pill"/>
+  <text x="165" y="160" text-anchor="middle" class="arch-pill-text">按鍵操控與巨集</text>
+  <path d="M 165 170 L 165 194" class="arch-line" marker-end="url(#mArrow)"/>
+
+  <rect x="460" y="140" width="240" height="30" rx="15" class="arch-pill"/>
+  <text x="580" y="160" text-anchor="middle" class="arch-pill-text">直出 AI 語音打字（免音效卡）</text>
+  <path d="M 580 170 L 580 192" class="arch-line" marker-end="url(#mArrow)"/>
+
+  <!-- LEFT PATH -->
+  <rect x="40" y="198" width="250" height="72" rx="14" class="arch-node"/>
+  <text x="165" y="227" text-anchor="middle" class="arch-title">按鍵手勢路由引擎</text>
+  <text x="165" y="249" text-anchor="middle" class="arch-sub">單擊／雙擊／長按 · 軟體專屬方案</text>
+  <path d="M 165 270 L 165 304" class="arch-line" marker-end="url(#mArrow)"/>
+
+  <rect x="40" y="308" width="250" height="72" rx="14" class="arch-node"/>
+  <text x="165" y="337" text-anchor="middle" class="arch-title">單手選字 ＋ 鍵盤巨集</text>
+  <text x="165" y="359" text-anchor="middle" class="arch-sub">Shift 方向鍵鎖定 · 多步驟巨集</text>
+  <path d="M 165 380 L 165 414" class="arch-line" marker-end="url(#mArrow)"/>
+
+  <rect x="40" y="418" width="250" height="76" rx="14" class="arch-node-accent"/>
+  <text x="165" y="448" text-anchor="middle" class="arch-title">按鍵注入至目標視窗</text>
+  <text x="165" y="470" text-anchor="middle" class="arch-sub">SendInput ／ WinUHid 注入</text>
+  <path d="M 165 494 L 165 530" class="arch-line-accent" marker-end="url(#mArrowAccent)"/>
+
+  <rect x="40" y="534" width="250" height="62" rx="14" class="arch-node"/>
+  <text x="165" y="570" text-anchor="middle" class="arch-title">目前焦點視窗與游標</text>
+
+  <!-- RIGHT PATH -->
+  <rect x="395" y="196" width="370" height="34" rx="17" class="arch-pill-accent"/>
+  <text x="580" y="218" text-anchor="middle" class="arch-pill-text">按住語音鍵說話（或先按靜音鍵進入修正待命）</text>
+  <path d="M 580 230 L 580 252" class="arch-line-accent" marker-end="url(#mArrowAccent)"/>
+
+  <rect x="355" y="256" width="450" height="70" rx="14" class="arch-node"/>
+  <text x="580" y="284" text-anchor="middle" class="arch-title">① 遙控器麥克風收音與音訊緩衝</text>
+  <text x="580" y="306" text-anchor="middle" class="arch-sub">不監聽電腦麥克風 · 僅按住語音鍵收音，放開即斷流</text>
+
+  <path d="M 580 326 L 580 340 M 462 346 L 462 340 L 698 340 L 698 346" class="arch-line"/>
+
+  <rect x="374" y="346" width="176" height="28" rx="14" class="arch-pill"/>
+  <text x="462" y="365" text-anchor="middle" class="arch-pill-text">雲端 AI · Lite／Full</text>
+  <path d="M 462 374 L 462 396" class="arch-line" marker-end="url(#mArrow)"/>
+
+  <rect x="610" y="346" width="176" height="28" rx="14" class="arch-pill"/>
+  <text x="698" y="365" text-anchor="middle" class="arch-pill-text">離線引擎 · Full 專屬</text>
+  <path d="M 698 374 L 698 396" class="arch-line" marker-end="url(#mArrow)"/>
+
+  <rect x="350" y="400" width="222" height="74" rx="14" class="arch-node"/>
+  <text x="461" y="429" text-anchor="middle" class="arch-title">② 雲端 AI 辨識</text>
+  <text x="461" y="451" text-anchor="middle" class="arch-sub">Groq / Gemini / OpenAI</text>
+
+  <rect x="588" y="400" width="222" height="74" rx="14" class="arch-node-accent"/>
+  <text x="699" y="429" text-anchor="middle" class="arch-title">③ 離線 Breeze-ASR</text>
+  <text x="699" y="451" text-anchor="middle" class="arch-sub">繁中／台語 · 免連網加速</text>
+
+  <path d="M 461 474 L 461 492 L 699 492 L 699 474 M 580 492 L 580 512" class="arch-line-accent" marker-end="url(#mArrowAccent)"/>
+
+  <rect x="350" y="516" width="460" height="76" rx="14" class="arch-node-accent"/>
+  <text x="580" y="546" text-anchor="middle" class="arch-title">④ 繁中轉換 ＋ 常用字字典 ＋ 語音修句</text>
+  <text x="580" y="568" text-anchor="middle" class="arch-sub">自動簡轉繁 · 專有名詞糾錯 · 最小退格原地改字</text>
+
+  <path d="M 805 291 L 870 291 L 870 554 L 814 554" class="arch-line-dash" marker-end="url(#mArrowCyan)"/>
+  <rect x="822" y="404" width="96" height="36" rx="18" class="arch-pill-accent"/>
+  <text x="870" y="426" text-anchor="middle" class="arch-pill-text">靜音鍵修句</text>
+
+  <path d="M 580 592 L 580 622" class="arch-line-accent" marker-end="url(#mArrowAccent)"/>
+
+  <rect x="355" y="626" width="450" height="68" rx="14" class="arch-node"/>
+  <text x="580" y="654" text-anchor="middle" class="arch-title">⑤ 直接輸入至目前游標處</text>
+  <text x="580" y="676" text-anchor="middle" class="arch-sub">Unicode 直接打字不覆蓋剪貼簿（可選 Ctrl+V 自動還原）</text>
+
+  <!-- DIVIDER 1 & ZONE 2 -->
+  <line x1="38" y1="724" x2="902" y2="724" class="arch-divider"/>
+  <text x="40" y="747" class="arch-sec-label">權限隔離與渲染流程</text>
+
+  <rect x="40" y="762" width="212" height="68" rx="14" class="arch-node"/>
+  <text x="146" y="790" text-anchor="middle" class="arch-title">「響」主視窗（一般權限）</text>
+  <text x="146" y="812" text-anchor="middle" class="arch-sub">CPU 純軟體渲染 · 0% 獨顯喚醒</text>
+  <path d="M 252 796 L 278 796" class="arch-line" marker-end="url(#mArrow)"/>
+
+  <rect x="282" y="762" width="212" height="68" rx="14" class="arch-node"/>
+  <text x="388" y="790" text-anchor="middle" class="arch-title">Named Pipe 身分驗證</text>
+  <text x="388" y="812" text-anchor="middle" class="arch-sub">驗證同帳號 · 主程式不提權</text>
+  <path d="M 494 796 L 520 796" class="arch-line" marker-end="url(#mArrow)"/>
+
+  <rect x="524" y="762" width="212" height="68" rx="14" class="arch-node"/>
+  <text x="630" y="790" text-anchor="middle" class="arch-title">按需 UAC 提權宿主</text>
+  <text x="630" y="812" text-anchor="middle" class="arch-sub">G9N9N 接收器 ／ WinUHid</text>
+  <path d="M 736 796 L 762 796" class="arch-line" marker-end="url(#mArrow)"/>
+
+  <rect x="766" y="762" width="134" height="68" rx="14" class="arch-node-cyan"/>
+  <text x="833" y="790" text-anchor="middle" class="arch-title">已連線就緒</text>
+  <text x="833" y="812" text-anchor="middle" class="arch-sub">系統匣常駐</text>
+
+  <path d="M 630 830 L 630 858 L 388 858 L 388 834" class="arch-line-dash-muted" marker-end="url(#mArrow)"/>
+  <text x="509" y="877" text-anchor="middle" class="arch-note">遙控器休眠喚醒後自動重連</text>
+
+  <!-- DIVIDER 2 & ZONE 3 -->
+  <line x1="38" y1="900" x2="902" y2="900" class="arch-divider"/>
+  <text x="40" y="923" class="arch-sec-label">設定備份與跨版自動匯入</text>
+
+  <rect x="40" y="938" width="272" height="68" rx="14" class="arch-node"/>
+  <text x="176" y="966" text-anchor="middle" class="arch-title">完整備份檔（JSON）</text>
+  <text x="176" y="988" text-anchor="middle" class="arch-sub">hibiki-backup.json · 巨集與可選金鑰</text>
+
+  <path d="M 312 972 L 430 972" class="arch-line-dash" marker-end="url(#mArrowCyan)"/>
+  <text x="371" y="961" text-anchor="middle" class="arch-note">啟動自動匯入</text>
+
+  <rect x="434" y="938" width="466" height="68" rx="14" class="arch-node-accent"/>
+  <text x="667" y="966" text-anchor="middle" class="arch-title">本機設定目錄（data\ 或 Hibiki）</text>
+  <text x="667" y="988" text-anchor="middle" class="arch-sub">API 金鑰 DPAPI 加密 · 一般版存 %LOCALAPPDATA%\Hibiki\</text>
+
+  <text x="40" y="1038" class="arch-note">所有音訊僅於按住語音鍵時傳輸，不背景監聽電腦麥克風；設定與加密金鑰皆留存本機，紀錄檔不寫入語音內容或藍牙位址。</text>
+</svg>
