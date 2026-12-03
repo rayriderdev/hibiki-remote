@@ -5,12 +5,12 @@
 <h1 align="center">響（Hibiki-Remote）</h1>
 
 <p align="center">
-  <strong>把藍牙電視遙控器變成 Windows 的單手 AI 語音輸入與快捷控制器（台灣繁體中文版 · v0.1.1）</strong>
+  <strong>把藍牙電視遙控器變成 Windows 的單手 AI 語音輸入與快捷控制器（台灣繁體中文版 · v0.1.2）</strong>
 </p>
 
 <p align="center">
   <a href="https://rayriderdev.github.io/hibiki-remote/"><img src="https://img.shields.io/badge/%E7%B7%9A%E4%B8%8A%E8%AA%AA%E6%98%8E%E6%9B%B8-GitHub%20Pages-A855F7?style=flat-square" alt="線上說明書"></a>
-  <a href="https://github.com/rayriderdev/hibiki-remote/releases"><img src="https://img.shields.io/badge/Version-v0.1.1-6D28D9?style=flat-square" alt="Version v0.1.1"></a>
+  <a href="https://github.com/rayriderdev/hibiki-remote/releases"><img src="https://img.shields.io/badge/Version-v0.1.2-6D28D9?style=flat-square" alt="Version v0.1.2"></a>
   <img src="https://img.shields.io/badge/Windows%2010%2F11-x64-6D28D9?style=flat-square" alt="Windows 10/11 x64">
   <img src="https://img.shields.io/badge/%E8%AA%9E%E8%A8%80-%E5%8F%B0%E7%81%A3%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-7C3AED?style=flat-square" alt="台灣繁體中文">
   <a href="./LICENSE.md"><img src="https://img.shields.io/badge/License-GPL--3.0--only-4C1D95?style=flat-square" alt="GPL-3.0-only"></a>
@@ -65,8 +65,8 @@
 
 | 版本 | 檔案名稱 | 適用對象 |
 | :--- | :--- | :--- |
-| **純雲端精簡版（Lite，推薦）** | `Hibiki-Remote-0.1.1-TW-Lite-Portable.zip` | 使用 **Groq / Gemini / OpenAI 雲端 AI 語音** 或 Windows `Win+H`，體積最精簡、下載最快（不含本機離線 Whisper 引擎） |
-| **離線完整版（Full）** | `Hibiki-Remote-0.1.1-TW-Full-Portable.zip` | 需要在無網路環境下載並執行 **MediaTek Breeze-ASR-26 本機離線國台語模型**（同時亦支援雲端 AI） |
+| **純雲端精簡版（Lite，推薦）** | `Hibiki-Remote-0.1.2-TW-Lite-Portable.zip` | 使用 **Groq / Gemini / OpenAI 雲端 AI 語音** 或 Windows `Win+H`，體積最精簡、下載最快（不含本機離線 Whisper 引擎） |
+| **離線完整版（Full）** | `Hibiki-Remote-0.1.2-TW-Full-Portable.zip` | 需要在無網路環境下載並執行 **MediaTek Breeze-ASR-26 本機離線國台語模型**（同時亦支援雲端 AI） |
 
 1. 前往 [Releases](https://github.com/rayriderdev/hibiki-remote/releases) 頁面下載對應版本的 `.zip` 壓縮檔並完整解壓縮。
 2. 雙擊資料夾內的 **`Hibiki-Remote.exe`**，系統匣會出現 **「響」** 圖示。

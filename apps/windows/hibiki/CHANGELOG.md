@@ -1,5 +1,11 @@
 # 更新紀錄（Changelog）
 
+## v0.1.2（2026-12-03）
+- **雙主題美學全面升級**：淺色模式升級為「瓷白優雅（Porcelain Elegance）」、深色模式升級為「星雲極光（Nebula Fantasy）」（多層星雲光暈、半透明結晶玻璃卡片、1px 頂部微光邊緣與高對比極光紫粉漸層按鈕），並同步重塑離線與線上 HTML 使用說明書。
+- **完整設定備份與開機自動匯入**：按鍵頁「匯入／匯出」支援一鍵完整備份（按鍵對應、應用程式專屬方案、全部鍵盤巨集、常用字字典、外觀設定與可選的雲端 AI API 金鑰），將 `hibiki-backup.json` 放進新版 `data\` 資料夾即可啟動自動匯入並以 Windows DPAPI 重新加密儲存金鑰。
+- **Lite／Full 雙可攜版與零獨顯渲染**：提供 **純雲端精簡版（Lite）** 與 **離線完整版（Full）** 雙版本，介面預設採用 CPU 純軟體渲染（0% NVIDIA 獨顯喚醒、0 MB VRAM）。
+- **目錄與設定路徑統一為 `hibiki`**：專案內部套件與建置檔案全面改名為 `hibiki`，一般版執行期設定目錄統一為 `%LOCALAPPDATA%\Hibiki`（自動一次性無痛移轉既有 `%LOCALAPPDATA%\MoteDeck` 設定）。
+
 ## v0.1.1（2026-12-03）
 - 正式定調英文專案名稱為 **Hibiki-Remote**、中文名稱為 **響**，主執行檔更名為 `Hibiki-Remote.exe`，設定目錄統一為 `%LOCALAPPDATA%\Hibiki`（支援自舊版 `MoteDeck.exe` 與 `%LOCALAPPDATA%\MoteDeck` 自動移轉）。
 - 內建「檢查更新」、關於視窗與說明文件連結全面切換至 [`rayriderdev/hibiki-remote`](https://github.com/rayriderdev/hibiki-remote) 與線上說明書 [`rayriderdev.github.io/hibiki-remote`](https://rayriderdev.github.io/hibiki-remote/)。
