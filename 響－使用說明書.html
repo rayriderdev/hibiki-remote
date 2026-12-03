@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>響（Hibiki-Remote）v0.1.1 — 完整使用說明書（台灣繁體版）</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234C1D95'/%3E%3Cstop offset='100%25' stop-color='%23170A33'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='80' y='80' width='864' height='864' rx='220' fill='url(%23g)' stroke='%23C084FC' stroke-width='20'/%3E%3Ctext x='512' y='690' text-anchor='middle' font-size='520' font-weight='700' font-family='Microsoft JhengHei UI, sans-serif' fill='%23F5F0FF'%3E響%3C/text%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #110B1C;
+      --bg-elevated: #160E24;
+      --surface: #1B122B;
+      --surface-muted: #24193A;
+      --surface-hover: rgba(184, 122, 255, 0.12);
+      --border: rgba(194, 148, 255, 0.14);
+      --border-strong: rgba(194, 148, 255, 0.28);
+      --text: #F5F0FF;
+      --text-secondary: #B8A8D4;
+      --text-muted: #8B79AD;
+      --accent: #A855F7;
+      --accent-bright: #C084FC;
+      --accent-soft: rgba(168, 85, 247, 0.18);
+      --accent-border: rgba(192, 132, 252, 0.42);
+      --success: #4ADE80;
+      --success-soft: rgba(74, 222, 128, 0.14);
+      --warn: #FBBF24;
+      --warn-soft: rgba(251, 191, 36, 0.14);
+      --info: #38BDF8;
+      --info-soft: rgba(56, 189, 248, 0.14);
+      --danger: #FF6B81;
+      --danger-soft: rgba(255, 107, 129, 0.15);
+      --shadow: 0 10px 30px rgba(6, 2, 14, 0.45);
+      --radius: 14px;
+      --radius-sm: 8px;
+      --font-sans: "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", "Segoe UI", system-ui, sans-serif;
+      --font-mono: "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
+    }
+
+    html[data-theme="light"] {
+      --bg: #F6F3FC;
+      --bg-elevated: #FFFFFF;
+      --surface: #FFFFFF;
+      --surface-muted: #F1EAF9;
+      --surface-hover: rgba(126, 34, 206, 0.07);
+      --border: #E5DCF5;
+      --border-strong: #D1C0EE;
+      --text: #1A102B;
+      --text-secondary: #534470;
+      --text-muted: #7C6C9B;
+      --accent: #7E22CE;
+      --accent-bright: #9333EA;
+      --accent-soft: #F3E8FF;
+      --accent-border: #D8B4FE;
+      --success: #15803D;
+      --success-soft: #DCFCE7;
+      --warn: #B45309;
+      --warn-soft: #FEF3C7;
+      --info: #0369A1;
+      --info-soft: #E0F2FE;
+      --danger: #BE123C;
+      --danger-soft: #FFE4E6;
+      --shadow: 0 6px 24px rgba(36, 17, 66, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.75;
+      font-size: 15.5px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(14px);
+      background: color-mix(in srgb, var(--bg-elevated) 86%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text);
+    }
+    .brand-lockup svg {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 4px 12px rgba(168, 85, 247, 0.35));
+    }
+    .brand-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-muted);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+    .btn:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+    }
+    .btn:active { transform: scale(0.98); }
+
+    /* Layout */
+    .layout {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 28px 24px 80px;
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      gap: 32px;
+      align-items: start;
+    }
+
+    /* Sidebar TOC */
+    .sidebar {
+      position: sticky;
+      top: 76px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 12px;
+      box-shadow: var(--shadow);
+      max-height: calc(100vh - 96px);
+      overflow-y: auto;
+    }
+    .toc-heading {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding: 0 10px 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+    .toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .toc-list a {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 500;
+      transition: background 0.15s, color 0.15s;
+    }
+    .toc-list a:hover {
+      background: var(--surface-hover);
+      color: var(--text);
+    }
+    .toc-list a.active {
+      background: var(--accent-soft);
+      color: var(--accent-bright);
+      font-weight: 700;
+    }
+    .toc-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: var(--surface-muted);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .toc-list a.active .toc-num {
+      background: var(--accent);
+      color: #FFFFFF;
+    }
+
+    /* Main content */
+    main { min-width: 0; }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, #2D125E 0%, #1B1033 55%, #120922 100%);
+      border: 1px solid rgba(192, 132, 252, 0.34);
+      border-radius: 20px;
+      padding: 34px 36px;
+      margin-bottom: 30px;
+      box-shadow: 0 18px 46px rgba(10, 4, 24, 0.45);
+      color: #F5F0FF;
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -80px;
+      top: -80px;
+      width: 300px;
+      height: 300px;
+      background: radial-gradient(circle, rgba(168, 85, 247, 0.32) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .hero-top {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      flex-wrap: wrap;
+    }
+    .hero-logo {
+      width: 78px;
+      height: 78px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 10px 24px rgba(168, 85, 247, 0.45));
+    }
+    .hero h1 {
+      margin: 0 0 6px;
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: #FFFFFF;
+    }
+    .hero p {
+      margin: 0;
+      color: #D8CCF0;
+      font-size: 15.5px;
+      max-width: 680px;
+    }
+    .hero-badges {
+      margin-top: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      background: rgba(192, 132, 252, 0.16);
+      border: 1px solid rgba(192, 132, 252, 0.35);
+      color: #EFE6FF;
+    }
+
+    /* Sections */
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 30px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow);
+      scroll-margin-top: 80px;
+    }
+    section h2 {
+      margin: 0 0 16px;
+      font-size: 21px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sec-tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent-bright);
+      font-size: 14px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    section h3 {
+      margin: 22px 0 10px;
+      font-size: 16.5px;
+      font-weight: 700;
+      color: var(--accent-bright);
+    }
+    p { margin: 0 0 12px; color: var(--text); }
+    ul, ol { margin: 0 0 14px; padding-left: 22px; }
+    li { margin-bottom: 6px; }
+    li strong { color: var(--text); }
+
+    /* Grids & Cards */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin: 14px 0 18px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin: 14px 0 18px;
+    }
+    .card {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card p {
+      margin: 0;
+      font-size: 13.8px;
+      color: var(--text-secondary);
+    }
+    .pill-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-bright);
+      border: 1px solid var(--accent-border);
+      white-space: nowrap;
+    }
+    .pill-tag.green {
+      background: var(--success-soft);
+      color: var(--success);
+      border-color: color-mix(in srgb, var(--success) 40%, transparent);
+    }
+
+    /* Callouts */
+    .callout {
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin: 14px 0 18px;
+      border: 1px solid var(--accent-border);
+      background: var(--accent-soft);
+      font-size: 14.3px;
+    }
+    .callout.warn {
+      background: var(--warn-soft);
+      border-color: color-mix(in srgb, var(--warn) 42%, transparent);
+    }
+    .callout.danger {
+      background: var(--danger-soft);
+      border-color: color-mix(in srgb, var(--danger) 42%, transparent);
+    }
+    .callout.success {
+      background: var(--success-soft);
+      border-color: color-mix(in srgb, var(--success) 42%, transparent);
+    }
+    .callout-title {
+      font-weight: 800;
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    /* Steps */
+    .steps {
+      list-style: none;
+      padding: 0;
+      margin: 14px 0 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .steps li {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 16px;
+      margin: 0;
+    }
+    .step-no {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 14px 0 18px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      text-align: left;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-muted);
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    /* Code & kbd */
+    code {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      padding: 1.5px 6px;
+      border-radius: 6px;
+      color: var(--accent-bright);
+    }
+    pre {
+      margin: 12px 0 16px;
+      padding: 14px 16px;
+      background: #130C21;
+      color: #EFE8FF;
+      border: 1px solid rgba(192, 132, 252, 0.28);
+      border-radius: 10px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    kbd {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 2px 0 var(--border);
+      color: var(--text);
+    }
+
+    /* Toast preview showcase */
+    .toast-showcase {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+    .toast-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: #180F28;
+      border: 1.5px solid #8456C6;
+      font-size: 13.5px;
+      font-weight: 700;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+    .toast-pill.amber { color: #FBBF24; }
+    .toast-pill.violet { color: #C084FC; }
+    .toast-pill.sky { color: #38BDF8; }
+    .toast-pill.green { color: #34D399; }
+    .toast-pill.red { color: #F87171; }
+
+    /* FAQ Accordion */
+    details {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 16px;
+      margin-bottom: 10px;
+    }
+    details[open] {
+      border-color: var(--accent-border);
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 15px;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::after {
+      content: "＋";
+      color: var(--accent-bright);
+      font-size: 16px;
+      font-weight: 800;
+    }
+    details[open] summary::after { content: "－"; }
+    details .faq-body {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 14.3px;
+    }
+
+    footer {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 20px 16px 0;
+    }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: static; max-height: none; }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .hero { padding: 24px 22px; }
+      section { padding: 22px 20px; }
+    }
+
+    @media print {
+      .topbar, .sidebar { display: none !important; }
+      .layout { display: block; padding: 0; }
+      section { box-shadow: none; break-inside: avoid; }
+      html { background: #FFFFFF !important; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand-lockup" href="#top">
+      <svg viewBox="0 0 1024 1024" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="tbBg" x1="120" y1="80" x2="900" y2="940" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#4C1D95"/>
+            <stop offset="52%" stop-color="#2D125E"/>
+            <stop offset="100%" stop-color="#170A33"/>
+          </linearGradient>
+          <linearGradient id="tbGlyph" x1="512" y1="210" x2="512" y2="820" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#FFFFFF"/>
+            <stop offset="100%" stop-color="#E9D5FF"/>
+          </linearGradient>
+        </defs>
+        <path d="M374.55 81.02 H649.45 C733.88 81.02 776.1 81.02 821.26 95.74 C871.33 113.42 910.6 152.69 928.27 202.76 C943.0 247.92 943.0 290.14 943.0 374.57 V651.43 C943.0 735.86 943.0 778.08 928.27 823.24 C910.6 873.31 871.33 912.58 821.26 930.26 C776.1 944.98 733.88 944.98 649.45 944.98 H374.55 C290.12 944.98 247.9 944.98 202.74 930.26 C152.67 912.58 113.4 873.31 95.73 823.24 C81.0 778.08 81.0 735.86 81.0 651.43 V374.57 C81.0 290.14 81.0 247.92 95.73 202.76 C113.4 152.69 152.67 113.42 202.74 95.74 C247.9 81.02 290.12 81.02 374.55 81.02 Z" fill="url(#tbBg)" stroke="#C084FC" stroke-width="20"/>
+        <path d="M430.45,375.12 C419.04,449.26 373.99,492.03 295.29,503.44 L273.90,466.66 C314.96,460.38 343.76,449.36 360.31,433.58 C327.61,438.14 297.38,440.99 269.62,442.14 L260.49,409.06 C284.25,398.42 307.35,382.83 329.79,362.30 C307.16,365.53 287.49,367.81 270.76,369.14 L262.21,337.76 C291.87,319.33 317.91,292.24 340.34,256.50 L384.26,271.61 C366.96,294.61 348.42,314.09 328.65,330.06 C340.63,329.50 353.84,327.60 368.29,324.36 C375.89,316.19 382.93,307.45 389.38,298.12 L425.60,322.08 C395.95,355.16 364.01,382.54 329.79,404.20 C345.37,403.44 363.34,401.54 383.68,398.50 C388.06,388.81 391.10,378.45 392.80,367.42 L430.45,375.12 Z M601.54,472.08 L568.74,490.61 C563.23,480.35 557.82,471.98 552.49,465.51 C515.42,475.40 479.59,483.96 444.99,491.19 L429.59,463.23 C437.00,459.43 440.71,454.58 440.71,448.69 L440.71,288.16 L491.18,288.16 C489.47,282.45 485.96,274.27 480.63,263.62 L529.12,257.06 C535.00,269.23 539.28,279.59 541.95,288.16 L590.41,288.16 L590.41,414.19 L557.63,414.19 C573.40,430.16 588.04,449.45 601.54,472.08 Z M548.21,337.20 L548.21,320.66 L481.77,320.66 L481.77,337.20 L548.21,337.20 Z M548.21,382.83 L548.21,365.14 L481.77,365.14 L481.77,382.83 L548.21,382.83 Z M540.81,414.19 L481.77,414.19 L481.77,448.12 C504.97,443.18 520.75,439.47 529.12,437.00 C527.02,433.96 523.88,430.63 519.69,427.01 L540.81,414.19 Z M724.16,359.44 C748.69,384.72 760.95,408.67 760.95,431.30 C760.95,470.26 735.57,488.89 684.80,487.19 L669.70,446.40 L701.91,445.84 C711.61,445.84 716.46,440.81 716.46,430.73 C716.46,407.16 701.63,384.73 671.98,363.44 C687.95,341.57 699.83,323.04 707.62,307.83 L659.71,307.83 L659.71,490.05 L616.65,490.05 L616.65,268.77 L754.96,268.77 L754.96,307.83 C746.02,325.69 735.76,342.89 724.16,359.44 Z M766.65,605.25 L257.35,605.25 L257.35,569.59 L398.79,569.59 C396.13,561.80 392.81,554.20 388.82,546.78 L283.59,546.78 L283.59,511.72 L486.34,511.72 C484.82,507.16 482.06,501.73 478.07,495.45 L529.68,484.91 C533.29,491.37 537.57,500.31 542.51,511.72 L739.84,511.72 L739.84,546.78 L632.34,546.78 C629.68,553.25 625.78,560.85 620.65,569.59 L766.65,569.59 L766.65,605.25 Z M579.31,546.78 L446.69,546.78 C451.83,558.00 454.97,565.60 456.12,569.59 L566.46,569.59 C574.06,556.48 578.35,548.87 579.31,546.78 Z M709.34,771.50 L656.87,771.50 L656.87,757.51 L367.15,757.51 L367.15,771.50 L314.68,771.50 L314.68,622.64 L709.34,622.64 L709.34,771.50 Z M656.87,675.39 L656.87,657.14 L367.15,657.14 L367.15,675.39 L656.87,675.39 Z M656.87,725.02 L656.87,704.48 L367.15,704.48 L367.15,725.02 L656.87,725.02 Z" fill="url(#tbGlyph)" fill-rule="evenodd"/>
+      </svg>
+      <div>
+        <div class="brand-title">響 · Hibiki-Remote</div>
+        <div class="brand-sub">v0.1.1 ｜ 單手藍牙遙控器 × AI 繁中語音輸入完整說明書</div>
+      </div>
+    </a>
+    <div class="topbar-actions">
+      <button class="btn" id="themeToggle" type="button">切換淺色</button>
+      <button class="btn" type="button" onclick="window.print()">列印 / 存成 PDF</button>
+    </div>
+  </div>
+</header>
+
+<div class="layout" id="top">
+  <aside class="sidebar" aria-label="目錄導覽">
+    <div class="toc-heading">說明書目錄</div>
+    <ul class="toc-list" id="tocList">
+      <li><a href="#quickstart"><span class="toc-num">1</span>快速入門與藍牙配對</a></li>
+      <li><a href="#buttons"><span class="toc-num">2</span>按鍵配置與推薦佈局</a></li>
+      <li><a href="#selection"><span class="toc-num">3</span>單手「文字選取模式」</a></li>
+      <li><a href="#macros"><span class="toc-num">4</span>可編輯鍵盤巨集</a></li>
+      <li><a href="#direct-voice"><span class="toc-num">5</span>直出語音打字（雲端／離線）</a></li>
+      <li><a href="#voice-edit"><span class="toc-num">6</span>語音修改上一句</a></li>
+      <li><a href="#dictionary"><span class="toc-num">7</span>常用字字典</a></li>
+      <li><a href="#toast-guide"><span class="toc-num">8</span>螢幕氣泡狀態對照</a></li>
+      <li><a href="#faq"><span class="toc-num">9</span>常見問題與隱私說明</a></li>
+    </ul>
+  </aside>
+
+  <main>
+    <!-- Hero -->
+    <div class="hero">
+      <div class="hero-top">
+        <svg class="hero-logo" viewBox="0 0 1024 1024" fill="none" aria-label="響 Logo">
+          <defs>
+            <linearGradient id="hBg" x1="120" y1="80" x2="900" y2="940" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#4C1D95"/>
+              <stop offset="52%" stop-color="#2D125E"/>
+              <stop offset="100%" stop-color="#170A33"/>
+            </linearGradient>
+            <radialGradient id="hGlow" cx="512" cy="440" r="420" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#A855F7" stop-opacity="0.32"/>
+              <stop offset="100%" stop-color="#A855F7" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="hGlyph" x1="512" y1="210" x2="512" y2="820" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="100%" stop-color="#E9D5FF"/>
+            </linearGradient>
+            <linearGradient id="hRim" x1="120" y1="80" x2="900" y2="940" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#C084FC" stop-opacity="0.78"/>
+              <stop offset="50%" stop-color="#C084FC" stop-opacity="0.25"/>
+              <stop offset="100%" stop-color="#C084FC" stop-opacity="0.58"/>
+            </linearGradient>
+          </defs>
+          <path d="M374.55 81.02 H649.45 C733.88 81.02 776.1 81.02 821.26 95.74 C871.33 113.42 910.6 152.69 928.27 202.76 C943.0 247.92 943.0 290.14 943.0 374.57 V651.43 C943.0 735.86 943.0 778.08 928.27 823.24 C910.6 873.31 871.33 912.58 821.26 930.26 C776.1 944.98 733.88 944.98 649.45 944.98 H374.55 C290.12 944.98 247.9 944.98 202.74 930.26 C152.67 912.58 113.4 873.31 95.73 823.24 C81.0 778.08 81.0 735.86 81.0 651.43 V374.57 C81.0 290.14 81.0 247.92 95.73 202.76 C113.4 152.69 152.67 113.42 202.74 95.74 C247.9 81.02 290.12 81.02 374.55 81.02 Z" fill="url(#hBg)"/>
+          <path d="M374.55 81.02 H649.45 C733.88 81.02 776.1 81.02 821.26 95.74 C871.33 113.42 910.6 152.69 928.27 202.76 C943.0 247.92 943.0 290.14 943.0 374.57 V651.43 C943.0 735.86 943.0 778.08 928.27 823.24 C910.6 873.31 871.33 912.58 821.26 930.26 C776.1 944.98 733.88 944.98 649.45 944.98 H374.55 C290.12 944.98 247.9 944.98 202.74 930.26 C152.67 912.58 113.4 873.31 95.73 823.24 C81.0 778.08 81.0 735.86 81.0 651.43 V374.57 C81.0 290.14 81.0 247.92 95.73 202.76 C113.4 152.69 152.67 113.42 202.74 95.74 C247.9 81.02 290.12 81.02 374.55 81.02 Z" fill="url(#hGlow)"/>
+          <g stroke="#C084FC" stroke-linecap="round" fill="none">
+            <path d="M188 394 A356 356 0 0 0 188 630" stroke-width="20" stroke-opacity="0.36"/>
+            <path d="M142 336 A418 418 0 0 0 142 688" stroke-width="14" stroke-opacity="0.20"/>
+            <path d="M836 394 A356 356 0 0 1 836 630" stroke-width="20" stroke-opacity="0.36"/>
+            <path d="M882 336 A418 418 0 0 1 882 688" stroke-width="14" stroke-opacity="0.20"/>
+          </g>
+          <path d="M430.45,375.12 C419.04,449.26 373.99,492.03 295.29,503.44 L273.90,466.66 C314.96,460.38 343.76,449.36 360.31,433.58 C327.61,438.14 297.38,440.99 269.62,442.14 L260.49,409.06 C284.25,398.42 307.35,382.83 329.79,362.30 C307.16,365.53 287.49,367.81 270.76,369.14 L262.21,337.76 C291.87,319.33 317.91,292.24 340.34,256.50 L384.26,271.61 C366.96,294.61 348.42,314.09 328.65,330.06 C340.63,329.50 353.84,327.60 368.29,324.36 C375.89,316.19 382.93,307.45 389.38,298.12 L425.60,322.08 C395.95,355.16 364.01,382.54 329.79,404.20 C345.37,403.44 363.34,401.54 383.68,398.50 C388.06,388.81 391.10,378.45 392.80,367.42 L430.45,375.12 Z M601.54,472.08 L568.74,490.61 C563.23,480.35 557.82,471.98 552.49,465.51 C515.42,475.40 479.59,483.96 444.99,491.19 L429.59,463.23 C437.00,459.43 440.71,454.58 440.71,448.69 L440.71,288.16 L491.18,288.16 C489.47,282.45 485.96,274.27 480.63,263.62 L529.12,257.06 C535.00,269.23 539.28,279.59 541.95,288.16 L590.41,288.16 L590.41,414.19 L557.63,414.19 C573.40,430.16 588.04,449.45 601.54,472.08 Z M548.21,337.20 L548.21,320.66 L481.77,320.66 L481.77,337.20 L548.21,337.20 Z M548.21,382.83 L548.21,365.14 L481.77,365.14 L481.77,382.83 L548.21,382.83 Z M540.81,414.19 L481.77,414.19 L481.77,448.12 C504.97,443.18 520.75,439.47 529.12,437.00 C527.02,433.96 523.88,430.63 519.69,427.01 L540.81,414.19 Z M724.16,359.44 C748.69,384.72 760.95,408.67 760.95,431.30 C760.95,470.26 735.57,488.89 684.80,487.19 L669.70,446.40 L701.91,445.84 C711.61,445.84 716.46,440.81 716.46,430.73 C716.46,407.16 701.63,384.73 671.98,363.44 C687.95,341.57 699.83,323.04 707.62,307.83 L659.71,307.83 L659.71,490.05 L616.65,490.05 L616.65,268.77 L754.96,268.77 L754.96,307.83 C746.02,325.69 735.76,342.89 724.16,359.44 Z M766.65,605.25 L257.35,605.25 L257.35,569.59 L398.79,569.59 C396.13,561.80 392.81,554.20 388.82,546.78 L283.59,546.78 L283.59,511.72 L486.34,511.72 C484.82,507.16 482.06,501.73 478.07,495.45 L529.68,484.91 C533.29,491.37 537.57,500.31 542.51,511.72 L739.84,511.72 L739.84,546.78 L632.34,546.78 C629.68,553.25 625.78,560.85 620.65,569.59 L766.65,569.59 L766.65,605.25 Z M579.31,546.78 L446.69,546.78 C451.83,558.00 454.97,565.60 456.12,569.59 L566.46,569.59 C574.06,556.48 578.35,548.87 579.31,546.78 Z M709.34,771.50 L656.87,771.50 L656.87,757.51 L367.15,757.51 L367.15,771.50 L314.68,771.50 L314.68,622.64 L709.34,622.64 L709.34,771.50 Z M656.87,675.39 L656.87,657.14 L367.15,657.14 L367.15,675.39 L656.87,675.39 Z M656.87,725.02 L656.87,704.48 L367.15,704.48 L367.15,725.02 L656.87,725.02 Z" fill="url(#hGlyph)" fill-rule="evenodd"/>
+          <path d="M374.55 81.02 H649.45 C733.88 81.02 776.1 81.02 821.26 95.74 C871.33 113.42 910.6 152.69 928.27 202.76 C943.0 247.92 943.0 290.14 943.0 374.57 V651.43 C943.0 735.86 943.0 778.08 928.27 823.24 C910.6 873.31 871.33 912.58 821.26 930.26 C776.1 944.98 733.88 944.98 649.45 944.98 H374.55 C290.12 944.98 247.9 944.98 202.74 930.26 C152.67 912.58 113.4 873.31 95.73 823.24 C81.0 778.08 81.0 735.86 81.0 651.43 V374.57 C81.0 290.14 81.0 247.92 95.73 202.76 C113.4 152.69 152.67 113.42 202.74 95.74 C247.9 81.02 290.12 81.02 374.55 81.02 Z" stroke="url(#hRim)" stroke-width="16"/>
+        </svg>
+        <div>
+          <h1>響 — 使用說明書</h1>
+          <p>專為台灣繁體中文打造的 Windows 藍牙遙控器控制與免虛擬音效卡 AI 語音打字工具。單手握持遙控器即可流暢打字、口說改字、方向鍵圈選文字與執行多步驟鍵盤巨集。</p>
+        </div>
+      </div>
+      <div class="hero-badges">
+        <span class="badge">Google TV G9N9N ／ 小米遙控器</span>
+        <span class="badge">雲端 AI（Groq / Gemini / OpenAI）</span>
+        <span class="badge">離線 Breeze-ASR-26 繁中／台語</span>
+        <span class="badge">語音修改上一句</span>
+        <span class="badge">單手文字選取模式</span>
+        <span class="badge">鍵盤巨集 ＋ 常用字字典</span>
+      </div>
+    </div>
+
+    <!-- Section 1: Quickstart -->
+    <section id="quickstart">
+      <h2><span class="sec-tag">1</span>快速入門與藍牙配對</h2>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-title">支援的遙控器 <span class="pill-tag green">已驗證</span></div>
+          <p><strong>Google TV 遙控器（G9N9N）</strong>（預設推薦）以及小米藍牙語音遙控器 2／2 Pro。</p>
+        </div>
+        <div class="card">
+          <div class="card-title">外觀與圖示自訂 <span class="pill-tag">暗深紫</span></div>
+          <p>點右上角齒輪可切換「深色（暗深紫）／淺色／跟隨系統」；點左上角「響」Logo 可切換「響 · 暗紫」與「響 · 簡約」圖示。</p>
+        </div>
+        <div class="card">
+          <div class="card-title">開機常駐與系統匣</div>
+          <p>關閉視窗預設縮小至右下角系統匣繼續運作；雙擊系統匣圖示可叫回視窗，右鍵可完全結束。</p>
+        </div>
+      </div>
+
+      <h3>三步驟首次啟用</h3>
+      <ol class="steps">
+        <li>
+          <span class="step-no">1</span>
+          <div><strong>將遙控器與 Windows 藍牙配對</strong><br>
+          打開「Windows 設定 → 藍牙與裝置 → 新增裝置 → 藍牙」。以 Google TV G9N9N 為例：同時按住 <kbd>返回</kbd>＋<kbd>首頁</kbd> 直到指示燈閃爍，選擇 <code>Chromecast Remote</code> 完成配對。</div>
+        </li>
+        <li>
+          <span class="step-no">2</span>
+          <div><strong>正常雙擊啟動「響」</strong><br>
+          直接雙擊 <code>啟動 響（台灣版）.bat</code>（或 Portable 版的執行檔）開啟視窗。</div>
+        </li>
+        <li>
+          <span class="step-no">3</span>
+          <div><strong>選擇裝置並啟動服務</strong><br>
+          在「裝置」頁點選已配對的 <strong>Google TV 遙控器（G9N9N）</strong>，按下 <strong>「啟動服務」</strong>。系統跳出 UAC 使用者帳戶控制視窗時點選 <strong>「是」</strong>，等待狀態燈轉為綠燈「已連線」即可開始使用。</div>
+        </li>
+      </ol>
+
+      <div class="callout danger">
+        <span class="callout-title">重要提醒：請勿對主程式按右鍵「以系統管理員身分執行」</span>
+        「響」的主視窗設計為一般使用者權限執行，底層需要高權限的 Google TV 接收器與虛擬鍵盤宿主會由程式自動透過 UAC 啟動。若直接以系統管理員身分啟動主程式，會因跨權限層級或設定檔路徑切換而導致遙控器無法連線。
+      </div>
+    </section>
+
+    <!-- Section 2: Buttons -->
+    <section id="buttons">
+      <h2><span class="sec-tag">2</span>按鍵配置與推薦佈局</h2>
+      <p>在 <strong>「按鍵」</strong> 頁中，每顆遙控器實體按鍵都能分別設定 <strong>單擊</strong>、<strong>雙擊</strong> 與 <strong>長按</strong> 動作，且設定會自動儲存、下一次按鍵立即生效。</p>
+
+      <h3>Google TV G9N9N 單手高效率推薦配置</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>遙控器按鍵</th>
+              <th>推薦設定動作</th>
+              <th>卡片簡稱</th>
+              <th>實際用途</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>上 / 下 / 左 / 右</strong></td>
+              <td>方向上 / 下 / 左 / 右</td>
+              <td><code>↑ ↓ ← →</code></td>
+              <td>移動游標；進入「文字選取模式」時自動變成 <code>Shift + 方向鍵</code> 連續選字</td>
+            </tr>
+            <tr>
+              <td><strong>確定</strong></td>
+              <td>Enter 鍵</td>
+              <td><code>Enter</code></td>
+              <td>確認／換行／送出訊息</td>
+            </tr>
+            <tr>
+              <td><strong>返回</strong></td>
+              <td>退格鍵 (Backspace)</td>
+              <td><code>Del</code></td>
+              <td>刪除前一個字，或一口氣刪除已圈選的文字</td>
+            </tr>
+            <tr>
+              <td><strong>語音鍵</strong></td>
+              <td>雲端 AI 繁中語音（或離線 Breeze-ASR-26）</td>
+              <td><code>雲端AI繁中…</code></td>
+              <td>按住說話、放開自動轉成繁體中文輸入到游標處</td>
+            </tr>
+            <tr>
+              <td><strong>靜音</strong></td>
+              <td>語音修改上一句</td>
+              <td><code>修正上句</code></td>
+              <td>按一下進入 30 秒修正待命 → 按住語音鍵說「把A改成B」原地改錯字</td>
+            </tr>
+            <tr>
+              <td><strong>YT</strong></td>
+              <td>文字選取模式</td>
+              <td><code>選字模式</code></td>
+              <td>按一下開啟 Shift 鎖定，單手大拇指滑方向鍵即可圈選任意字數</td>
+            </tr>
+            <tr>
+              <td><strong>NF / 訊號源</strong></td>
+              <td>鍵盤巨集（自訂）</td>
+              <td><code>巨集·…</code></td>
+              <td>一鍵執行複製貼上、常用句子範本或連續快捷鍵</td>
+            </tr>
+            <tr>
+              <td><strong>首頁</strong></td>
+              <td>顯示桌面</td>
+              <td><code>顯示桌面</code></td>
+              <td>快速切回桌面</td>
+            </tr>
+            <tr>
+              <td><strong>電源</strong></td>
+              <td>Escape</td>
+              <td><code>Esc</code></td>
+              <td>取消選單、取消選字或關閉彈窗</td>
+            </tr>
+            <tr>
+              <td><strong>音量 + / −</strong></td>
+              <td>系統音量 + / −</td>
+              <td><code>Vol + / Vol -</code></td>
+              <td>調整電腦音量（支援按住連續微調）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>其他實用按鍵功能</h3>
+      <ul>
+        <li><strong>應用程式專屬方案</strong>：按鍵頁右上角「＋」可為特定軟體（如瀏覽器、Word、剪輯軟體）建立獨立按鍵配置，視窗切換時自動套用。</li>
+        <li><strong>匯入／匯出配置</strong>：底部「匯入／匯出」可將全部按鍵配置存成 <code>.json</code> 備份或移轉到另一台電腦。</li>
+        <li><strong>驅動程式層級按鍵注入（WinUHid）</strong>：一般視窗使用預設 <code>SendInput</code> 即可；若需要在「系統管理員權限視窗」或特殊全螢幕遊戲中送按鍵，請點擊按鍵頁底部的 <strong>「驅動程式管理」</strong> 安裝 WinUHid。</li>
+      </ul>
+    </section>
+
+    <!-- Section 3: Text Selection Mode -->
+    <section id="selection">
+      <h2><span class="sec-tag">3</span>單手「文字選取模式（Shift 鎖定）」</h2>
+      <p>電腦鍵盤上需要雙手按住 <kbd>Shift</kbd>＋<kbd>←</kbd>/<kbd>→</kbd> 才能圈選文字；透過「文字選取模式」，單手拿遙控器用一隻大拇指就能流暢圈選任何區段的文字！</p>
+
+      <ol class="steps">
+        <li>
+          <span class="step-no">1</span>
+          <div><strong>指派按鍵</strong>：到「按鍵」頁選擇任一空鍵（例如 <strong>YT 鍵</strong>單擊），在「按鍵操作」分組下選擇 <strong>「文字選取模式」</strong>。</div>
+        </li>
+        <li>
+          <span class="step-no">2</span>
+          <div><strong>按一下進入選字模式</strong>：按下 YT 鍵後，螢幕下方會出現暗紫亮字常駐氣泡：<code>選字模式中｜用方向鍵選字，再按一次結束</code>。</div>
+        </li>
+        <li>
+          <span class="step-no">3</span>
+          <div><strong>大拇指滑動方向鍵圈選</strong>：點按或<strong>按住</strong> <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd>，程式會自動附加 <kbd>Shift</kbd> 並支援<strong>按住連續快選</strong>（左右逐字、上下跨行皆可）。</div>
+        </li>
+        <li>
+          <span class="step-no">4</span>
+          <div><strong>選好後直接處理（自動退出選字模式）</strong>：
+            <ul>
+              <li>按 <strong>返回（Del）</strong>：直接刪掉反白圈選的文字並自動結束選字模式。</li>
+              <li>按住 <strong>語音鍵</strong> 說話：直接用新說的話覆蓋取代選取文字，並自動結束選字模式。</li>
+              <li>按你的 <strong>複製／剪下／貼上巨集</strong>（或 <code>Ctrl+C / X / V</code>）：執行後自動退出。</li>
+              <li>按 <strong>電源（Esc）</strong>、<strong>確定（Enter）</strong>，或<strong>再按一次 YT 鍵</strong>手動關閉。</li>
+            </ul>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Section 4: Keyboard Macros -->
+    <section id="macros">
+      <h2><span class="sec-tag">4</span>可編輯鍵盤巨集</h2>
+      <p>可把一連串常用的鍵盤操作、固定文字與等待延遲組合成一個動作，指派給遙控器的任意按鍵一鍵觸發。</p>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-title">快捷鍵步驟</div>
+          <p>點擊「錄製」直接按出任意組合鍵，例如 <kbd>Ctrl</kbd>+<kbd>C</kbd>、<kbd>Ctrl</kbd>+<kbd>V</kbd>、<kbd>Alt</kbd>+<kbd>Tab</kbd>、<kbd>Enter</kbd>。</p>
+        </div>
+        <div class="card">
+          <div class="card-title">輸入文字步驟</div>
+          <p>直接輸入一段固定繁中／英文文字（例如常用簽名檔、信箱、標準回覆語），支援 Unicode 直接打字。</p>
+        </div>
+        <div class="card">
+          <div class="card-title">等待延遲步驟</div>
+          <p>在兩個動作間加入 <code>50 ~ 5000 ms</code> 停頓，確保視窗切換或剪貼簿更新完成後再執行下一步。</p>
+        </div>
+      </div>
+
+      <h3>建立與指派巨集步驟</h3>
+      <ol class="steps">
+        <li>
+          <span class="step-no">1</span>
+          <div>在「按鍵」頁下方點擊 <strong>「管理鍵盤巨集…」</strong>（或在編輯按鍵的「鍵盤巨集」分類中點開管理視窗）。</div>
+        </li>
+        <li>
+          <span class="step-no">2</span>
+          <div>點 <strong>「新增巨集」</strong>，輸入巨集名稱，依序加入步驟，可使用上下箭頭調整順序，並點 <strong>「測試執行」</strong> 驗證效果，最後按 <strong>「儲存」</strong>。</div>
+        </li>
+        <li>
+          <span class="step-no">3</span>
+          <div>回到「按鍵」頁點選目標按鍵（例如 NF 或訊號源），在「鍵盤巨集」分類中挑選剛才建好的巨集名稱即可。</div>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Section 5: Direct Voice Typing -->
+    <section id="direct-voice">
+      <h2><span class="sec-tag">5</span>免虛擬音效卡「直出語音打字」</h2>
+      <p>無需安裝 VB-CABLE 虛擬音效卡，也不必依賴第三方輸入法熱鍵。按住遙控器語音鍵說話、放開後直接辨識為台灣繁體中文並打進游標位置。</p>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">雲端 AI 語音辨識 <span class="pill-tag green">最快最準・推薦</span></div>
+          <p>支援 <strong>Groq</strong>（<code>whisper-large-v3-turbo</code>，毫秒級速度）、<strong>Google Gemini</strong>（<code>gemini-2.5-flash</code>，同音字與標點極準）、<strong>OpenAI</strong> 與自訂相容端點。API 金鑰以 Windows DPAPI 加密儲存在本機，絕不上傳他處。</p>
+        </div>
+        <div class="card">
+          <div class="card-title">本機離線 Breeze-ASR-26 <span class="pill-tag">免連網・支援台語</span></div>
+          <p>採用聯發科 <strong>Breeze-ASR-26 INT8</strong> 台灣繁中／國台英夾雜語音模型（約 1.56 GB）。首次一鍵下載後即可完全離線使用，有 NVIDIA GPU 會自動啟用 CUDA 加速，無獨顯則自動使用 CPU INT8。</p>
+        </div>
+      </div>
+
+      <h3>設定與常用選項（「語音」頁 → 「語音辨識設定…」）</h3>
+      <ul>
+        <li><strong>輸出字體</strong>：預設 <strong>台灣繁體中文（含台灣慣用語）</strong>，可依需求切換為簡體中文或原樣輸出。</li>
+        <li><strong>送字方式</strong>：
+          <ul>
+            <li><code>Unicode 直接輸入（預設）</code>：透過 Win32 <code>SendInput</code> 直接輸入，完全不覆蓋你的剪貼簿；若遇特殊視窗不接受會自動改以剪貼簿貼上補救。</li>
+            <li><code>剪貼簿貼上（Ctrl+V）</code>：先暫存原本剪貼簿內容 → 貼上辨識文字 → 0.45 秒後自動還原原本剪貼簿，適合長段落或特定 Electron / 遠端桌面視窗。</li>
+          </ul>
+        </li>
+        <li><strong>一鍵建立語音鍵</strong>：在「語音辨識設定…」視窗中點「新增雲端語音鍵」或「新增離線語音鍵」，再到「按鍵」頁確認語音鍵已綁定該槽位即可。</li>
+      </ul>
+    </section>
+
+    <!-- Section 6: Voice Edit Last Sentence -->
+    <section id="voice-edit">
+      <h2><span class="sec-tag">6</span>語音修改上一句（說錯立刻原地改）</h2>
+      <p>語音打字難免出現同音錯字或漏字。只要在剛輸出完一句話（5 分鐘內，且游標仍停在句尾）時觸發修改，程式會計算<strong>最小共同前綴差異</strong>，只送出必要數量的退格鍵（Backspace）再補打修正文字，並同步更新紀錄以支援<strong>連續修改多次</strong>。</p>
+
+      <h3>操作方式（推薦使用獨立按鍵）</h3>
+      <ol class="steps">
+        <li>
+          <span class="step-no">1</span>
+          <div><strong>指派專用修正鍵（最推薦）</strong>：到「按鍵」頁把 <strong>靜音鍵</strong>（或任一順手按鍵）設為「語音」分類下的 <strong>「語音修改上一句」</strong>。</div>
+        </li>
+        <li>
+          <span class="step-no">2</span>
+          <div><strong>按一下靜音鍵進入待命</strong>：螢幕下方立刻彈出<strong>黑底亮黃字常駐氣泡</strong>（維持 30 秒），清楚顯示將要修改的原句預覽：<br>
+          <code>修正待命｜請按住語音鍵說修改指令（原句：今天天氣很好）</code><br>
+          （若突然不想改了，再按一次靜音鍵即顯示「已取消語音修正」。）</div>
+        </li>
+        <li>
+          <span class="step-no">3</span>
+          <div><strong>按住「語音鍵」說出修改指令，放開立即替換</strong>：按住時出現波型膠囊，放開顯示 <code>正在修正上一句…</code>，完成後原地替換文字並提示 <code>已修正上一句</code>。</div>
+        </li>
+      </ol>
+
+      <div class="callout">
+        <span class="callout-title">提醒：為什麼按完靜音鍵後還要按住「語音鍵」說話？</span>
+        Google TV G9N9N 遙控器的硬體麥克風只有在按住實體「語音鍵」時才會開啟收音；因此「靜音鍵」負責立即切換成修正待命，接著按住「語音鍵」就能把修正語音精準送出。
+      </div>
+
+      <h3>支援的語音修改指令一覽</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>修改類型</th>
+              <th>可以直接這樣說（範例）</th>
+              <th>執行引擎</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>替換字詞</strong></td>
+              <td><code>把A改成B</code>、<code>把A字改成B字</code>、<code>將A改為B</code>、<code>不是A是B</code>、<code>A改成B</code></td>
+              <td>本地高速規則（毫秒級）</td>
+            </tr>
+            <tr>
+              <td><strong>刪除特定字詞</strong></td>
+              <td><code>刪掉A</code>、<code>把A刪掉</code>、<code>去掉A</code>、<code>不要A</code></td>
+              <td>本地高速規則</td>
+            </tr>
+            <tr>
+              <td><strong>刪除結尾字數</strong></td>
+              <td><code>刪掉最後兩個字</code>、<code>刪掉最後3個字</code></td>
+              <td>本地高速規則</td>
+            </tr>
+            <tr>
+              <td><strong>整句清空撤銷</strong></td>
+              <td><code>全部刪掉</code>、<code>清空</code>、<code>撤銷</code>、<code>復原</code>、<code>刪掉上一句</code></td>
+              <td>本地高速規則</td>
+            </tr>
+            <tr>
+              <td><strong>句尾補字／標點</strong></td>
+              <td><code>加上驚嘆號</code>、<code>加上問號</code>、<code>加上句號</code>、<code>後面加上謝謝</code></td>
+              <td>本地高速規則</td>
+            </tr>
+            <tr>
+              <td><strong>整句重寫</strong></td>
+              <td><code>整句改成明天下午兩點見</code></td>
+              <td>本地高速規則</td>
+            </tr>
+            <tr>
+              <td><strong>同音錯字／語氣改寫</strong></td>
+              <td>例如原句「今天天奇很好」說「把其改成氣」，或說「幫我改得更客氣一點」</td>
+              <td>雲端 AI（Gemini 音訊直改／Groq <code>qwen/qwen3.8-27b</code> 自動備援鏈）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 7: Dictionary -->
+    <section id="dictionary">
+      <h2><span class="sec-tag">7</span>常用字字典（避免專有名詞亂出字）</h2>
+      <p>在 <strong>「語音」頁 → 「常用字字典」→ 「編輯字典…」</strong> 中，可以建立你常用的人名、公司名、產品詞彙與常見誤辨識對照表。</p>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">辨識前引導（Prompt 提示）</div>
+          <p>所有已啟用的「正確詞」會自動送入雲端 AI（Gemini / Groq / OpenAI）與離線 Breeze-ASR-26 的提示詞中，從源頭大幅提升正確率。</p>
+        </div>
+        <div class="card">
+          <div class="card-title">辨識後精準糾錯</div>
+          <p>若設定了「常見錯字」，辨識完成後會依照<strong>最長詞優先</strong>原則自動替換（英文別名自動忽略大小寫），不怕再打錯。</p>
+        </div>
+      </div>
+
+      <h3>批次匯入語法範例（每行一筆）</h3>
+      <pre>響 = 想, 享
+聯發科 = 連發科
+Breeze-ASR
+OpenAI = open ai, 歐噴AI</pre>
+      <p>只需提示辨識（不強制替換）時，單獨寫正確詞一行即可（例如 <code>Breeze-ASR</code>）；需要強制把常見錯字替換成正確詞時，用 <code>=</code> 接上以逗號分隔的誤辨識詞彙。</p>
+    </section>
+
+    <!-- Section 8: Toast Guide -->
+    <section id="toast-guide">
+      <h2><span class="sec-tag">8</span>螢幕氣泡狀態對照</h2>
+      <p>所有提示氣泡都採用不搶焦點、不進工作列的頂層設計；你可以在「語音」頁調整氣泡配色與拖曳調整顯示高度（避開工作列或輸入法候選框）。</p>
+
+      <div class="toast-showcase">
+        <div class="toast-pill amber">修正待命｜請按住語音鍵說修改指令（原句：今天天氣…）</div>
+        <div class="toast-pill violet">選字模式中｜用方向鍵選字，再按一次結束</div>
+        <div class="toast-pill sky">正在修正上一句…</div>
+        <div class="toast-pill green">已修正上一句</div>
+        <div class="toast-pill red">尚無剛才輸出的語音可修改</div>
+      </div>
+
+      <ul>
+        <li><strong>亮黃字常駐（30 秒）</strong>：已進入「語音修正待命」，直接按住語音鍵說修改指令即可。</li>
+        <li><strong>亮紫字常駐</strong>：已進入「單手文字選取模式」，方向鍵已鎖定附加 <code>Shift</code>。</li>
+        <li><strong>亮藍字</strong>：正在將修改語音送往雲端或本機引擎處理中。</li>
+        <li><strong>亮綠字</strong>：文字替換成功完成。</li>
+        <li><strong>亮紅字</strong>：操作無法完成（例如尚未輸出過語音、API 金鑰異常、網路中斷或未識別為修改指令）。</li>
+      </ul>
+    </section>
+
+    <!-- Section 9: FAQ & Privacy -->
+    <section id="faq">
+      <h2><span class="sec-tag">9</span>常見問題、隱私與檔案備份</h2>
+
+      <details open>
+        <summary>為什麼以「系統管理員身分」啟動時，遙控器永遠連不上？</summary>
+        <div class="faq-body">
+          「響」設計為主視窗以<strong>一般使用者權限</strong>執行，僅將 Google TV 藍牙接收子程序與 WinUHid 虛擬鍵盤宿主透過 UAC 獨立提權並以 Named Pipe 驗證同帳號身分。直接右鍵「以系統管理員身分執行」主程式會破壞權限隔離或切換到不同使用者設定檔目錄。請一律<strong>正常雙擊啟動</strong>；若要在管理員權限視窗內送按鍵，請改安裝「按鍵」頁的 WinUHid 驅動。
+        </div>
+      </details>
+
+      <details>
+        <summary>Google TV 遙控器重新啟動服務後沒有反應，或顯示未連線？</summary>
+        <div class="faq-body">
+          請先短按一下遙控器的方向鍵喚醒藍牙連線（遙控器閒置一段時間會自動休眠），再點「啟動服務」並於 UAC 提示按「是」。若曾更換 Windows 更新導致藍牙驅動符號檔需重新下載，請確認網路暢通後再試一次。
+        </div>
+      </details>
+
+      <details>
+        <summary>語音確定有錄到，但沒有打字到游標位置怎麼辦？</summary>
+        <div class="faq-body">
+          1. 先確認目標輸入框目前有閃爍游標，且該視窗不是高權限系統管理員視窗（Windows UIPI 會阻擋一般權限對管理員視窗送字）。<br>
+          2. 到「語音 → 語音辨識設定…」將送字方式從 <code>Unicode 直接輸入</code> 改為 <code>剪貼簿貼上（Ctrl+V）</code> 再測試。<br>
+          3. 留意螢幕下方的紅字提示氣泡，若有 API 金鑰或網路問題會直接顯示具體原因。
+        </div>
+      </details>
+
+      <details>
+        <summary>隱私與安全設計：會不會在背景偷聽麥克風或外洩金鑰？</summary>
+        <div class="faq-body">
+          <ul>
+            <li><strong>不背景監聽電腦麥克風</strong>：語音設定頁已移除底部環境音量波浪，打開設定視窗絕不會開啟電腦麥克風。</li>
+            <li><strong>只在按住語音鍵時收音</strong>：遙控器麥克風僅於你按住語音鍵期間傳輸音訊，放開即斷流。</li>
+            <li><strong>本機加密與隱私過濾</strong>：雲端 API 金鑰透過 Windows DPAPI 加密儲存於本機密鑰檔，不寫入 <code>config.json</code>、不寫入紀錄檔；紀錄檔絕不記錄你的語音轉錄文字或藍牙 MAC 位址。</li>
+          </ul>
+        </div>
+      </details>
+
+      <h3>設定檔與備份位置</h3>
+      <p>一般版設定位於 <code>%LOCALAPPDATA%\MoteDeck\</code>（Portable 攜帶版位於執行檔同層的 <code>data\</code> 資料夾）：</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>檔案名稱</th>
+              <th>用途說明</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>config.json</code></td>
+              <td>外觀主題、介面語言、語音辨識引擎、語音鍵與氣泡設定</td>
+            </tr>
+            <tr>
+              <td><code>key_bindings.json</code></td>
+              <td>遙控器各按鍵的單擊／雙擊／長按動作對應</td>
+            </tr>
+            <tr>
+              <td><code>macros.json</code></td>
+              <td>所有已儲存的可編輯鍵盤巨集步驟</td>
+            </tr>
+            <tr>
+              <td><code>voice_dictionary.json</code></td>
+              <td>常用字字典與錯字替換清單</td>
+            </tr>
+            <tr>
+              <td><code>cloud_asr_secret.json</code></td>
+              <td>Windows DPAPI 加密的雲端 AI API 金鑰（僅限本機目前帳號解密）</td>
+            </tr>
+            <tr>
+              <td><code>models\breeze-asr-26\</code></td>
+              <td>本機離線 Breeze-ASR-26 模型檔案</td>
+            </tr>
+            <tr>
+              <td><code>logs\app.log</code></td>
+              <td>執行診斷紀錄檔（不含語音內容與金鑰）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      響（Hibiki-Remote）v0.1.1 — 台灣繁體中文版使用說明書 · 基於 GPL-3.0-only 開源專案延伸強化
+    </footer>
+  </main>
+</div>
+
+<script>
+  (function () {
+    const html = document.documentElement;
+    const toggleBtn = document.getElementById("themeToggle");
+    const saved = localStorage.getItem("xiang-manual-theme");
+    if (saved === "light" || saved === "dark") {
+      html.setAttribute("data-theme", saved);
+    }
+    function syncLabel() {
+      const isDark = html.getAttribute("data-theme") !== "light";
+      toggleBtn.textContent = isDark ? "切換淺色" : "切換暗深紫";
+    }
+    syncLabel();
+    toggleBtn.addEventListener("click", function () {
+      const next = html.getAttribute("data-theme") === "light" ? "dark" : "light";
+      html.setAttribute("data-theme", next);
+      localStorage.setItem("xiang-manual-theme", next);
+      syncLabel();
+    });
+
+    const links = Array.from(document.querySelectorAll("#tocList a"));
+    const sections = links
+      .map((a) => document.querySelector(a.getAttribute("href")))
+      .filter(Boolean);
+
+    function updateActive() {
+      let current = sections[0];
+      const offset = 120;
+      for (const sec of sections) {
+        if (sec.getBoundingClientRect().top <= offset) {
+          current = sec;
+        }
+      }
+      links.forEach((a) => {
+        a.classList.toggle("active", current && a.getAttribute("href") === "#" + current.id);
+      });
+    }
+    window.addEventListener("scroll", updateActive, { passive: true });
+    updateActive();
+  })();
+</script>
+</body>
+</html>

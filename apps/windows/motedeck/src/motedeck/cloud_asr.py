@@ -1,0 +1,1049 @@
+"""Cloud AI speech-to-text client for direct Traditional Chinese dictation.
+
+Supports:
+- Google Gemini API (``gemini-2.5-flash`` default) via ``generateContent``
+- Groq Whisper API (``whisper-large-v3-turbo`` default)
+- OpenAI Transcription API (``gpt-4o-mini-transcribe`` default)
+- Any custom OpenAI-compatible ``/audio/transcriptions`` endpoint
+
+Pure Python standard library (``urllib.request``, ``wave``, ``json``,
+``base64``) — zero extra third-party runtime dependencies. API keys are kept
+in a dedicated local secret file under ``config_root`` (protected by Windows
+DPAPI when available), never persisted in ``config.json``, never logged, and
+never bundled by ``log_export.py``.
+"""
+
+from __future__ import annotations
+
+import base64
+import ctypes
+import io
+import json
+import logging
+import os
+import queue
+import re
+import ssl
+import sys
+import threading
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+import wave
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Dict, Optional, Tuple
+
+from . import __version__, i18n, voice_dictionary, voice_edit, zh_tw_converter
+
+_LOGGER = logging.getLogger(__name__)
+
+SAMPLE_RATE = 16000
+REQUEST_TIMEOUT_SECONDS = 30.0
+SECRET_FILENAME = "cloud_asr_secret.json"
+_USER_AGENT = f"MoteDeck/{__version__}"
+
+
+def _ssl_context() -> Optional[ssl.SSLContext]:
+    """Use the Windows OS certificate store via truststore when available.
+
+    Python 3.13 / OpenSSL 3 enforces strict X.509 checks that reject some
+    Windows enterprise/proxy root CAs when using the bundled cert store.
+    """
+
+    try:
+        import truststore  # type: ignore[import-not-found]
+
+        return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    except Exception:  # noqa: BLE001 - fall back to stdlib SSL context
+        return None
+
+PROVIDER_GEMINI = "gemini"
+PROVIDER_GROQ = "groq"
+PROVIDER_OPENAI = "openai"
+PROVIDER_CUSTOM = "custom"
+VALID_PROVIDERS: Tuple[str, ...] = (
+    PROVIDER_GEMINI,
+    PROVIDER_GROQ,
+    PROVIDER_OPENAI,
+    PROVIDER_CUSTOM,
+)
+DEFAULT_PROVIDER = PROVIDER_GEMINI
+
+OUTPUT_SCRIPT_ZH_TW = "zh-TW"
+OUTPUT_SCRIPT_ZH_CN = "zh-CN"
+OUTPUT_SCRIPT_RAW = "raw"
+VALID_OUTPUT_SCRIPTS: Tuple[str, ...] = (
+    OUTPUT_SCRIPT_ZH_TW,
+    OUTPUT_SCRIPT_ZH_CN,
+    OUTPUT_SCRIPT_RAW,
+)
+DEFAULT_OUTPUT_SCRIPT = OUTPUT_SCRIPT_ZH_TW
+
+DEFAULT_MODELS: Dict[str, str] = {
+    PROVIDER_GEMINI: "gemini-2.5-flash",
+    PROVIDER_GROQ: "whisper-large-v3-turbo",
+    PROVIDER_OPENAI: "gpt-4o-mini-transcribe",
+    PROVIDER_CUSTOM: "whisper-1",
+}
+
+DEFAULT_ENDPOINTS: Dict[str, str] = {
+    PROVIDER_GEMINI: "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+    PROVIDER_GROQ: "https://api.groq.com/openai/v1/audio/transcriptions",
+    PROVIDER_OPENAI: "https://api.openai.com/v1/audio/transcriptions",
+    PROVIDER_CUSTOM: "",
+}
+
+DEFAULT_CHAT_MODELS: Dict[str, str] = {
+    PROVIDER_GROQ: "qwen/qwen3.8-27b",
+    PROVIDER_OPENAI: "gpt-4o-mini",
+}
+
+DEFAULT_CHAT_MODEL_CANDIDATES: Dict[str, Tuple[str, ...]] = {
+    PROVIDER_GROQ: (
+        "qwen/qwen3.8-27b",
+        "openai/gpt-oss-20b",
+        "openai/gpt-oss-120b",
+    ),
+    PROVIDER_OPENAI: (
+        "gpt-4o-mini",
+        "gpt-4.1-mini",
+    ),
+}
+
+DEFAULT_CHAT_ENDPOINTS: Dict[str, str] = {
+    PROVIDER_GROQ: "https://api.groq.com/openai/v1/chat/completions",
+    PROVIDER_OPENAI: "https://api.openai.com/openai/v1/chat/completions",
+}
+
+_THINK_BLOCK_RE = re.compile(r"<think>.*?</think>\s*", re.DOTALL | re.IGNORECASE)
+_EDIT_EMPTY_MARKER = "<EMPTY>"
+
+_GEMINI_ZH_TW_PROMPT = (
+    "請將這段語音精準轉錄為台灣繁體中文。"
+    "請使用台灣常用詞彙與全形標點符號，保留英文專有名詞與數字，"
+    "只輸出轉錄文字本身，不要加上任何解釋、引號或前綴。"
+)
+_GEMINI_ZH_CN_PROMPT = (
+    "请将这段语音精准转录为简体中文，保留英文专有名词与数字，"
+    "只输出转录文字本身，不要加任何解释、引号或前缀。"
+)
+_GEMINI_RAW_PROMPT = (
+    "Transcribe the audio accurately in its original language. "
+    "Return only the transcribed text without commentary or quotes."
+)
+
+_WHISPER_ZH_TW_PROMPT = (
+    "以下是台灣繁體中文的語音輸入，請使用繁體中文、台灣常用詞彙與標點符號。"
+)
+_WHISPER_ZH_CN_PROMPT = "以下是简体中文的语音输入，请使用简体中文与常见标点符号。"
+
+
+class CloudAsrError(RuntimeError):
+    """Raised when cloud transcription cannot complete."""
+
+
+@dataclass(frozen=True)
+class CloudAsrSettings:
+    provider: str = DEFAULT_PROVIDER
+    model: str = ""
+    endpoint: str = ""
+    output_script: str = DEFAULT_OUTPUT_SCRIPT
+    api_key: str = ""
+    dictionary_entries: Tuple[voice_dictionary.DictionaryEntry, ...] = ()
+
+    def resolved_model(self) -> str:
+        provider = normalize_provider(self.provider)
+        custom = self.model.strip()
+        return custom or DEFAULT_MODELS.get(provider, DEFAULT_MODELS[DEFAULT_PROVIDER])
+
+    def resolved_endpoint(self) -> str:
+        provider = normalize_provider(self.provider)
+        if provider == PROVIDER_CUSTOM:
+            return self.endpoint.strip()
+        template = DEFAULT_ENDPOINTS[provider]
+        if "{model}" in template:
+            return template.format(
+                model=urllib.parse.quote(self.resolved_model(), safe=".-_:")
+            )
+        return template
+
+
+def normalize_provider(value: object) -> str:
+    if isinstance(value, str):
+        cleaned = value.strip().casefold()
+        if cleaned in VALID_PROVIDERS:
+            return cleaned
+    return DEFAULT_PROVIDER
+
+
+def normalize_output_script(value: object) -> str:
+    if isinstance(value, str):
+        cleaned = value.strip()
+        lowered = cleaned.casefold()
+        if lowered in {"zh-tw", "zh_tw", "tw", "hant"}:
+            return OUTPUT_SCRIPT_ZH_TW
+        if lowered in {"zh-cn", "zh_cn", "cn", "hans"}:
+            return OUTPUT_SCRIPT_ZH_CN
+        if lowered == "raw":
+            return OUTPUT_SCRIPT_RAW
+    return DEFAULT_OUTPUT_SCRIPT
+
+
+def pcm_to_wav_bytes(pcm: bytes, *, sample_rate: int = SAMPLE_RATE) -> bytes:
+    """Wrap 16-bit mono little-endian PCM into an in-memory WAV buffer."""
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(sample_rate)
+        handle.writeframes(pcm)
+    return buf.getvalue()
+
+
+def _dpapi_protect(plaintext: bytes) -> Optional[bytes]:
+    if sys.platform != "win32":
+        return None
+    try:
+        class _DATA_BLOB(ctypes.Structure):
+            _fields_ = [
+                ("cbData", ctypes.c_uint32),
+                ("pbData", ctypes.POINTER(ctypes.c_ubyte)),
+            ]
+
+        crypt32 = ctypes.windll.crypt32  # type: ignore[attr-defined]
+        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        buf = (ctypes.c_ubyte * len(plaintext)).from_buffer_copy(plaintext)
+        blob_in = _DATA_BLOB(len(plaintext), buf)
+        blob_out = _DATA_BLOB()
+        if not crypt32.CryptProtectData(
+            ctypes.byref(blob_in),
+            "MoteDeckCloudASR",
+            None,
+            None,
+            None,
+            0,
+            ctypes.byref(blob_out),
+        ):
+            return None
+        try:
+            return bytes(ctypes.string_at(blob_out.pbData, blob_out.cbData))
+        finally:
+            kernel32.LocalFree(blob_out.pbData)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _dpapi_unprotect(ciphertext: bytes) -> Optional[bytes]:
+    if sys.platform != "win32":
+        return None
+    try:
+        class _DATA_BLOB(ctypes.Structure):
+            _fields_ = [
+                ("cbData", ctypes.c_uint32),
+                ("pbData", ctypes.POINTER(ctypes.c_ubyte)),
+            ]
+
+        crypt32 = ctypes.windll.crypt32  # type: ignore[attr-defined]
+        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        buf = (ctypes.c_ubyte * len(ciphertext)).from_buffer_copy(ciphertext)
+        blob_in = _DATA_BLOB(len(ciphertext), buf)
+        blob_out = _DATA_BLOB()
+        if not crypt32.CryptUnprotectData(
+            ctypes.byref(blob_in),
+            None,
+            None,
+            None,
+            None,
+            0,
+            ctypes.byref(blob_out),
+        ):
+            return None
+        try:
+            return bytes(ctypes.string_at(blob_out.pbData, blob_out.cbData))
+        finally:
+            kernel32.LocalFree(blob_out.pbData)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def secret_path(config_root: Path) -> Path:
+    return Path(config_root) / SECRET_FILENAME
+
+
+def save_api_key(config_root: Path, api_key: str) -> None:
+    """Persist the user's cloud ASR API key locally (DPAPI-protected on Windows)."""
+
+    path = secret_path(config_root)
+    cleaned = str(api_key or "").strip()
+    if not cleaned:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    raw = cleaned.encode("utf-8")
+    protected = _dpapi_protect(raw)
+    if protected is not None:
+        payload = {
+            "encoding": "dpapi",
+            "data": base64.b64encode(protected).decode("ascii"),
+        }
+    else:
+        payload = {
+            "encoding": "plain",
+            "data": cleaned,
+        }
+    temp = path.with_name(path.name + ".tmp")
+    temp.write_text(json.dumps(payload, ensure_ascii=True), encoding="utf-8")
+    os.replace(temp, path)
+
+
+def load_api_key(config_root: Path) -> str:
+    """Load the locally persisted cloud ASR API key, or ``""`` when unset."""
+
+    path = secret_path(config_root)
+    if not path.is_file():
+        return ""
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(doc, dict):
+        return ""
+    encoding = str(doc.get("encoding", "")).strip().lower()
+    data = str(doc.get("data", "")).strip()
+    if not data:
+        return ""
+    if encoding == "dpapi":
+        try:
+            raw = base64.b64decode(data.encode("ascii"))
+        except ValueError:
+            return ""
+        decrypted = _dpapi_unprotect(raw)
+        if decrypted is None:
+            return ""
+        try:
+            return decrypted.decode("utf-8").strip()
+        except UnicodeDecodeError:
+            return ""
+    if encoding == "plain":
+        return data
+    return ""
+
+
+def api_key_configured(config_root: Path) -> bool:
+    return bool(load_api_key(config_root))
+
+
+def postprocess_text(text: str, output_script: str) -> str:
+    cleaned = str(text or "").strip()
+    if not cleaned:
+        return ""
+    script = normalize_output_script(output_script)
+    if script == OUTPUT_SCRIPT_ZH_TW:
+        return zh_tw_converter.to_zh_tw(
+            cleaned, convert_idioms=True, speech_mode=True
+        )
+    return cleaned
+
+
+def _build_multipart_whisper_request(
+    wav_bytes: bytes,
+    *,
+    model: str,
+    output_script: str,
+    prompt_terms: str = "",
+) -> Tuple[bytes, str]:
+    boundary = f"----MoteDeckBoundary{uuid.uuid4().hex}"
+    parts = []
+
+    def _add_field(name: str, value: str) -> None:
+        parts.append(
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="{name}"\r\n\r\n'
+            f"{value}\r\n".encode("utf-8")
+        )
+
+    _add_field("model", model)
+    _add_field("response_format", "json")
+    script = normalize_output_script(output_script)
+    hint_suffix = f" 常用詞彙：{prompt_terms}" if prompt_terms else ""
+    if script == OUTPUT_SCRIPT_ZH_TW:
+        _add_field("language", "zh")
+        _add_field("prompt", _WHISPER_ZH_TW_PROMPT + hint_suffix)
+    elif script == OUTPUT_SCRIPT_ZH_CN:
+        _add_field("language", "zh")
+        _add_field("prompt", _WHISPER_ZH_CN_PROMPT + hint_suffix)
+    elif prompt_terms:
+        _add_field("prompt", f"常用詞彙：{prompt_terms}")
+
+    parts.append(
+        f"--{boundary}\r\n"
+        'Content-Disposition: form-data; name="file"; filename="audio.wav"\r\n'
+        "Content-Type: audio/wav\r\n\r\n".encode("utf-8")
+    )
+    parts.append(wav_bytes)
+    parts.append(f"\r\n--{boundary}--\r\n".encode("utf-8"))
+    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
+
+
+def _build_gemini_payload(
+    wav_bytes: bytes, *, output_script: str, prompt_terms: str = ""
+) -> bytes:
+    script = normalize_output_script(output_script)
+    if script == OUTPUT_SCRIPT_ZH_TW:
+        prompt = _GEMINI_ZH_TW_PROMPT
+    elif script == OUTPUT_SCRIPT_ZH_CN:
+        prompt = _GEMINI_ZH_CN_PROMPT
+    else:
+        prompt = _GEMINI_RAW_PROMPT
+    if prompt_terms:
+        prompt = f"{prompt}\n請特別優先正確拼寫以下常用詞彙與專有名詞：{prompt_terms}。"
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": prompt},
+                    {
+                        "inline_data": {
+                            "mime_type": "audio/wav",
+                            "data": base64.b64encode(wav_bytes).decode("ascii"),
+                        }
+                    },
+                ]
+            }
+        ],
+        "generationConfig": {"temperature": 0.0},
+    }
+    return json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+
+def _extract_gemini_text(response_doc: dict) -> str:
+    candidates = response_doc.get("candidates")
+    if not isinstance(candidates, list) or not candidates:
+        return ""
+    content = candidates[0].get("content") if isinstance(candidates[0], dict) else None
+    parts = content.get("parts") if isinstance(content, dict) else None
+    if not isinstance(parts, list):
+        return ""
+    texts = [
+        str(part.get("text", ""))
+        for part in parts
+        if isinstance(part, dict)
+        and part.get("text")
+        and not part.get("thought")
+    ]
+    return "".join(texts).strip()
+
+
+def transcribe_pcm(
+    pcm: bytes,
+    settings: CloudAsrSettings,
+    *,
+    sample_rate: int = SAMPLE_RATE,
+    timeout: float = REQUEST_TIMEOUT_SECONDS,
+    _opener: Optional[Callable[[urllib.request.Request, float], bytes]] = None,
+) -> str:
+    """Transcribe 16-bit mono PCM via the configured cloud AI provider."""
+
+    if not pcm:
+        raise CloudAsrError(i18n.t("没有录到声音"))
+    provider = normalize_provider(settings.provider)
+    api_key = settings.api_key.strip()
+    if not api_key and provider != PROVIDER_CUSTOM:
+        raise CloudAsrError(i18n.t("尚未设置云端语音 API 密钥"))
+
+    endpoint = settings.resolved_endpoint()
+    if not endpoint:
+        raise CloudAsrError(i18n.t("尚未设置自定义语音识别 API 地址"))
+    parsed = urllib.parse.urlparse(endpoint)
+    if parsed.scheme not in {"https", "http"} or not parsed.netloc:
+        raise CloudAsrError(i18n.t("云端语音 API 地址格式无效"))
+
+    wav_bytes = pcm_to_wav_bytes(pcm, sample_rate=sample_rate)
+    model = settings.resolved_model()
+    prompt_terms = voice_dictionary.build_prompt_terms(settings.dictionary_entries)
+
+    if provider == PROVIDER_GEMINI:
+        body = _build_gemini_payload(
+            wav_bytes,
+            output_script=settings.output_script,
+            prompt_terms=prompt_terms,
+        )
+        headers = {
+            "Content-Type": "application/json",
+            "User-Agent": _USER_AGENT,
+            "x-goog-api-key": api_key,
+        }
+    else:
+        body, content_type = _build_multipart_whisper_request(
+            wav_bytes,
+            model=model,
+            output_script=settings.output_script,
+            prompt_terms=prompt_terms,
+        )
+        headers = {
+            "Content-Type": content_type,
+            "User-Agent": _USER_AGENT,
+        }
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+
+    request = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
+    duration_ms = int((len(pcm) / 2.0) * 1000.0 / max(1, sample_rate))
+    _LOGGER.info(
+        "cloud asr request start: provider=%s model=%s wav_bytes=%s duration_ms=%s",
+        provider,
+        model,
+        len(wav_bytes),
+        duration_ms,
+    )
+
+    try:
+        if _opener is not None:
+            raw_response = _opener(request, timeout)
+        else:
+            context = _ssl_context()
+            with urllib.request.urlopen(
+                request, timeout=timeout, context=context
+            ) as resp:
+                raw_response = resp.read()
+    except urllib.error.HTTPError as exc:
+        status = getattr(exc, "code", 0)
+        _LOGGER.warning(
+            "cloud asr http error: provider=%s model=%s status=%s",
+            provider,
+            model,
+            status,
+        )
+        if status in (401, 403):
+            raise CloudAsrError(i18n.t("云端语音 API 密钥无效或无权限")) from exc
+        if status == 429:
+            raise CloudAsrError(i18n.t("云端语音 API 请求过于频繁，请稍后再试")) from exc
+        raise CloudAsrError(
+            i18n.t(f"云端语音识别失败（HTTP {status}）")
+        ) from exc
+    except (urllib.error.URLError, OSError, TimeoutError) as exc:
+        reason_type = type(getattr(exc, "reason", exc)).__name__
+        _LOGGER.warning(
+            "cloud asr network error: provider=%s model=%s error_type=%s reason_type=%s",
+            provider,
+            model,
+            type(exc).__name__,
+            reason_type,
+        )
+        raise CloudAsrError(i18n.t("无法连接云端语音服务，请检查网络")) from exc
+
+    try:
+        doc = json.loads(raw_response.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        _LOGGER.warning(
+            "cloud asr invalid json: provider=%s model=%s bytes=%s",
+            provider,
+            model,
+            len(raw_response),
+        )
+        raise CloudAsrError(i18n.t("云端语音服务返回了无法解析的内容")) from exc
+
+    if not isinstance(doc, dict):
+        raise CloudAsrError(i18n.t("云端语音服务返回格式异常"))
+
+    raw_text = (
+        _extract_gemini_text(doc)
+        if provider == PROVIDER_GEMINI
+        else str(doc.get("text", "")).strip()
+    )
+    text = postprocess_text(raw_text, settings.output_script)
+    if settings.dictionary_entries:
+        text = voice_dictionary.apply_replacements(text, settings.dictionary_entries)
+    _LOGGER.info(
+        "cloud asr response ok: provider=%s model=%s chars=%s",
+        provider,
+        model,
+        len(text),
+    )
+    if not text:
+        raise CloudAsrError(i18n.t("没有听清内容"))
+    return text
+
+
+def _build_gemini_edit_payload(
+    wav_bytes: bytes,
+    original_text: str,
+    *,
+    output_script: str,
+    prompt_terms: str = "",
+) -> bytes:
+    script = normalize_output_script(output_script)
+    if script == OUTPUT_SCRIPT_ZH_CN:
+        script_rule = "请使用简体中文输出修改后的完整句子。"
+    elif script == OUTPUT_SCRIPT_RAW:
+        script_rule = "Preserve the original language and script of the sentence."
+    else:
+        script_rule = "請使用台灣繁體中文與台灣常用詞彙輸出修改後的完整句子。"
+    prompt_lines = [
+        "你是一個語音輸入文字修改助手。使用者剛剛用語音輸入了以下原句，現在這段語音是使用者說出的修改指令（例如「把A改成B」「刪掉最後兩個字」「加上問號」「把這句改得更禮貌」或「全部刪掉」）。",
+        f"原句：{original_text}",
+        script_rule,
+        f"規則：只輸出修改後的最終完整文字，不要加任何解釋、引號或前綴。如果使用者要求全部刪掉／清空／撤銷原句，請只輸出 {_EDIT_EMPTY_MARKER}。如果語音不是有效的修改指令或無法辨識，請原樣輸出原句。",
+    ]
+    if prompt_terms:
+        prompt_lines.append(
+            f"常用詞彙與專有名詞參考（優先使用以下正確拼寫）：{prompt_terms}。"
+        )
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": "\n".join(prompt_lines)},
+                    {
+                        "inline_data": {
+                            "mime_type": "audio/wav",
+                            "data": base64.b64encode(wav_bytes).decode("ascii"),
+                        }
+                    },
+                ]
+            }
+        ],
+        "generationConfig": {"temperature": 0.0},
+    }
+    return json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+
+def _extract_chat_completion_text(response_doc: dict) -> str:
+    choices = response_doc.get("choices")
+    if not isinstance(choices, list) or not choices:
+        return ""
+    first = choices[0]
+    if not isinstance(first, dict):
+        return ""
+    message = first.get("message")
+    if not isinstance(message, dict):
+        return ""
+    content = str(message.get("content", "") or "")
+    content = _THINK_BLOCK_RE.sub("", content)
+    return content.strip()
+
+
+def _finalize_edit_output(
+    raw_text: str,
+    settings: CloudAsrSettings,
+) -> str:
+    cleaned = str(raw_text or "").strip()
+    if cleaned.upper() == _EDIT_EMPTY_MARKER:
+        return ""
+    # Strip wrapping quotes only if model echoed quotes around the whole line.
+    for left, right in (("「", "」"), ("『", "』"), ('"', '"')):
+        if len(cleaned) >= 2 and cleaned.startswith(left) and cleaned.endswith(right):
+            cleaned = cleaned[1:-1].strip()
+            break
+    if cleaned.upper() == _EDIT_EMPTY_MARKER:
+        return ""
+    text = postprocess_text(cleaned, settings.output_script)
+    if text and settings.dictionary_entries:
+        text = voice_dictionary.apply_replacements(text, settings.dictionary_entries)
+    return text
+
+
+def _discover_chat_model(
+    provider: str,
+    api_key: str,
+    *,
+    timeout: float,
+    _opener: Optional[Callable[[urllib.request.Request, float], bytes]] = None,
+) -> Optional[str]:
+    """Query OpenAI-compatible ``/models`` once if all static chat models returned 404."""
+
+    endpoint = DEFAULT_CHAT_ENDPOINTS.get(provider, "")
+    if not endpoint.endswith("/chat/completions"):
+        return None
+    models_url = endpoint[: -len("/chat/completions")] + "/models"
+    request = urllib.request.Request(
+        models_url,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "User-Agent": _USER_AGENT,
+        },
+        method="GET",
+    )
+    try:
+        if _opener is not None:
+            raw = _opener(request, timeout)
+        else:
+            with urllib.request.urlopen(
+                request, timeout=timeout, context=_ssl_context()
+            ) as resp:
+                raw = resp.read()
+        doc = json.loads(raw.decode("utf-8"))
+    except Exception:  # noqa: BLE001 - best-effort fallback
+        return None
+    items = doc.get("data") if isinstance(doc, dict) else None
+    if not isinstance(items, list):
+        return None
+    excluded = ("whisper", "guard", "safeguard", "orpheus", "tts", "embed", "moderation")
+    ids = [
+        str(item.get("id", "")).strip()
+        for item in items
+        if isinstance(item, dict) and str(item.get("id", "")).strip()
+    ]
+    candidates = [
+        mid for mid in ids if not any(tok in mid.casefold() for tok in excluded)
+    ]
+    if not candidates:
+        return None
+    # Prefer Qwen / GPT / Llama chat models for Chinese editing quality.
+    for preferred in ("qwen", "gpt", "llama"):
+        for mid in candidates:
+            if preferred in mid.casefold():
+                return mid
+    return candidates[0]
+
+
+def _rewrite_text_via_chat_api(
+    original_text: str,
+    instruction: str,
+    settings: CloudAsrSettings,
+    *,
+    timeout: float = REQUEST_TIMEOUT_SECONDS,
+    _opener: Optional[Callable[[urllib.request.Request, float], bytes]] = None,
+) -> str:
+    provider = normalize_provider(settings.provider)
+    endpoint = DEFAULT_CHAT_ENDPOINTS.get(provider, "")
+    candidates = list(DEFAULT_CHAT_MODEL_CANDIDATES.get(provider, ()))
+    if not candidates:
+        default_model = DEFAULT_CHAT_MODELS.get(provider, "")
+        if default_model:
+            candidates = [default_model]
+    api_key = settings.api_key.strip()
+    if not endpoint or not candidates or not api_key:
+        raise CloudAsrError(i18n.t("未识别为修改指令，已保留原句"))
+
+    script = normalize_output_script(settings.output_script)
+    if script == OUTPUT_SCRIPT_ZH_CN:
+        script_rule = "请使用简体中文输出修改后的完整句子。"
+    elif script == OUTPUT_SCRIPT_RAW:
+        script_rule = "Preserve the original language and script."
+    else:
+        script_rule = "請使用台灣繁體中文與台灣常用詞彙輸出修改後的完整句子。"
+    prompt_terms = voice_dictionary.build_prompt_terms(settings.dictionary_entries)
+    system_prompt = (
+        "你是一個語音輸入文字修改助手。"
+        "使用者的修改指令由語音辨識轉成，可能含同音異字，請依讀音與上下文精準對應原句中的字詞進行修改。"
+        + script_rule
+        + f"只輸出修改後的最終完整文字，不要加上任何解釋、引號或前綴。"
+        f"如果使用者要求全部刪掉、清空或撤銷原句，請只輸出 {_EDIT_EMPTY_MARKER}。"
+    )
+    if prompt_terms:
+        system_prompt += f" 常用詞彙與專有名詞：{prompt_terms}。"
+
+    headers = {
+        "Content-Type": "application/json",
+        "User-Agent": _USER_AGENT,
+        "Authorization": f"Bearer {api_key}",
+    }
+
+    raw_response: Optional[bytes] = None
+    used_model = candidates[0]
+    discovered_tried = False
+    idx = 0
+    while idx < len(candidates):
+        model = candidates[idx]
+        idx += 1
+        used_model = model
+        payload = {
+            "model": model,
+            "temperature": 0.0,
+            "max_tokens": 512,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {
+                    "role": "user",
+                    "content": f"原句：{original_text}\n修改指令：{instruction}",
+                },
+            ],
+        }
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        request = urllib.request.Request(
+            endpoint, data=body, headers=headers, method="POST"
+        )
+        _LOGGER.info(
+            "cloud asr edit chat start: provider=%s model=%s orig_chars=%s",
+            provider,
+            model,
+            len(original_text),
+        )
+        try:
+            if _opener is not None:
+                raw_response = _opener(request, timeout)
+            else:
+                context = _ssl_context()
+                with urllib.request.urlopen(
+                    request, timeout=timeout, context=context
+                ) as resp:
+                    raw_response = resp.read()
+            break
+        except urllib.error.HTTPError as exc:
+            status = getattr(exc, "code", 0)
+            _LOGGER.warning(
+                "cloud asr edit chat http error: provider=%s model=%s status=%s",
+                provider,
+                model,
+                status,
+            )
+            if status in (401, 403):
+                raise CloudAsrError(i18n.t("云端语音 API 密钥无效或无权限")) from exc
+            if status == 429:
+                raise CloudAsrError(
+                    i18n.t("云端语音 API 请求过于频繁，请稍后再试")
+                ) from exc
+            if status in (400, 404):
+                if idx < len(candidates):
+                    continue
+                if not discovered_tried:
+                    discovered_tried = True
+                    discovered = _discover_chat_model(
+                        provider, api_key, timeout=timeout, _opener=_opener
+                    )
+                    if discovered and discovered not in candidates:
+                        candidates.append(discovered)
+                        continue
+            raise CloudAsrError(i18n.t(f"云端语音修改失败（HTTP {status}）")) from exc
+        except (urllib.error.URLError, OSError, TimeoutError) as exc:
+            _LOGGER.warning(
+                "cloud asr edit chat network error: provider=%s model=%s error_type=%s",
+                provider,
+                model,
+                type(exc).__name__,
+            )
+            raise CloudAsrError(i18n.t("无法连接云端语音服务，请检查网络")) from exc
+
+    if raw_response is None:
+        raise CloudAsrError(i18n.t("云端语音修改失败"))
+
+    try:
+        doc = json.loads(raw_response.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise CloudAsrError(i18n.t("云端语音服务返回了无法解析的内容")) from exc
+    if not isinstance(doc, dict):
+        raise CloudAsrError(i18n.t("云端语音服务返回格式异常"))
+
+    raw_text = _extract_chat_completion_text(doc)
+    if not raw_text:
+        raise CloudAsrError(i18n.t("未识别为修改指令，已保留原句"))
+    edited = _finalize_edit_output(raw_text, settings)
+    _LOGGER.info(
+        "cloud asr edit chat ok: provider=%s model=%s out_chars=%s",
+        provider,
+        used_model,
+        len(edited),
+    )
+    return edited
+
+
+def edit_text_with_audio(
+    pcm: bytes,
+    original_text: str,
+    settings: CloudAsrSettings,
+    *,
+    sample_rate: int = SAMPLE_RATE,
+    timeout: float = REQUEST_TIMEOUT_SECONDS,
+    _opener: Optional[Callable[[urllib.request.Request, float], bytes]] = None,
+) -> str:
+    """Apply a spoken voice-edit command (PCM) to ``original_text`` via cloud AI.
+
+    - Gemini sends audio + ``original_text`` directly in one multimodal call so
+      homophones and context-dependent edits resolve accurately.
+    - Groq / OpenAI / Custom transcribe the spoken command first, run instant
+      local edit rules (``把A改成B`` / ``刪掉...`` / etc.), and fall back to
+      chat completions on Groq/OpenAI for open-ended rewrites.
+    """
+
+    base = str(original_text or "")
+    if not base:
+        raise CloudAsrError(i18n.t("尚无刚才输出的语音可修改"))
+    if not pcm:
+        raise CloudAsrError(i18n.t("没有录到声音"))
+
+    provider = normalize_provider(settings.provider)
+    if provider == PROVIDER_GEMINI:
+        api_key = settings.api_key.strip()
+        if not api_key:
+            raise CloudAsrError(i18n.t("尚未设置云端语音 API 密钥"))
+        endpoint = settings.resolved_endpoint()
+        wav_bytes = pcm_to_wav_bytes(pcm, sample_rate=sample_rate)
+        model = settings.resolved_model()
+        prompt_terms = voice_dictionary.build_prompt_terms(settings.dictionary_entries)
+        body = _build_gemini_edit_payload(
+            wav_bytes,
+            base,
+            output_script=settings.output_script,
+            prompt_terms=prompt_terms,
+        )
+        headers = {
+            "Content-Type": "application/json",
+            "User-Agent": _USER_AGENT,
+            "x-goog-api-key": api_key,
+        }
+        request = urllib.request.Request(
+            endpoint, data=body, headers=headers, method="POST"
+        )
+        _LOGGER.info(
+            "cloud asr edit request start: provider=%s model=%s wav_bytes=%s orig_chars=%s",
+            provider,
+            model,
+            len(wav_bytes),
+            len(base),
+        )
+        try:
+            if _opener is not None:
+                raw_response = _opener(request, timeout)
+            else:
+                context = _ssl_context()
+                with urllib.request.urlopen(
+                    request, timeout=timeout, context=context
+                ) as resp:
+                    raw_response = resp.read()
+        except urllib.error.HTTPError as exc:
+            status = getattr(exc, "code", 0)
+            _LOGGER.warning(
+                "cloud asr edit http error: provider=%s model=%s status=%s",
+                provider,
+                model,
+                status,
+            )
+            if status in (401, 403):
+                raise CloudAsrError(i18n.t("云端语音 API 密钥无效或无权限")) from exc
+            if status == 429:
+                raise CloudAsrError(
+                    i18n.t("云端语音 API 请求过于频繁，请稍后再试")
+                ) from exc
+            raise CloudAsrError(i18n.t(f"云端语音修改失败（HTTP {status}）")) from exc
+        except (urllib.error.URLError, OSError, TimeoutError) as exc:
+            _LOGGER.warning(
+                "cloud asr edit network error: provider=%s model=%s error_type=%s",
+                provider,
+                model,
+                type(exc).__name__,
+            )
+            raise CloudAsrError(i18n.t("无法连接云端语音服务，请检查网络")) from exc
+
+        try:
+            doc = json.loads(raw_response.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as exc:
+            raise CloudAsrError(i18n.t("云端语音服务返回了无法解析的内容")) from exc
+        if not isinstance(doc, dict):
+            raise CloudAsrError(i18n.t("云端语音服务返回格式异常"))
+        raw_text = _extract_gemini_text(doc)
+        if not raw_text:
+            raise CloudAsrError(i18n.t("没有听清内容"))
+        edited = _finalize_edit_output(raw_text, settings)
+        _LOGGER.info(
+            "cloud asr edit response ok: provider=%s model=%s out_chars=%s",
+            provider,
+            model,
+            len(edited),
+        )
+        return edited
+
+    # Whisper-based providers (Groq / OpenAI / Custom): transcribe first, then
+    # try deterministic local edit rules before falling back to chat LLM.
+    instruction = transcribe_pcm(
+        pcm,
+        settings,
+        sample_rate=sample_rate,
+        timeout=timeout,
+        _opener=_opener,
+    )
+    local_result = voice_edit.apply_local_edit_command(base, instruction)
+    if local_result.matched:
+        _LOGGER.info(
+            "cloud asr edit matched local rule: provider=%s action=%s out_chars=%s",
+            provider,
+            local_result.action,
+            len(local_result.new_text),
+        )
+        return local_result.new_text
+    if provider in DEFAULT_CHAT_ENDPOINTS and settings.api_key.strip():
+        return _rewrite_text_via_chat_api(
+            base,
+            instruction,
+            settings,
+            timeout=timeout,
+            _opener=_opener,
+        )
+    raise CloudAsrError(i18n.t("未识别为修改指令，已保留原句"))
+
+
+class CloudAsrRunner:
+    """Background worker that transcribes or edits captured PCM via CloudAsrSettings."""
+
+    def __init__(
+        self,
+        settings_provider: Callable[[], CloudAsrSettings],
+        *,
+        transcriber: Callable[[bytes, CloudAsrSettings], str] = transcribe_pcm,
+        editor: Callable[[bytes, str, CloudAsrSettings], str] = edit_text_with_audio,
+    ) -> None:
+        self._settings_provider = settings_provider
+        self._transcriber = transcriber
+        self._editor = editor
+        self._queue: "queue.Queue[Optional[Tuple[str, bytes, str, Callable[[str, Optional[str]], None]]]]" = (
+            queue.Queue()
+        )
+        self._thread = threading.Thread(target=self._run, name="cloud-asr", daemon=True)
+        self._thread.start()
+
+    def submit(
+        self, pcm: bytes, *, on_result: Callable[[str, Optional[str]], None]
+    ) -> None:
+        self._queue.put(("transcribe", bytes(pcm), "", on_result))
+
+    def submit_edit(
+        self,
+        pcm: bytes,
+        original_text: str,
+        *,
+        on_result: Callable[[str, Optional[str]], None],
+    ) -> None:
+        self._queue.put(("edit", bytes(pcm), str(original_text or ""), on_result))
+
+    def _run(self) -> None:
+        while True:
+            item = self._queue.get()
+            if item is None:
+                return
+            kind, pcm, original_text, on_result = item
+            text = ""
+            error: Optional[str] = None
+            try:
+                settings = self._settings_provider()
+                if kind == "edit":
+                    text = self._editor(pcm, original_text, settings)
+                else:
+                    text = self._transcriber(pcm, settings)
+            except CloudAsrError as exc:
+                error = str(exc)
+            except BaseException as exc:  # noqa: BLE001
+                error = (
+                    i18n.t("云端语音修改出错")
+                    if kind == "edit"
+                    else i18n.t("云端语音识别出错")
+                )
+                _LOGGER.warning(
+                    "cloud asr error (kind=%s): error_type=%s",
+                    kind,
+                    type(exc).__name__,
+                )
+            try:
+                on_result(text, error)
+            except BaseException as exc:  # noqa: BLE001
+                _LOGGER.warning(
+                    "cloud asr callback error: error_type=%s", type(exc).__name__
+                )
+
+    def close(self) -> None:
+        self._queue.put(None)

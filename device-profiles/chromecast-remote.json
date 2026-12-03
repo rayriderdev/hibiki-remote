@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "id": "chromecast-remote",
+  "displayName": "谷歌 Chromecast 遥控器",
+  "vendor": "Google",
+  "model": "Chromecast Voice Remote",
+  "support": {
+    "status": "research",
+    "notes": "僅連線真實Google TV 遙控器：語音走藍牙 GATT 私有服務，按鍵從提升權限後的上報鏈路接收。"
+  },
+  "identity": {
+    "bluetoothNames": [
+      "Chromecast Remote"
+    ],
+    "hid": {
+      "vendorId": 6353,
+      "productId": 37968
+    }
+  },
+  "transports": [
+    {
+      "kind": "ble-gatt",
+      "role": "voice-input",
+      "status": "research",
+      "notes": "語音控制與音訊走藍牙 GATT 私有服務。"
+    },
+    {
+      "kind": "bluetooth-hid",
+      "role": "button-input",
+      "status": "research",
+      "notes": "按鍵報告不在標準 HID 通道內，提升權限後由 HID 輸入掛鉤接收。"
+    }
+  ],
+  "capabilities": [
+    "voice-capture",
+    "press-to-talk",
+    "button-input",
+    "host-key-mapping"
+  ],
+  "protocols": [
+    {
+      "id": "chromecast-voice-gatt",
+      "status": "research",
+      "notes": "按住說話的音訊解碼後復用小米同一條語音輸出管線。"
+    }
+  ],
+  "platforms": [
+    {
+      "platform": "windows",
+      "status": "research",
+      "notes": "只提供真實裝置連線，不包含模擬工作階段。"
+    }
+  ],
+  "sources": [
+    "https://github.com/ZSTDJan/windows-remote-mic-app"
+  ]
+}

@@ -1,0 +1,22 @@
+version: 2
+# 版本升級由維護者手動執行：相依套件版本固定於建置設定中，升級時請同步更新
+# THIRD_PARTY_NOTICES.md 與 THIRD_PARTY_LICENSES/，並重跑完整測試與凍結建置。
+# open-pull-requests-limit: 0 關閉一般版本升級 PR；安全性警示（Dependabot alerts /
+# security updates）由倉庫設定單獨控制，不受此處影響。
+updates:
+  - package-ecosystem: pip
+    directory: /apps/windows/motedeck
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Taipei
+    open-pull-requests-limit: 0
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:30"
+      timezone: Asia/Taipei
+    open-pull-requests-limit: 0

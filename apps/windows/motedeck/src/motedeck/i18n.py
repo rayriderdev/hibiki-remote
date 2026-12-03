@@ -1,0 +1,225 @@
+"""Runtime UI localization (zh_TW default, zh_CN switchable) for MoteDeck.
+
+Provides:
+- Active locale state (``zh_TW`` = 繁體中文（台灣）, ``zh_CN`` = 简体中文).
+- ``t(text)`` for Python-side UI strings and status/error messages.
+- ``install_qt_translator(app, engine)`` for live Qt/QML ``qsTr(...)``
+  translation via a custom ``QTranslator`` + ``engine.retranslate()``.
+- Locale-aware UI font fallback lists (Microsoft JhengHei UI for zh_TW,
+  Microsoft YaHei UI for zh_CN).
+"""
+
+from __future__ import annotations
+
+import threading
+from typing import Dict, List, Optional, Tuple
+
+from . import zh_tw_converter
+
+LOCALE_ZH_TW = "zh_TW"
+LOCALE_ZH_CN = "zh_CN"
+SUPPORTED_LOCALES: Tuple[str, ...] = (LOCALE_ZH_TW, LOCALE_ZH_CN)
+DEFAULT_LOCALE = LOCALE_ZH_TW
+
+LOCALE_DISPLAY_NAMES: Dict[str, str] = {
+    LOCALE_ZH_TW: "繁體中文（台灣）",
+    LOCALE_ZH_CN: "简体中文",
+}
+
+# Curated exact overrides for high-visibility QML/Python strings where Taiwan
+# phrasing reads more naturally than automated conversion alone.
+_EXACT_ZH_TW_OVERRIDES: Dict[str, str] = {
+    "设备": "裝置",
+    "按键": "按鍵",
+    "语音": "語音",
+    "快速配置": "快速設定",
+    "选择要接入的语音应用，按步骤完成配置。": "選擇要使用的語音輸入方式，依照步驟完成設定。",
+    "外部应用程序支持": "其他進階外掛與連動",
+    "连接后语音键会改用插件提供的语音模式": "連線後語音鍵會改用外掛程式提供的語音模式",
+    "语音识别": "語音辨識",
+    "语音识别…": "語音辨識…",
+    "关闭窗口时隐藏到任务栏": "關閉視窗時隱藏到系統匣",
+    "保留右下角图标": "保留右下角系統匣圖示",
+    "外观": "外觀",
+    "界面主题": "介面主題",
+    "跟随系统": "跟隨系統",
+    "浅色": "淺色",
+    "深色": "深色",
+    "软件协助": "說明與診斷",
+    "诊断日志": "診斷紀錄檔",
+    "记录按键与语音排查信息，本地保存": "記錄按鍵與語音排解資訊，僅儲存在本機",
+    "查看帮助": "查看說明",
+    "打开日志位置": "開啟紀錄檔資料夾",
+    "导出日志": "匯出紀錄檔",
+    "导出中…": "匯出中…",
+    "检查更新": "檢查更新",
+    "开机自动启动": "開機自動啟動",
+    "启动服务": "啟動服務",
+    "停止服务": "停止服務",
+    "选择设备": "選擇裝置",
+    "使用此设备": "使用此裝置",
+    "重新检查": "重新檢查",
+    "未检查": "尚未檢查",
+    "正在检查": "檢查中",
+    "已连接": "已連線",
+    "未连接": "未連線",
+    "待启动服务": "待啟動服務",
+    "请选择设备": "請選擇裝置",
+    "完全退出": "完全結束",
+    "点击访问官网下载安装软件": "點擊造訪官網下載並安裝軟體",
+    "驱动级按键注入已安装": "驅動程式層級按鍵注入已安裝",
+    "点击安装驱动": "點擊安裝驅動程式",
+    "语音识别模型已下载": "語音辨識模型已下載",
+    "正在下载语音识别模型…": "正在下載語音辨識模型…",
+    "点击下载 Breeze-ASR-26 语音模型（约 1.56GB）": "點擊下載 Breeze-ASR-26 離線模型（約 1.56GB）",
+    "已就绪": "已就緒",
+    "未安装": "未安裝",
+    "正在下载模型…": "正在下載模型…",
+    "安装": "安裝",
+    "卸载": "解除安裝",
+    "关闭": "關閉",
+    "完成": "完成",
+    "取消": "取消",
+    "确认": "確認",
+    "确定": "確定",
+    "保存": "儲存",
+    "删除": "刪除",
+    "重命名": "重新命名",
+    "复制": "複製",
+    "配置": "設定",
+    "收起": "收合",
+    "全局配置": "全域設定",
+    "软件配置": "應用程式設定",
+    "语言": "語言",
+    "界面语言": "介面語言",
+    "应用": "應用程式",
+    "其他": "其他",
+    "应用切换": "切換視窗",
+    "右键菜单": "右鍵選單",
+    "显示桌面": "顯示桌面",
+    "回车": "Enter 鍵",
+    "退格": "退格鍵 (Backspace)",
+    "未设置": "未設定",
+    "禁用": "停用",
+    "录音\n增益": "錄音\n增益",
+    "延迟\n发送": "延遲\n傳送",
+    "切换\n模式": "切換\n模式",
+    "打开设置": "開啟設定",
+    "退出桥接": "結束橋接服務",
+    "谷歌 Chromecast 遥控器": "Google TV 遙控器（G9N9N）",
+    "静音": "靜音",
+    "静音键": "靜音鍵",
+    "信源": "訊號源",
+    "语音 / Assistant": "語音 / Assistant",
+    "键盘宏": "鍵盤巨集",
+    "宏": "巨集",
+    "管理键盘宏…": "管理鍵盤巨集…",
+    "常用字字典": "常用字字典",
+    "编辑字典…": "編輯字典…",
+}
+
+_LOCALE_LOCK = threading.Lock()
+_CURRENT_LOCALE: str = DEFAULT_LOCALE
+
+
+def normalize_locale(value: object) -> str:
+    """Return a supported locale code, defaulting to ``zh_TW``."""
+
+    if not isinstance(value, str):
+        return DEFAULT_LOCALE
+    cleaned = value.strip().replace("-", "_")
+    lowered = cleaned.casefold()
+    if lowered in {"zh_tw", "zh_hant", "zh_hk", "tw", "hant"}:
+        return LOCALE_ZH_TW
+    if lowered in {"zh_cn", "zh_hans", "cn", "hans"}:
+        return LOCALE_ZH_CN
+    return DEFAULT_LOCALE
+
+
+def current_locale() -> str:
+    with _LOCALE_LOCK:
+        return _CURRENT_LOCALE
+
+
+def set_locale(locale: object) -> str:
+    global _CURRENT_LOCALE
+    normalized = normalize_locale(locale)
+    with _LOCALE_LOCK:
+        _CURRENT_LOCALE = normalized
+    return normalized
+
+
+def locale_index(locale: Optional[str] = None) -> int:
+    code = normalize_locale(locale) if locale is not None else current_locale()
+    try:
+        return SUPPORTED_LOCALES.index(code)
+    except ValueError:
+        return 0
+
+
+def locale_from_index(index: int) -> str:
+    try:
+        idx = int(index)
+    except (TypeError, ValueError):
+        return DEFAULT_LOCALE
+    if 0 <= idx < len(SUPPORTED_LOCALES):
+        return SUPPORTED_LOCALES[idx]
+    return DEFAULT_LOCALE
+
+
+def cjk_font_fallbacks(locale: Optional[str] = None) -> List[str]:
+    """Return Windows CJK font fallbacks tailored to the active locale."""
+
+    code = normalize_locale(locale) if locale is not None else current_locale()
+    if code == LOCALE_ZH_TW:
+        return [
+            "Microsoft JhengHei UI",
+            "Microsoft JhengHei",
+            "Microsoft YaHei UI",
+            "Microsoft YaHei",
+        ]
+    return ["Microsoft YaHei UI", "Microsoft YaHei"]
+
+
+def translate_to_zh_tw(text: str) -> str:
+    """Translate a single UI string from Simplified Chinese to Taiwan zh-TW."""
+
+    if not text:
+        return ""
+    override = _EXACT_ZH_TW_OVERRIDES.get(text)
+    if override is not None:
+        return override
+    return zh_tw_converter.to_zh_tw(text, convert_idioms=True, speech_mode=False)
+
+
+def t(text: str, *, locale: Optional[str] = None) -> str:
+    """Return ``text`` localized for the active (or specified) UI locale."""
+
+    if not text:
+        return ""
+    target = normalize_locale(locale) if locale is not None else current_locale()
+    if target == LOCALE_ZH_TW:
+        return translate_to_zh_tw(text)
+    return text
+
+
+def create_qt_translator(parent=None):
+    """Build a PySide6 ``QTranslator`` that dynamically translates QML ``qsTr()``.
+
+    Returns ``None`` when PySide6 is not installed (pure-Python tests).
+    """
+
+    try:
+        from PySide6.QtCore import QTranslator
+    except ImportError:
+        return None
+
+    class _MoteDeckTranslator(QTranslator):
+        def translate(self, context, sourceText, disambiguation=None, n=-1):  # noqa: N802
+            if not sourceText:
+                return ""
+            if current_locale() == LOCALE_ZH_TW:
+                return translate_to_zh_tw(str(sourceText))
+            return str(sourceText)
+
+    return _MoteDeckTranslator(parent)

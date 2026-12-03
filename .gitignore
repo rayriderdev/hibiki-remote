@@ -1,0 +1,35 @@
+.build/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+apps/windows/motedeck/build/MoteDeck/
+apps/windows/motedeck/build/Hibiki-Remote/
+apps/windows/motedeck/build/pyinstaller-work*/
+apps/windows/motedeck/build/cython-stage/
+apps/windows/motedeck/build/cython-work/
+apps/windows/motedeck/build/*.log
+apps/windows/motedeck/dist-portable/
+apps/windows/motedeck/dist-portable-*/
+dist-archive/
+
+# Local portable archives and legacy launcher (publish builds via GitHub Releases)
+/*.zip
+/MoteDeck-*-Portable*/
+/Hibiki-Remote-*-Portable*/
+/Xiang-*-Portable*/
+/響-*-Portable*/
+/啟動 MoteDeck（台灣版）.bat
+
+# Never commit local API keys or secrets
+*secret*.json
+.env
+.env.*
+
+# Local project-control records are not part of the public source release.
+docs/*
+!docs/index.html
+!docs/響－使用說明書.html
+!docs/help/
+AGENTS.md

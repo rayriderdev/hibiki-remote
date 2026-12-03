@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>語音輸入說明書 — 響 台灣繁體版</title>
+  <style>
+    :root {
+      --bg: #f8f7fc;
+      --surface: #ffffff;
+      --surface-subtle: #f3effa;
+      --text: #140e24;
+      --text-muted: #564a70;
+      --border: #e5dcf5;
+      --accent: #7e22ce;
+      --accent-soft: #f5effd;
+      --accent-border: #d8b4fe;
+      --success: #15803d;
+      --success-soft: #f0fdf4;
+      --success-border: #bbf7d0;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --warn-border: #fde68a;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+      --danger-border: #fecaca;
+      --code-bg: #f3effa;
+      --kbd-bg: #ffffff;
+      --kbd-border: #d3c4eb;
+      --shadow: 0 1px 3px rgba(17, 11, 28, 0.08), 0 1px 2px rgba(17, 11, 28, 0.04);
+      --radius: 12px;
+      --font-sans: "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", "Segoe UI", system-ui, sans-serif;
+      --font-mono: "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #110b1c;
+        --surface: #1b122b;
+        --surface-subtle: #24193a;
+        --text: #f5f0ff;
+        --text-muted: #b8a8d4;
+        --border: #3a2a57;
+        --accent: #a855f7;
+        --accent-soft: rgba(168, 85, 247, 0.18);
+        --accent-border: rgba(192, 132, 252, 0.38);
+        --success: #4ade80;
+        --success-soft: rgba(21, 128, 61, 0.16);
+        --success-border: rgba(74, 222, 128, 0.35);
+        --warn: #fbbf24;
+        --warn-soft: rgba(180, 83, 9, 0.18);
+        --warn-border: rgba(251, 191, 36, 0.35);
+        --danger: #ff6b81;
+        --danger-soft: rgba(185, 28, 28, 0.18);
+        --danger-border: rgba(255, 107, 129, 0.35);
+        --code-bg: #24193a;
+        --kbd-bg: #24193a;
+        --kbd-border: #553d7d;
+        --shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.72;
+      font-size: 15.5px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+    }
+
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--text);
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+
+    .topbar-meta {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .layout {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 24px 72px;
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr);
+      gap: 32px;
+      align-items: start;
+    }
+
+    .toc {
+      position: sticky;
+      top: 72px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      max-height: calc(100vh - 96px);
+      overflow-y: auto;
+    }
+
+    .toc-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin: 0 0 10px;
+      text-transform: uppercase;
+    }
+
+    .toc ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .toc li {
+      margin: 4px 0;
+    }
+
+    .toc a {
+      display: block;
+      padding: 4px 8px;
+      border-radius: 6px;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      line-height: 1.45;
+    }
+
+    .toc a:hover {
+      background: var(--surface-subtle);
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .toc .sub {
+      padding-left: 18px;
+      font-size: 12.8px;
+    }
+
+    main {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 36px 42px;
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+
+    .hero {
+      padding-bottom: 24px;
+      margin-bottom: 28px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hero-eyebrow {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 30px;
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+    }
+
+    .lead {
+      margin: 0;
+      font-size: 16px;
+      color: var(--text-muted);
+    }
+
+    h2 {
+      margin: 40px 0 14px;
+      padding-top: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      font-size: 21px;
+      line-height: 1.35;
+      scroll-margin-top: 76px;
+    }
+
+    h3 {
+      margin: 24px 0 10px;
+      font-size: 17px;
+      line-height: 1.4;
+      scroll-margin-top: 76px;
+    }
+
+    p {
+      margin: 0 0 14px;
+    }
+
+    ul, ol {
+      margin: 0 0 16px;
+      padding-left: 22px;
+    }
+
+    li {
+      margin-bottom: 6px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    kbd {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.2;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: var(--kbd-bg);
+      border: 1px solid var(--kbd-border);
+      box-shadow: 0 1px 0 var(--kbd-border);
+      color: var(--text);
+      vertical-align: middle;
+    }
+
+    .ui {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 6px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 0.92em;
+    }
+
+    .pipeline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 16px;
+      margin: 14px 0 18px;
+      border-radius: 10px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .pipeline-step {
+      padding: 5px 11px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .pipeline-step.highlight {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+
+    .pipeline-arrow {
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .callout {
+      margin: 16px 0 20px;
+      padding: 14px 18px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      border-left-width: 4px;
+    }
+
+    .callout-title {
+      font-weight: 700;
+      margin-bottom: 6px;
+      font-size: 14.5px;
+    }
+
+    .callout p:last-child,
+    .callout ul:last-child {
+      margin-bottom: 0;
+    }
+
+    .callout.tip {
+      background: var(--success-soft);
+      border-color: var(--success-border);
+      border-left-color: var(--success);
+    }
+
+    .callout.tip .callout-title {
+      color: var(--success);
+    }
+
+    .callout.note {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      border-left-color: var(--accent);
+    }
+
+    .callout.note .callout-title {
+      color: var(--accent);
+    }
+
+    .callout.warn {
+      background: var(--warn-soft);
+      border-color: var(--warn-border);
+      border-left-color: var(--warn);
+    }
+
+    .callout.warn .callout-title {
+      color: var(--warn);
+    }
+
+    .callout.danger {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+      border-left-color: var(--danger);
+    }
+
+    .callout.danger .callout-title {
+      color: var(--danger);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 16px 0 22px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14.2px;
+    }
+
+    th, td {
+      padding: 11px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    th {
+      background: var(--surface-subtle);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .tag-rec {
+      background: var(--success-soft);
+      color: var(--success);
+      border: 1px solid var(--success-border);
+    }
+
+    .tag-cloud {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+
+    .tag-vbc {
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin: 14px 0 20px;
+    }
+
+    .card {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+
+    .card h4 {
+      margin: 0 0 8px;
+      font-size: 15px;
+    }
+
+    .card p:last-child {
+      margin-bottom: 0;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    details {
+      margin: 12px 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-subtle);
+      padding: 12px 16px;
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--text);
+      outline: none;
+    }
+
+    details[open] summary {
+      margin-bottom: 10px;
+    }
+
+    footer {
+      margin-top: 40px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+        padding: 16px 14px 48px;
+      }
+
+      .toc {
+        position: static;
+        max-height: none;
+      }
+
+      main {
+        padding: 24px 20px;
+      }
+
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span>響 語音輸入說明書</span>
+        <span class="brand-badge">台灣繁體版 · Breeze-ASR-26</span>
+      </div>
+      <div class="topbar-meta">支援 Google TV 遙控器（G9N9N）與藍牙遙控器</div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="toc" aria-label="目錄">
+      <p class="toc-title">本頁目錄</p>
+      <ul>
+        <li><a href="#overview">先選語音輸入方案</a></li>
+        <li><a href="#direct-asr">方案 A：免虛擬音效卡直出</a></li>
+        <li><a class="sub" href="#breeze-asr">Breeze-ASR-26 離線國台語</a></li>
+        <li><a class="sub" href="#cloud-asr">雲端 AI（Gemini / Groq / OpenAI）</a></li>
+        <li><a class="sub" href="#text-output">文字格式與輸入方式</a></li>
+        <li><a href="#vbcable-pipeline">方案 B：虛擬音效卡四段鏈路</a></li>
+        <li><a class="sub" href="#step-1">1. 安裝虛擬音效卡（VB-CABLE）</a></li>
+        <li><a class="sub" href="#step-2">2. 選對兩個端點（方向不能反）</a></li>
+        <li><a class="sub" href="#step-3">3. 對齊語音快捷鍵與 Win+H 切換模式</a></li>
+        <li><a class="sub" href="#step-4">4. 錄音增益、延遲傳送與 TSF 切換</a></li>
+        <li><a href="#hold-behavior">按住型錄音行為（G9N9N 與小米）</a></li>
+        <li><a href="#voice-keys">語音鍵清單、模式切換與設定檔案</a></li>
+        <li><a href="#plugins">進階外部外掛（Vokie / OpenMexia）</a></li>
+        <li><a href="#faq">常見問題排解（FAQ）</a></li>
+      </ul>
+    </nav>
+
+    <main>
+      <div class="hero">
+        <div class="hero-eyebrow">使用手冊 · 語音分頁</div>
+        <h1>用藍牙遙控器麥克風在 Windows 語音打字</h1>
+        <p class="lead">
+          響 台灣版提供兩大語音路線：最省事的「<strong>免虛擬音效卡直出</strong>」（內建聯發科 <strong>Breeze-ASR-26 離線國台語</strong>與<strong>雲端 AI</strong>），以及相容 Windows 內建 <kbd>Win</kbd>+<kbd>H</kbd>、Wispr Flow 等第三方輸入法的「<strong>虛擬音效卡四段鏈路</strong>」。你可以只用其中一種，也能同時設定多組語音鍵隨時切換。
+        </p>
+      </div>
+
+      <section id="overview">
+        <h2>先選一種適合你的語音方案</h2>
+        <p>打開 響 視窗左側的 <span class="ui">語音</span> 分頁，依使用習慣選擇下列方案：</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>方案</th>
+                <th>原理與需要安裝的項目</th>
+                <th>優點與適用情境</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="tag tag-rec">推薦</span><br><strong>Breeze-ASR-26 本機離線</strong></td>
+                <td>免裝虛擬音效卡。在 <span class="ui">語音辨識設定…</span> 一鍵下載模型（約 1.56 GB）。</td>
+                <td><strong>完全離線、免 API 費、不限次數</strong>。由聯發科針對台灣口音微調，支援國語、台語與中英夾雜，有 NVIDIA GPU 時自動啟用 CUDA 加速，無獨立顯卡也能用 CPU INT8 穩定辨識。</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag-cloud">最精準</span><br><strong>雲端 AI 語音打字</strong></td>
+                <td>免裝虛擬音效卡。填入 Gemini、Groq、OpenAI 或自訂相容端點的 API 金鑰。</td>
+                <td>對台灣慣用語、專有名詞與中英夾雜辨識率最高，免下載大型模型，金鑰僅以 Windows DPAPI 加密儲存在本機。</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag-vbc">第三方工具</span><br><strong>虛擬音效卡（VB-CABLE）</strong></td>
+                <td>安裝 VB-CABLE，將遙控器音訊轉送給 Windows <kbd>Win</kbd>+<kbd>H</kbd>、Wispr Flow 或其他語音輸入法。</td>
+                <td>適合已經習慣 Windows 內建語音輸入、Wispr Flow 或其他外部語音軟體的使用者。搭配 響 的 <span class="ui">切換模式</span> 可直接配合 <kbd>Win</kbd>+<kbd>H</kbd> 使用。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="direct-asr">
+        <h2>方案 A：免虛擬音效卡直出語音打字（推薦）</h2>
+        <p>
+          這條路線完全不需要安裝 VB-CABLE，也不必擔心音訊端點接錯。按住遙控器麥克風鍵說話，放開後 響 直接完成語音辨識，並把台灣繁體文字輸入到你目前游標所在的任何視窗（LINE、瀏覽器、Word、VS Code、記事本等）。
+        </p>
+
+        <div class="pipeline" aria-label="直出語音打字流程">
+          <span class="pipeline-step">遙控器麥克風（按住說話）</span>
+          <span class="pipeline-arrow">→</span>
+          <span class="pipeline-step highlight">響 直接收音與辨識</span>
+          <span class="pipeline-arrow">→</span>
+          <span class="pipeline-step">自動轉台灣繁體</span>
+          <span class="pipeline-arrow">→</span>
+          <span class="pipeline-step highlight">直接打字到目前游標位置</span>
+        </div>
+
+        <h3 id="breeze-asr">1. 本機離線辨識：MediaTek Breeze-ASR-26（國語／台語）</h3>
+        <ol>
+          <li>在 <span class="ui">語音</span> 分頁捲動到 <span class="ui">免虛擬音效卡直出語音打字</span> 區塊，點擊 <span class="ui">語音辨識設定…</span>。</li>
+          <li>在 <span class="ui">本機離線模型</span> 那一列點擊 <span class="ui">安裝</span>，響 會自動下載 <code>Breeze-ASR-26</code>（INT8 量化版，約 1.56 GB）與離線分詞器。</li>
+          <li>下載完成後狀態會顯示「已就緒」，點擊下方 <span class="ui">加入本機離線語音鍵</span>（或於語音鍵清單中切換至該模式），並確認左上角服務已開啟（<span class="ui">啟動服務</span>）。</li>
+          <li>把游標點進記事本或聊天室，<strong>按住</strong>遙控器上的麥克風鍵說話，說完放開即可出字。</li>
+        </ol>
+
+        <div class="callout tip">
+          <div class="callout-title">Breeze-ASR-26 實用特性</div>
+          <ul>
+            <li><strong>完全離線運作</strong>：下載完成後不需網路，平時說話不會上傳任何錄音到外部伺服器。</li>
+            <li><strong>可攜版資料位置</strong>：若使用可攜版（Portable），模型會存放在程式同目錄下的 <code>data\models\breeze-asr-26\</code>，整包資料夾複製到別台電腦也能直接離線使用。</li>
+            <li><strong>長句自動分段</strong>：超過 29 秒的長錄音會自動依語音停頓分段辨識並拼接，不會截斷後半段內容。</li>
+            <li><strong>硬體自動選擇</strong>：偵測到支援的 NVIDIA CUDA GPU 會自動使用 GPU 加速；一般筆電或桌機則自動使用 CPU INT8 推論。</li>
+          </ul>
+        </div>
+
+        <h3 id="cloud-asr">2. 雲端 AI 語音打字（Gemini / Groq / OpenAI / 自訂）</h3>
+        <ol>
+          <li>在 <span class="ui">語音辨識設定…</span> 視窗中，於 <span class="ui">雲端 AI 語音打字</span> 選擇服務商：<span class="ui">Gemini</span>、<span class="ui">Groq</span>、<span class="ui">OpenAI</span> 或 <span class="ui">自訂</span>。</li>
+          <li>貼上你的 API 金鑰並點擊 <span class="ui">儲存</span>。金鑰會透過 Windows 本機 DPAPI 加密保存，不會以明碼寫入設定檔，也不會被匯出到設定備份裡。</li>
+          <li>模型名稱可留空使用預設值，或自行填寫指定模型；選擇 <span class="ui">自訂</span> 時可輸入相容 OpenAI <code>/v1/audio/transcriptions</code> 格式的 API 網址。</li>
+          <li>點擊加入雲端語音鍵，即可按住遙控器麥克風鍵直接語音打字。</li>
+        </ol>
+
+        <h3 id="text-output">3. 輸出文字格式與輸入方式</h3>
+        <div class="grid-2">
+          <div class="card">
+            <h4>輸出文字格式</h4>
+            <p>
+              預設為 <span class="ui">繁體中文（台灣）</span>，會自動把辨識結果整理為台灣慣用繁體字與用語；也可依需求切換為 <span class="ui">简体中文</span> 或 <span class="ui">原文</span>。
+            </p>
+          </div>
+          <div class="card">
+            <h4>文字輸入方式</h4>
+            <p>
+              <span class="ui">直接輸入</span> 使用 Unicode 送字，不會覆蓋你的剪貼簿；若遇到少數網頁編輯器或遠端桌面漏字，改選 <span class="ui">剪貼簿貼上</span> 會更穩定（貼上後會盡量還原原剪貼簿內容）。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="vbcable-pipeline">
+        <h2>方案 B：虛擬音效卡四段鏈路（搭配 Windows Win+H / Wispr Flow / 其他輸入法）</h2>
+        <p>
+          如果你想把遙控器麥克風交給 <strong>Windows 內建語音輸入（<kbd>Win</kbd>+<kbd>H</kbd>）</strong>、<strong>Wispr Flow</strong> 或任何支援指定麥克風的語音輸入法，響 會透過虛擬音效卡把這四段串成一條通路：
+        </p>
+
+        <div class="pipeline" aria-label="虛擬音效卡四段鏈路">
+          <span class="pipeline-step">1. 遙控器麥克風</span>
+          <span class="pipeline-arrow">→</span>
+          <span class="pipeline-step highlight">2. 響 接收並轉發</span>
+          <span class="pipeline-arrow">→</span>
+          <span class="pipeline-step">3. 虛擬音效卡（VB-CABLE）</span>
+          <span class="pipeline-arrow">→</span>
+          <span class="pipeline-step highlight">4. 語音輸入法的麥克風</span>
+        </div>
+
+        <p>只要其中一段沒對上，按下去就會出現「有氣泡卻沒聲音」或「完全沒反應」。照以下四個步驟依序設定即可一次接通。</p>
+
+        <h3 id="step-1">1. 安裝虛擬音效卡（VB-CABLE）</h3>
+        <p>
+          在 <span class="ui">語音</span> 分頁頂部的 <span class="ui">音訊前置</span> 區塊，檢查 <span class="ui">虛擬音訊</span> 狀態。若尚未安裝，可直接透過 響 內建的安裝引導（或前往 VB-Audio 官網）安裝 <strong>VB-CABLE Virtual Audio Device</strong>。
+        </p>
+        <ul>
+          <li>安裝 VB-CABLE 驅動程式需要系統管理員權限，安裝完成後<strong>請務必重新開機</strong>，Windows 才會完整載入新的音訊端點。</li>
+          <li>若軟體需要存取麥克風，請順手點一下 <span class="ui">麥克風隱私權</span>，確認 Windows 已開啟「允許桌面應用程式存取您的麥克風」。</li>
+        </ul>
+
+        <h3 id="step-2">2. 選對兩個端點（方向絕對不能反）</h3>
+        <p>VB-CABLE 裝好後會在 Windows 裡新增一對虛擬裝置：<strong>播放端 <code>CABLE Input</code></strong> 與 <strong>錄音端 <code>CABLE Output</code></strong>。把它想像成一條音訊線：聲音從 <code>CABLE Input</code> 灌進去，再從 <code>CABLE Output</code> 流出來。</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>要設定的地方</th>
+                <th>正確選擇</th>
+                <th>注意事項</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>響 → 輸出端點</strong></td>
+                <td><code>CABLE Input — Windows WASAPI</code><br>（其次可選 <code>Windows DirectSound</code>）</td>
+                <td><strong>千萬不要選 <code>Windows WDM-KS</code></strong>，該驅動介面在多數電腦上容易獨佔失敗或無聲。</td>
+              </tr>
+              <tr>
+                <td><strong>語音輸入法 / Windows 預設麥克風</strong></td>
+                <td><code>CABLE Output (VB-Audio Virtual Cable)</code></td>
+                <td>Windows 內建 <kbd>Win</kbd>+<kbd>H</kbd> 會跟著系統預設麥克風走；Wispr Flow 等工具則可在其設定頁獨立指定麥克風為 <code>CABLE Output</code>。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout danger">
+          <div class="callout-title">方向不能接反，否則一定無聲</div>
+          <p>
+            響 負責「送出聲音」→ 選 <code>CABLE Input</code>；語音輸入法負責「收音」→ 選 <code>CABLE Output</code>。
+          </p>
+        </div>
+
+        <div class="callout note">
+          <div class="callout-title">關於「虛擬音訊」旁邊的「測試」按鈕</div>
+          <p>
+            點擊 <span class="ui">測試</span> 會往 <code>CABLE Input</code> 送出一段短測試音並檢查 <code>CABLE Output</code> 是否收到訊號，過程會暫時停止遙控器服務並在完成後自動恢復。這只用來確認虛擬音效卡通路是否打通，<strong>不會測試語音辨識，平常說話前不需要點它</strong>。
+          </p>
+        </div>
+
+        <h3 id="step-3">3. 對齊語音快捷鍵（含 Windows Win+H 切換模式）</h3>
+        <p>通路打通後，按下遙控器麥克風鍵時，響 除了把聲音送進虛擬音效卡，還會同步送出一組鍵盤快捷鍵去喚起你的語音輸入法。</p>
+        <ol>
+          <li>在 <span class="ui">語音鍵設定</span> 點擊 <span class="ui">管理設定…</span>，在對應語音鍵上按 <span class="ui">錄入</span>，輸入與語音輸入法完全相同的快捷鍵。</li>
+          <li><strong>先用記事本驗證</strong>：先打開 Windows 記事本並點進空白處，確認文字游標正在閃爍，再按住遙控器麥克風鍵測試。</li>
+          <li>若你的語音輸入法屬於「<strong>按住說話、放開結束</strong>」（例如 Wispr Flow 的 Push-to-Talk），保持預設即可：按住遙控器時持續按住快捷鍵，放開時自動鬆開。</li>
+          <li><strong>Windows 內建語音輸入（<kbd>Win</kbd>+<kbd>H</kbd>）請開啟 <span class="ui">切換模式</span></strong>：因為 <kbd>Win</kbd>+<kbd>H</kbd> 是「按一下開始、再按一下停止」，點亮該條語音鍵上的 <span class="ui">切換模式</span> 按鈕後，響 會在你按住遙控器時點按一次 <kbd>Win</kbd>+<kbd>H</kbd> 開始聽寫，放開遙控器時自動再點按一次停止，手感就像按住說話一樣自然。</li>
+        </ol>
+
+        <div class="callout tip">
+          <div class="callout-title">想把某條語音鍵改成用電腦自己的麥克風？</div>
+          <p>
+            在 <span class="ui">語音鍵設定</span> 中點擊該條語音鍵的 <span class="ui">麥克風</span> 切換鈕，可把音訊來源從遙控器切換為電腦本機麥克風，並選擇對應的錄音裝置。
+          </p>
+        </div>
+
+        <h3 id="step-4">4. 錄音增益、延遲傳送與 TSF 切換</h3>
+        <p>在 <span class="ui">語音鍵設定</span> → <span class="ui">管理設定…</span> 中，每一條語音鍵都有獨立的微調選項，彼此互不影響：</p>
+
+        <ul>
+          <li>
+            <strong><span class="ui">錄音增益</span></strong>：調整這條語音鍵的音量大小。
+            <ul>
+              <li>手動提供 <code>−3</code> 到 <code>+3</code> 共 7 檔（每檔約 <code>6 dB</code>，<code>0</code> 為原始音量）。</li>
+              <li>勾選 <span class="ui">自動</span> 會依峰值自動拉齊音量（最高約放大 6 倍），適合離麥克風較遠或說話偏小聲的情境；啟用自動時手動滑桿會暫時停用。</li>
+            </ul>
+          </li>
+          <li>
+            <strong><span class="ui">延遲傳送</span></strong>：將快捷鍵延遲約 <code>0.18 秒</code> 送出。
+            <ul>
+              <li>如果你開啟了「短按切換模式」，但某款輸入法會在你短按的一瞬間搶先跳出語音框，開啟此項即可過濾短按，避免切換模式時誤觸錄音。</li>
+              <li>若該輸入法本身就能關閉短按觸發，則無需開啟此項。</li>
+            </ul>
+          </li>
+          <li>
+            <strong><span class="ui">TSF 切換</span></strong>：在按下這條語音鍵前，先自動將 Windows 輸入法切換到指定的 TSF 語言設定檔。適合必須切到特定輸入法才響應語音鍵的軟體；如果輸入法本身支援全域快捷鍵，則不需開啟。
+          </li>
+        </ul>
+      </section>
+
+      <section id="hold-behavior">
+        <h2>按住型錄音的行為（Google TV G9N9N 與小米遙控器）</h2>
+        <p>台灣版預設支援 <strong>Google TV 遙控器（G9N9N）</strong>，同時相容小米 RC003 / RC001 等藍牙語音遙控器。它們在硬體層的麥克風行為有以下共通特性：</p>
+
+        <ul>
+          <li><strong>只有實體麥克風鍵會開啟遙控器收音</strong>：遙控器韌體只在按住實體麥克風鍵時才會啟動藍牙音訊串流，因此在 <span class="ui">按鍵</span> 分頁把其他普通按鍵對應成語音快捷鍵時，遙控器本身不會送出麥克風聲音（除非該語音鍵改用電腦本機麥克風）。</li>
+          <li><strong>按住說話、放開即停</strong>：按下麥克風鍵後即開始收音；當你鬆手、藍牙音訊流停止時，響 會立即判定為放開，自動結束錄音並送出辨識結果（或放開語音快捷鍵）。</li>
+          <li><strong>底部電平波紋可即時確認收音</strong>：在 <span class="ui">語音</span> 分頁最下方有即時音量波紋，按住遙控器麥克風說話時看到波紋跳動，就代表藍牙音訊已成功進入 響。</li>
+        </ul>
+
+        <div class="callout warn">
+          <div class="callout-title">Google TV 遙控器（G9N9N）配對提醒</div>
+          <p>
+            首次配對請同時按住遙控器上的 <strong>返回鍵 + 首頁鍵</strong> 約 3 秒，直到指示燈開始閃爍後，再於 Windows 藍牙設定中配對「Google TV Remote」。若曾與電視盒配對過，建議先取消原設備配對避免搶連。
+          </p>
+        </div>
+      </section>
+
+      <section id="voice-keys">
+        <h2>語音鍵清單、短按切換模式與設定檔案</h2>
+        <p>你可以針對不同情境建立多組語音鍵（最多可達 <strong>99 組</strong>），例如「Breeze-ASR-26 離線國台語」、「雲端 AI 英文會議」、「Windows Win+H」並隨時在遙控器上切換。</p>
+
+        <ul>
+          <li><strong>自由管理語音鍵</strong>：每條語音鍵皆可自訂名稱（最多 32 字元）、勾選啟用／停用，或按住右側拖曳手把上下重新排序。</li>
+          <li><strong><span class="ui">短按切換模式</span></strong>：開啟後，<strong>短按</strong>一下遙控器麥克風鍵會在已啟用的語音鍵之間依序循環切換；<strong>按住</strong>則使用目前選中的模式開始說話。</li>
+          <li><strong><span class="ui">模式切換提示氣泡</span></strong>：切換模式時螢幕會彈出目前模式名稱（可選深色、淺色或關閉）。點擊位置微調後，可「<strong>拖曳提示氣泡，或用 ↑ ↓ 微調</strong>」垂直位置，再按儲存即可。</li>
+          <li><strong><span class="ui">系統匣指示目前模式</span></strong>：在 Windows 右下角系統匣圖示上即時顯示目前語音鍵編號徽章，不用打開主視窗也知道現在切到哪一個模式。</li>
+          <li><strong><span class="ui">設定檔案</span> 備份與匯入</strong>：在 <span class="ui">已儲存設定</span> → <span class="ui">管理設定…</span> 可將整套語音鍵組合另存為命名設定檔，也能匯出成 JSON 備份或在新電腦匯入套用。</li>
+        </ul>
+      </section>
+
+      <section id="plugins">
+        <h2>進階外部外掛（Vokie / OpenMexia）</h2>
+        <p>此區塊位於 <span class="ui">語音</span> 分頁最下方，台灣版預設為收合狀態，有需要時再點 <span class="ui">展開進階外掛與連動</span> 即可。</p>
+
+        <details>
+          <summary>展開查看外掛語音鍵的短按與長按運作說明</summary>
+          <ul>
+            <li>連線外部外掛（如 MoteDeck2Vokie 或 OpenMexia）後，目前語音鍵清單會同步替換為外掛提供的語音模式。</li>
+            <li>外掛語音鍵的快捷鍵由外掛端統一管理，在 響 內僅能修改顯示名稱，不能刪除或覆寫快捷鍵。</li>
+            <li><strong>約 0.25 秒長按門檻 + 0.8 秒環形預錄緩衝</strong>：為兼顧「短按切換模式」與「按住直接講話不吞第一個字」，外掛模式會在按下後先暫存最多 0.8 秒的開頭語音；若在約 0.25 秒內鬆手則判定為短按切換，若持續按住則把預錄的開頭語音一併送給外掛，不會漏掉開頭發音。</li>
+          </ul>
+        </details>
+      </section>
+
+      <section id="faq">
+        <h2>常見問題排解（FAQ）</h2>
+
+        <details open>
+          <summary>Q1：按住麥克風講話時，輸入法有跳出氣泡，但辨識不到任何聲音？</summary>
+          <p>這幾乎都是虛擬音效卡端點設定問題，請依序檢查：</p>
+          <ol>
+            <li>確認 響 的 <span class="ui">輸出端點</span> 選的是 <code>CABLE Input — Windows WASAPI</code>（不要選 <code>WDM-KS</code>）。</li>
+            <li>確認語音輸入法（或 Windows 預設輸入裝置）選的是 <code>CABLE Output</code>，<strong>不要選反</strong>。</li>
+            <li>打開 <span class="ui">麥克風隱私權</span>，確認已允許應用程式存取麥克風。</li>
+            <li>若不需要搭配第三方輸入法，強烈建議直接改用 <a href="#direct-asr">方案 A（Breeze-ASR-26 離線或雲端 AI 直出）</a>，可完全繞過虛擬音效卡。</li>
+          </ol>
+        </details>
+
+        <details>
+          <summary>Q2：在某些系統管理員權限視窗或遊戲內，語音快捷鍵沒反應？</summary>
+          <p>
+            Windows 基於 UIPI 安全機制，一般權限程式送出的標準 <code>SendInput</code> 快捷鍵無法打進「以系統管理員身分執行」的視窗。你可以到 <span class="ui">按鍵</span> 分頁的驅動管理，改用驅動層輸入後端（<strong>WinUHid</strong> 或 <strong>Interception</strong>），或改在一般權限視窗使用。
+          </p>
+        </details>
+
+        <details>
+          <summary>Q3：Breeze-ASR-26 下載很慢、中斷，或想把模型移到別台電腦？</summary>
+          <p>
+            模型檔案約 1.56 GB，首次下載會自動存放在本機模型資料夾（可攜版位於程式旁的 <code>data\models\breeze-asr-26\</code>；一般版位於 <code>%LOCALAPPDATA%\MoteDeck\models\breeze-asr-26\</code>）。若下載中斷，直接再點一次 <span class="ui">安裝</span> 即可重新下載；換電腦時只要整個複製 <code>breeze-asr-26</code> 資料夾就能完全離線使用。
+          </p>
+        </details>
+
+        <details>
+          <summary>Q4：Breeze-ASR-26 第一次辨識稍微等了幾秒，之後變快是正常的嗎？</summary>
+          <p>
+            正常。第一次按住說話時需要把模型載入記憶體（約 2～5 秒，視硬碟與 CPU／GPU 效能而定），載入完成後就會常駐記憶體，後續每次說話都會迅速出字。
+          </p>
+        </details>
+
+        <details>
+          <summary>Q5：Windows 內建 Win+H 按住講話後不會自動停，怎麼辦？</summary>
+          <p>
+            請在 <span class="ui">語音鍵設定</span> → <span class="ui">管理設定…</span> 中，找到 <kbd>Win</kbd>+<kbd>H</kbd> 那一條語音鍵，把右側的 <span class="ui">切換模式</span> 按鈕點亮即可。
+          </p>
+        </details>
+
+        <details>
+          <summary>Q6：關閉視窗後找不到 響，或是重新開啟沒跳出主視窗？</summary>
+          <p>
+            響 預設關閉視窗時會縮小到 Windows 右下角系統匣（時鐘旁邊的 <code>^</code> 隱藏圖示區）持續在背景服務。雙擊系統匣圖示，或右鍵選擇「開啟設定視窗」就能叫回主畫面；若要徹底關閉程式，請從系統匣右鍵點「結束」。
+          </p>
+        </details>
+      </section>
+
+      <footer>
+        <span>響 台灣繁體版 · 本機離線語音輸入說明書</span>
+        <span>原版線上文件參考：<a href="https://hzdavy.github.io/MoteDeck/help/voice/" target="_blank" rel="noopener noreferrer">hzdavy.github.io/MoteDeck/help/voice/</a></span>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>
