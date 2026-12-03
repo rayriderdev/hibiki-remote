@@ -60,24 +60,34 @@ if source_root_override:
     verify_stage(SRC_ROOT.parent, require_full=not LEGACY_COMPARISON)
 elif LEGACY_COMPARISON:
     raise SystemExit("legacy comparison requires an explicit staged source root")
-navigation_binaries = []
-# 本機離線語音辨識用 faster-whisper / ctranslate2（Breeze-ASR-26）：在 local_asr.py
-# 裡為函式內懶載入，靜態分析看不到，而且自帶原生 DLL 與套件資料檔，打包時必須一起收集。
-asr_datas = []
-try:
-    from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
+BUILD_VARIANT = os.environ.get("HIBIKI_BUILD_VARIANT", "full").strip().lower()
+if BUILD_VARIANT not in ("full", "lite"):
+    raise SystemExit(f"unsupported HIBIKI_BUILD_VARIANT: {BUILD_VARIANT!r} (expected 'full' or 'lite')")
+INCLUDE_OFFLINE_ASR = BUILD_VARIANT == "full"
 
-    for _asr_pkg in ("ctranslate2", "tokenizers", "onnxruntime"):
-        try:
-            navigation_binaries.extend(collect_dynamic_libs(_asr_pkg))
-        except Exception:
-            pass
+navigation_binaries = []
+# 本機離線語音辨識用 faster-whisper / ctranslate2（Breeze-ASR-26）：僅在 full 版本打包；
+# lite 純雲端精簡版不打包這組離線引擎（可省下約 194 MB 解壓空間）。
+asr_datas = []
+if INCLUDE_OFFLINE_ASR:
     try:
-        asr_datas.extend(collect_data_files("faster_whisper"))
+        from PySide6 import QtCore as _qt_check  # noqa: F401
     except Exception:
         pass
-except Exception:
-    navigation_binaries = []
+    try:
+        from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
+
+        for _asr_pkg in ("ctranslate2", "tokenizers", "onnxruntime"):
+            try:
+                navigation_binaries.extend(collect_dynamic_libs(_asr_pkg))
+            except Exception:
+                pass
+        try:
+            asr_datas.extend(collect_data_files("faster_whisper"))
+        except Exception:
+            pass
+    except Exception:
+        navigation_binaries = []
 if NATIVE_STAGE:
     ELEMENT_NAVIGATION_SOURCE_DIR = SRC_ROOT.parent / "scripts"
 DEVICE_PROFILES_DIR = REPO_ROOT / "device-profiles"
@@ -394,10 +404,12 @@ hiddenimports = [
     # PyInstaller's static analysis cannot always auto-detect:
     "sounddevice",
     "numpy",
-    # 本機離線語音辨識（local_asr.py 函式內懶載入），靜態分析掃不到。
-    "faster_whisper",
-    "ctranslate2",
-    "tokenizers",
+    # 本機離線語音辨識（local_asr.py 函式內懶載入），僅 full 版本收集。
+    *(
+        ("faster_whisper", "ctranslate2", "tokenizers")
+        if INCLUDE_OFFLINE_ASR
+        else ()
+    ),
     "truststore",
     "winrt.windows.devices.bluetooth",
     "winrt.windows.devices.bluetooth.genericattributeprofile",
@@ -464,6 +476,19 @@ a = Analysis(
         "PySide6.QtWebEngineCore",
         "PySide6.QtWebEngineQuick",
         "PySide6.QtWebEngineWidgets",
+        *(
+            (
+                "faster_whisper",
+                "ctranslate2",
+                "onnxruntime",
+                "tokenizers",
+                "av",
+                "huggingface_hub",
+                "hf_xet",
+            )
+            if not INCLUDE_OFFLINE_ASR
+            else ()
+        ),
         # No first-party module imports these bindings, but they cannot be
         # excluded: PySide6 6.11's QtQuick binding initialization makes
         # libshiboken import its declared dependency bindings, and
@@ -646,6 +671,9 @@ def _is_unused_qt_runtime(entry):
         return False
     relative = "/".join(parts[1:])
     if len(parts) == 2 and parts[1].endswith(".dll"):
+        if parts[1] == "opengl32sw.dll":
+            # 預設採用 Qt Quick Software 渲染，不會載入 20 MB 的 Mesa 軟體 OpenGL DLL。
+            return True
         return parts[1][:-4] in _UNUSED_QT_RUNTIME_STEMS
     if relative in _UNUSED_QT_ENTRY_PLUGINS:
         return True

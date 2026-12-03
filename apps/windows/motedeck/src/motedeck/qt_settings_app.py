@@ -751,19 +751,28 @@ _renderer_preference_applied = False
 
 
 def _prefer_opengl_renderer() -> None:
-    """Opt-in OpenGL renderer probe.
+    """Configure Qt Quick graphics backend on Windows.
 
-    The settings window is fixed-size (non-resizable), so Qt 6's native
-    Windows Direct3D 11 backend renders cleanly without resize flicker,
-    whereas ``QOffscreenSurface.create()`` can deadlock on some Windows GPU
-    drivers or remote sessions. Set ``MOTEDECK_PREFER_OPENGL=1`` to opt in.
+    By default, use Qt Quick's CPU software renderer so opening or keeping the
+    lightweight 2D settings window in the tray never wakes a discrete NVIDIA
+    GPU or allocates VRAM. Set ``HIBIKI_GPU_RENDER=1`` to use Direct3D 11, or
+    ``MOTEDECK_PREFER_OPENGL=1`` to opt in to OpenGL.
     """
 
     global _renderer_preference_applied
     if _renderer_preference_applied or sys.platform != "win32":
         return
     _renderer_preference_applied = True
+    if os.environ.get("HIBIKI_GPU_RENDER", "").strip() == "1":
+        return
     if os.environ.get("MOTEDECK_PREFER_OPENGL", "").strip() != "1":
+        explicit_backend = os.environ.get("QT_QUICK_BACKEND", "").strip().lower()
+        if explicit_backend in ("", "software"):
+            try:
+                from PySide6.QtQuick import QQuickWindow, QSGRendererInterface
+                QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Software)
+            except (ImportError, AttributeError, RuntimeError, TypeError, ValueError):
+                pass
         return
     try:
         from PySide6.QtGui import QOffscreenSurface, QOpenGLContext, QSurfaceFormat
@@ -898,6 +907,15 @@ def run_settings_window(
     # fallback, not native WinUI3) on non-Windows hosts too, which is what
     # this candidate's offscreen render/screenshot step below relies on.
     QQuickStyle.setStyle("FluentWinUI3")
+
+    if (
+        sys.platform == "win32"
+        and not os.environ.get("QT_QUICK_BACKEND", "").strip()
+        and os.environ.get("HIBIKI_GPU_RENDER", "").strip() != "1"
+        and os.environ.get("MOTEDECK_PREFER_OPENGL", "").strip() != "1"
+    ):
+        # 在建立 QGuiApplication 之前宣告 software 後端，避免 Qt 初始化時探測獨顯驅動。
+        os.environ["QT_QUICK_BACKEND"] = "software"
 
     app = QGuiApplication.instance() or QGuiApplication(sys.argv)
     _apply_application_identity(app)

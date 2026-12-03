@@ -61,9 +61,18 @@
 
 ### 方式一：下載免安裝可攜版（推薦）
 
-1. 前往 [Releases](https://github.com/rayriderdev/hibiki-remote/releases) 頁面下載最新可攜版 **`Hibiki-Remote-0.1.1-TW-Portable.zip`** 並完整解壓縮。
+本專案提供兩種免安裝可攜版本，預設皆採用 **CPU 純軟體渲染（不喚醒 NVIDIA 獨立顯卡、0 MB VRAM）**，請依使用習慣自由選擇：
+
+| 版本 | 檔案名稱 | 適用對象 |
+| :--- | :--- | :--- |
+| **純雲端精簡版（Lite，推薦）** | `Hibiki-Remote-0.1.1-TW-Lite-Portable.zip` | 使用 **Groq / Gemini / OpenAI 雲端 AI 語音** 或 Windows `Win+H`，體積最精簡、下載最快（不含本機離線 Whisper 引擎） |
+| **離線完整版（Full）** | `Hibiki-Remote-0.1.1-TW-Full-Portable.zip` | 需要在無網路環境下載並執行 **MediaTek Breeze-ASR-26 本機離線國台語模型**（同時亦支援雲端 AI） |
+
+1. 前往 [Releases](https://github.com/rayriderdev/hibiki-remote/releases) 頁面下載對應版本的 `.zip` 壓縮檔並完整解壓縮。
 2. 雙擊資料夾內的 **`Hibiki-Remote.exe`**，系統匣會出現 **「響」** 圖示。
 3. 在 Windows 藍牙設定中配對你的遙控器後，點擊系統匣圖示即可進行按鍵對應與語音設定。
+
+> 💡 進階選項：若希望改用 Direct3D 11 硬體加速繪製介面，啟動前設定環境變數 `HIBIKI_GPU_RENDER=1` 即可。
 
 ### 方式二：從原始碼啟動（開發者）
 

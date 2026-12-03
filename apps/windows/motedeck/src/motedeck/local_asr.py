@@ -174,9 +174,25 @@ def _download_with_mirrors(
         raise error
 
 
+def runtime_available() -> bool:
+    """Return True when offline Breeze-ASR-26 runtime (faster-whisper + ctranslate2) is bundled."""
+
+    import importlib.util
+
+    return (
+        importlib.util.find_spec("faster_whisper") is not None
+        and importlib.util.find_spec("ctranslate2") is not None
+    )
+
+
 def install_model(config_root: Path, *, locale: Optional[str] = None) -> None:
     """下載 Breeze-ASR-26 CTranslate2 模型與離線 tokenizer；已存在的檔案會自動跳過。"""
 
+    if not runtime_available():
+        raise LocalAsrError(
+            "目前為純雲端精簡版（Lite），未內建本機離線 Breeze-ASR-26 引擎；"
+            "如需離線辨識請改下載完整版（Full）。"
+        )
     base = model_dir(config_root)
     base.mkdir(parents=True, exist_ok=True)
     model_urls = model_base_urls_for_locale(locale)
@@ -333,7 +349,8 @@ class LocalSpeechClient:
                 from faster_whisper import WhisperModel
             except ImportError as exc:
                 raise LocalAsrError(
-                    i18n.t("缺少 faster-whisper，本地语音识别不可用")
+                    "目前為純雲端精簡版（Lite），未內建本機離線 Breeze-ASR-26 引擎；"
+                    "如需離線辨識請改下載完整版（Full）。"
                 ) from exc
 
             cpu_threads = max(2, min(4, os.cpu_count() or 4))

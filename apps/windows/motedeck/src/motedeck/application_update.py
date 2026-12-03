@@ -77,7 +77,7 @@ _INSTALLER_PATTERN = re.compile(
 )
 _PORTABLE_PATTERN = re.compile(
     rf"^(?:Hibiki-Remote|MoteDeck|RemoteMicRC003)-(?P<version>{_VERSION_TEXT_PATTERN})-"
-    rf"(?:TW-Portable|portable-unsigned)\.zip$"
+    rf"(?:TW-(?:(?:Lite|Full)-)?Portable|portable-unsigned)\.zip$"
 )
 _CHINESE_PORTABLE_PATTERN = re.compile(
     rf"^MoteDeck(?:\+-Windows)?-(?P<version>{_VERSION_TEXT_PATTERN})-免安装\.zip$"
