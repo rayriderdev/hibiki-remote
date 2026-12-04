@@ -18,14 +18,19 @@ WS_EX_NOACTIVATE`` so captions never steal focus or block clicks.
 from __future__ import annotations
 
 import ctypes
+import json
 import logging
 import math
+import os
 import re
 import sys
+import tempfile
 import threading
+import time
 from ctypes import wintypes
 from dataclasses import dataclass
-from typing import Any, Dict, Optional, Tuple
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -69,6 +74,7 @@ class SubtitleStyle:
     trigger_mode: str = SUBTITLE_TRIGGER_AUTO_NO_CURSOR
     position: str = SUBTITLE_POSITION_BOTTOM
     margin_px: int = 56
+    height_percent: int = 10
     font_size: int = 42
     font_family: str = "WDXL Lubrifont TC"
     text_color: str = "#FFFFFF"
@@ -80,6 +86,7 @@ class SubtitleStyle:
     outline_color: str = "#000000"
     outline_width: int = 3
     duration_ms: int = 6000
+    show_comparison: bool = True
 
 
 def _clamp_int(value: Any, lo: int, hi: int, default: int) -> int:
@@ -116,6 +123,7 @@ def default_subtitle_settings() -> Dict[str, Any]:
         "trigger_mode": s.trigger_mode,
         "position": s.position,
         "margin_px": s.margin_px,
+        "height_percent": s.height_percent,
         "font_size": s.font_size,
         "font_family": s.font_family,
         "text_color": s.text_color,
@@ -127,7 +135,35 @@ def default_subtitle_settings() -> Dict[str, Any]:
         "outline_color": s.outline_color,
         "outline_width": s.outline_width,
         "duration_ms": s.duration_ms,
+        "show_comparison": s.show_comparison,
     }
+
+
+def snap_height_percent(value: Any, default: int = 10) -> int:
+    """Clamp vertical screen height percentage to [0, 100] in 5% increments."""
+
+    pct = _clamp_int(value, 0, 100, default)
+    snapped = int(round(pct / 5.0) * 5)
+    return max(0, min(100, snapped))
+
+
+def compute_subtitle_y(
+    work_top: int,
+    work_bottom: int,
+    box_height: int,
+    height_percent: int,
+    *,
+    scale: float = 1.0,
+) -> int:
+    """Compute top-left Y from screen height ratio (0% = bottom, 50% = center, 100% = top)."""
+
+    work_h = max(1, int(work_bottom) - int(work_top))
+    edge_pad = max(12, int(round(16 * scale)))
+    travel = max(0, work_h - int(box_height) - 2 * edge_pad)
+    pct = snap_height_percent(height_percent)
+    bottom_y = int(work_bottom) - int(box_height) - edge_pad
+    y_pos = int(round(bottom_y - (pct / 100.0) * travel))
+    return max(int(work_top), min(int(work_bottom) - int(box_height), y_pos))
 
 
 def normalize_subtitle_settings(raw: Any) -> Dict[str, Any]:
@@ -140,6 +176,15 @@ def normalize_subtitle_settings(raw: Any) -> Dict[str, Any]:
     position = str(raw.get("position", defaults["position"])).strip().lower()
     if position not in VALID_SUBTITLE_POSITIONS:
         position = SUBTITLE_POSITION_BOTTOM
+    if "height_percent" in raw and raw.get("height_percent") is not None:
+        height_percent = snap_height_percent(raw.get("height_percent"), defaults["height_percent"])
+    else:
+        if position == SUBTITLE_POSITION_TOP:
+            height_percent = 95
+        elif position == SUBTITLE_POSITION_CENTER:
+            height_percent = 50
+        else:
+            height_percent = defaults["height_percent"]
     font_family = str(raw.get("font_family", defaults["font_family"])).strip()
     if not font_family or len(font_family) > 80:
         font_family = defaults["font_family"]
@@ -155,7 +200,8 @@ def normalize_subtitle_settings(raw: Any) -> Dict[str, Any]:
         "trigger_mode": trigger_mode,
         "position": position,
         "margin_px": _clamp_int(raw.get("margin_px"), 0, 400, defaults["margin_px"]),
-        "font_size": _clamp_int(raw.get("font_size"), 20, 80, defaults["font_size"]),
+        "height_percent": height_percent,
+        "font_size": _clamp_int(raw.get("font_size"), 20, 144, defaults["font_size"]),
         "font_family": font_family,
         "text_color": _normalize_hex_color(raw.get("text_color"), defaults["text_color"]),
         "box_enabled": bool(raw.get("box_enabled", defaults["box_enabled"])),
@@ -167,10 +213,101 @@ def normalize_subtitle_settings(raw: Any) -> Dict[str, Any]:
             raw.get("outline_color"), defaults["outline_color"]
         ),
         "outline_width": _clamp_int(
-            raw.get("outline_width"), 1, 6, defaults["outline_width"]
+            raw.get("outline_width"), 1, 8, defaults["outline_width"]
         ),
         "duration_ms": duration_ms,
+        "show_comparison": bool(raw.get("show_comparison", defaults["show_comparison"])),
     }
+
+
+# ---------------------------------------------------------------------------
+# Volatile Session Original <-> Output Subtitle Comparison Table Store
+# ---------------------------------------------------------------------------
+
+_HISTORY_LOCK = threading.Lock()
+_MAX_HISTORY_ROWS = 50
+
+
+def subtitle_comparison_history_path() -> Path:
+    """Return volatile per-user temp file path for recent original/output subtitle pairs."""
+
+    user_tag = re.sub(r"[^A-Za-z0-9_-]+", "_", os.environ.get("USERNAME", "user") or "user")
+    return Path(tempfile.gettempdir()) / f"hibiki_subtitle_comparison_{user_tag}.json"
+
+
+def load_subtitle_comparison_history(path: Optional[Path] = None) -> List[Dict[str, str]]:
+    target = path or subtitle_comparison_history_path()
+    with _HISTORY_LOCK:
+        try:
+            raw = target.read_text(encoding="utf-8")
+            data = json.loads(raw)
+        except Exception:  # noqa: BLE001
+            return []
+    if not isinstance(data, list):
+        return []
+    rows: List[Dict[str, str]] = []
+    for item in data[:_MAX_HISTORY_ROWS]:
+        if not isinstance(item, dict):
+            continue
+        output_text = str(item.get("output", "") or "").strip()
+        original_text = str(item.get("original", "") or "").strip() or output_text
+        if not output_text:
+            continue
+        rows.append(
+            {
+                "timestamp": str(item.get("timestamp", "") or "").strip(),
+                "language": str(item.get("language", "") or "").strip(),
+                "original": original_text,
+                "output": output_text,
+            }
+        )
+    return rows
+
+
+def record_subtitle_comparison(
+    output_text: str,
+    original_text: str = "",
+    *,
+    language: str = "",
+    path: Optional[Path] = None,
+) -> List[Dict[str, str]]:
+    out = str(output_text or "").strip()
+    if not out:
+        return load_subtitle_comparison_history(path=path)
+    orig = str(original_text or "").strip() or out
+    entry = {
+        "timestamp": time.strftime("%H:%M:%S"),
+        "language": str(language or "").strip(),
+        "original": orig,
+        "output": out,
+    }
+    target = path or subtitle_comparison_history_path()
+    with _HISTORY_LOCK:
+        existing: List[Dict[str, str]] = []
+        try:
+            loaded = json.loads(target.read_text(encoding="utf-8"))
+            if isinstance(loaded, list):
+                existing = [r for r in loaded if isinstance(r, dict)]
+        except Exception:  # noqa: BLE001
+            existing = []
+        updated = [entry] + existing[: _MAX_HISTORY_ROWS - 1]
+        try:
+            tmp = target.with_suffix(".tmp")
+            tmp.write_text(json.dumps(updated, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(target)
+        except Exception:  # noqa: BLE001
+            pass
+    return updated
+
+
+def clear_subtitle_comparison_history(path: Optional[Path] = None) -> None:
+    target = path or subtitle_comparison_history_path()
+    with _HISTORY_LOCK:
+        try:
+            if target.exists():
+                target.unlink()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def style_from_dict(raw: Any) -> SubtitleStyle:
@@ -376,12 +513,23 @@ def compose_subtitle_pixels(
     style: SubtitleStyle,
     *,
     scale: float = 1.0,
+    original_mask_bgra_bottom_up: Optional[bytes] = None,
+    divider_y: Optional[int] = None,
 ) -> bytes:
-    """Compose optional black box + shadow + outline + text into bottom-up premultiplied BGRA."""
+    """Compose optional black box + shadow + outline + (optional original row) + main text."""
 
     # Unpack GDI DIB (bottom-up BGRA) into top-down float32 text coverage [0..1]
     raw = np.frombuffer(text_mask_bgra_bottom_up, dtype=np.uint8).reshape((height, width, 4))
     text_cov = raw[::-1, :, 0].astype(np.float32) / 255.0
+    if original_mask_bgra_bottom_up is not None:
+        orig_raw = np.frombuffer(original_mask_bgra_bottom_up, dtype=np.uint8).reshape(
+            (height, width, 4)
+        )
+        orig_cov = orig_raw[::-1, :, 0].astype(np.float32) / 255.0
+        combined_cov = np.maximum(text_cov, orig_cov)
+    else:
+        orig_cov = None
+        combined_cov = text_cov
 
     rgb = np.zeros((height, width, 3), dtype=np.float32)
     alpha = np.zeros((height, width), dtype=np.float32)
@@ -393,14 +541,23 @@ def compose_subtitle_pixels(
         box_a = box_mask * (style.box_opacity / 100.0)
         rgb, alpha = _over(rgb, alpha, box_rgb, box_a)
 
+    # Optional subtle divider line between Original (top) and Output (bottom)
+    if orig_cov is not None and divider_y is not None and 2 <= divider_y < height - 2:
+        line_h = max(1, int(round(scale)))
+        inset = max(16, int(round(28 * scale)))
+        if width > 2 * inset:
+            div_a = np.zeros((height, width), dtype=np.float32)
+            div_a[divider_y : min(height, divider_y + line_h), inset : width - inset] = 0.28
+            rgb, alpha = _over(rgb, alpha, (226, 232, 240), div_a)
+
     # 2. Optional drop shadow (offset down-right + soft spread)
     if style.shadow_enabled:
         dx = max(2, int(round(3.0 * scale)))
         dy = max(2, int(round(4.0 * scale)))
         base_for_shadow = (
-            _dilate_disk(text_cov, max(1, int(round(style.outline_width * scale))))
+            _dilate_disk(combined_cov, max(1, int(round(style.outline_width * scale))))
             if style.outline_enabled
-            else text_cov
+            else combined_cov
         )
         shifted = np.zeros_like(base_for_shadow)
         if dy < height and dx < width:
@@ -412,10 +569,14 @@ def compose_subtitle_pixels(
     if style.outline_enabled and style.outline_width > 0:
         outline_rgb = _parse_hex_rgb(style.outline_color, (0, 0, 0))
         outline_radius = max(1, int(round(style.outline_width * scale)))
-        outline_a = _dilate_disk(text_cov, outline_radius)
+        outline_a = _dilate_disk(combined_cov, outline_radius)
         rgb, alpha = _over(rgb, alpha, outline_rgb, outline_a)
 
-    # 4. Main subtitle text
+    # 4a. Original spoken text row (soft silver-cyan tint so output stands out cleanly)
+    if orig_cov is not None:
+        rgb, alpha = _over(rgb, alpha, (214, 228, 255), orig_cov)
+
+    # 4b. Main subtitle output text
     text_rgb = _parse_hex_rgb(style.text_color, (255, 255, 255))
     rgb, alpha = _over(rgb, alpha, text_rgb, text_cov)
 
@@ -677,21 +838,22 @@ class SubtitleOverlay:
         self._thread_id: Optional[int] = None
         self._ready = threading.Event()
         self._closed = False
-        self._pending: Optional[Tuple[str, SubtitleStyle]] = None
+        self._pending: Optional[Tuple[str, str, SubtitleStyle]] = None
         self._wndproc = None
         self._user32 = None
         self._last_draw_ok = False
 
-    def show(self, text: str, style: Any) -> bool:
+    def show(self, text: str, style: Any, *, original_text: str = "") -> bool:
         cleaned = str(text or "").strip()
         if not cleaned or sys.platform != "win32":
             return False
+        orig_cleaned = str(original_text or "").strip()
         resolved = style if isinstance(style, SubtitleStyle) else style_from_dict(style)
         need_wait = False
         with self._lock:
             if self._closed:
                 return False
-            self._pending = (cleaned, resolved)
+            self._pending = (cleaned, orig_cleaned, resolved)
             need_wait = self._start_thread_locked()
             tid = self._thread_id
         # Wait OUTSIDE self._lock so _run_loop can acquire self._lock to store _thread_id!
@@ -817,7 +979,8 @@ class SubtitleOverlay:
                     if pending is not None and hwnd:
                         try:
                             self._last_draw_ok = self._draw_subtitle(
-                                user32, gdi32, hwnd, pending[0], pending[1]
+                                user32, gdi32, hwnd, pending[0], pending[2],
+                                original_text=pending[1],
                             )
                         except BaseException as exc:  # noqa: BLE001 - keep loop alive
                             self._last_draw_ok = False
@@ -844,7 +1007,14 @@ class SubtitleOverlay:
                 self._thread_id = None
 
     def _draw_subtitle(
-        self, user32, gdi32, hwnd, text: str, style: SubtitleStyle
+        self,
+        user32,
+        gdi32,
+        hwnd,
+        text: str,
+        style: SubtitleStyle,
+        *,
+        original_text: str = "",
     ) -> bool:
         pt = wintypes.POINT(0, 0)
         user32.GetCursorPos(ctypes.byref(pt))
@@ -865,14 +1035,22 @@ class SubtitleOverlay:
         if not monitor_dc:
             return False
 
-        font = mask_dc = mask_bmp = mem_dc = bmp = dest_dc = None
+        show_orig = bool(
+            style.show_comparison
+            and original_text
+            and original_text.strip().casefold() != text.strip().casefold()
+        )
+
+        font = orig_font = mask_dc = mask_bmp = orig_mask_dc = orig_mask_bmp = mem_dc = bmp = dest_dc = None
         try:
             dpi = int(gdi32.GetDeviceCaps(monitor_dc, LOGPIXELSY)) or 96
             scale = max(0.75, min(3.5, dpi / 96.0))
             font_px = max(18, int(round(style.font_size * scale)))
+            orig_font_px = max(16, min(int(round(78 * scale)), int(round(font_px * 0.56))))
             pad_x = max(20, int(round(28 * scale)))
             pad_y = max(14, int(round(16 * scale)))
             stroke_pad = max(6, int(round((style.outline_width + 4) * scale)))
+            row_gap = max(12, int(round(16 * scale))) if show_orig else 0
 
             font_weight = (
                 FW_NORMAL
@@ -885,7 +1063,7 @@ class SubtitleOverlay:
                 ANTIALIASED_QUALITY, DEFAULT_PITCH_AND_FAMILY,
                 style.font_family,
             )
-            max_text_w = max(240, int(round(work_w * 0.78)) - 2 * (pad_x + stroke_pad))
+            max_text_w = max(240, int(round(work_w * 0.90)) - 2 * (pad_x + stroke_pad))
             calc_rect = wintypes.RECT(0, 0, max_text_w, 0)
             prev_font = gdi32.SelectObject(monitor_dc, font)
             user32.DrawTextW(
@@ -893,13 +1071,35 @@ class SubtitleOverlay:
                 DT_CENTER | DT_WORDBREAK | DT_NOPREFIX | DT_CALCRECT,
             )
             gdi32.SelectObject(monitor_dc, prev_font)
+            main_w = max(40, min(max_text_w, int(calc_rect.right - calc_rect.left)))
+            main_h = max(font_px, min(int(work_h * 0.72), int(calc_rect.bottom - calc_rect.top)))
 
-            text_w = max(40, min(max_text_w, int(calc_rect.right - calc_rect.left)))
-            text_h = max(font_px, min(int(work_h * 0.45), int(calc_rect.bottom - calc_rect.top)))
-            width = min(work_w - 32, text_w + 2 * (pad_x + stroke_pad))
-            height = min(work_h - 32, text_h + 2 * (pad_y + stroke_pad))
+            orig_w = 0
+            orig_h = 0
+            if show_orig:
+                orig_font = gdi32.CreateFontW(
+                    -orig_font_px, 0, 0, 0, FW_NORMAL, 0, 0, 0,
+                    DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                    ANTIALIASED_QUALITY, DEFAULT_PITCH_AND_FAMILY,
+                    style.font_family,
+                )
+                orig_rect = wintypes.RECT(0, 0, max_text_w, 0)
+                prev_of = gdi32.SelectObject(monitor_dc, orig_font)
+                user32.DrawTextW(
+                    monitor_dc, original_text, len(original_text), ctypes.byref(orig_rect),
+                    DT_CENTER | DT_WORDBREAK | DT_NOPREFIX | DT_CALCRECT,
+                )
+                gdi32.SelectObject(monitor_dc, prev_of)
+                orig_w = max(40, min(max_text_w, int(orig_rect.right - orig_rect.left)))
+                orig_h = max(
+                    orig_font_px, min(int(work_h * 0.30), int(orig_rect.bottom - orig_rect.top))
+                )
 
-            mask_dc = gdi32.CreateCompatibleDC(monitor_dc)
+            text_w = max(main_w, orig_w)
+            total_text_h = (orig_h + row_gap + main_h) if show_orig else main_h
+            width = min(work_w - 24, text_w + 2 * (pad_x + stroke_pad))
+            height = min(work_h - 24, total_text_h + 2 * (pad_y + stroke_pad))
+
             hdr = _BITMAPINFOHEADER()
             hdr.biSize = ctypes.sizeof(_BITMAPINFOHEADER)
             hdr.biWidth = width
@@ -907,6 +1107,9 @@ class SubtitleOverlay:
             hdr.biPlanes = 1
             hdr.biBitCount = 32
             hdr.biCompression = BI_RGB
+
+            # Render main output text mask
+            mask_dc = gdi32.CreateCompatibleDC(monitor_dc)
             mask_bits = wintypes.LPVOID()
             mask_bmp = gdi32.CreateDIBSection(
                 mask_dc, ctypes.byref(hdr), DIB_RGB_COLORS, ctypes.byref(mask_bits), None, 0
@@ -917,9 +1120,10 @@ class SubtitleOverlay:
             prev_m_font = gdi32.SelectObject(mask_dc, font)
             gdi32.SetBkMode(mask_dc, TRANSPARENT_BKMODE)
             gdi32.SetTextColor(mask_dc, 0x00FFFFFF)
+            main_top = (pad_y + stroke_pad + orig_h + row_gap) if show_orig else (pad_y + stroke_pad)
             draw_rect = wintypes.RECT(
                 pad_x + stroke_pad,
-                pad_y + stroke_pad,
+                main_top,
                 width - (pad_x + stroke_pad),
                 height - (pad_y + stroke_pad),
             )
@@ -931,7 +1135,44 @@ class SubtitleOverlay:
             gdi32.SelectObject(mask_dc, prev_m_font)
             gdi32.SelectObject(mask_dc, prev_m_bmp)
 
-            pixels = compose_subtitle_pixels(width, height, mask_bytes, style, scale=scale)
+            # Render optional original text mask on top tier
+            orig_mask_bytes: Optional[bytes] = None
+            divider_y: Optional[int] = None
+            if show_orig and orig_font:
+                orig_mask_dc = gdi32.CreateCompatibleDC(monitor_dc)
+                orig_bits = wintypes.LPVOID()
+                orig_mask_bmp = gdi32.CreateDIBSection(
+                    orig_mask_dc, ctypes.byref(hdr), DIB_RGB_COLORS, ctypes.byref(orig_bits), None, 0
+                )
+                if orig_mask_bmp and orig_bits.value:
+                    prev_ob = gdi32.SelectObject(orig_mask_dc, orig_mask_bmp)
+                    prev_of2 = gdi32.SelectObject(orig_mask_dc, orig_font)
+                    gdi32.SetBkMode(orig_mask_dc, TRANSPARENT_BKMODE)
+                    gdi32.SetTextColor(orig_mask_dc, 0x00FFFFFF)
+                    orig_draw_rect = wintypes.RECT(
+                        pad_x + stroke_pad,
+                        pad_y + stroke_pad,
+                        width - (pad_x + stroke_pad),
+                        pad_y + stroke_pad + orig_h + 4,
+                    )
+                    user32.DrawTextW(
+                        orig_mask_dc, original_text, len(original_text), ctypes.byref(orig_draw_rect),
+                        DT_CENTER | DT_WORDBREAK | DT_NOPREFIX,
+                    )
+                    orig_mask_bytes = ctypes.string_at(orig_bits.value, width * height * 4)
+                    divider_y = pad_y + stroke_pad + orig_h + (row_gap // 2)
+                    gdi32.SelectObject(orig_mask_dc, prev_of2)
+                    gdi32.SelectObject(orig_mask_dc, prev_ob)
+
+            pixels = compose_subtitle_pixels(
+                width,
+                height,
+                mask_bytes,
+                style,
+                scale=scale,
+                original_mask_bgra_bottom_up=orig_mask_bytes,
+                divider_y=divider_y,
+            )
 
             mem_dc = gdi32.CreateCompatibleDC(monitor_dc)
             bits = wintypes.LPVOID()
@@ -943,15 +1184,14 @@ class SubtitleOverlay:
             ctypes.memmove(bits.value, pixels, len(pixels))
             prev_bmp = gdi32.SelectObject(mem_dc, bmp)
 
-            margin = int(round(style.margin_px * scale))
             x_pos = int(work.left) + (work_w - width) // 2
-            if style.position == SUBTITLE_POSITION_TOP:
-                y_pos = int(work.top) + margin
-            elif style.position == SUBTITLE_POSITION_CENTER:
-                y_pos = int(work.top) + (work_h - height) // 2
-            else:
-                y_pos = int(work.bottom) - height - margin
-            y_pos = max(int(work.top), min(int(work.bottom) - height, y_pos))
+            y_pos = compute_subtitle_y(
+                int(work.top),
+                int(work.bottom),
+                height,
+                style.height_percent,
+                scale=scale,
+            )
 
             pos = wintypes.POINT(x_pos, y_pos)
             sz = wintypes.SIZE(width, height)
@@ -984,10 +1224,16 @@ class SubtitleOverlay:
                 gdi32.DeleteObject(bmp)
             if mem_dc:
                 gdi32.DeleteDC(mem_dc)
+            if orig_mask_bmp:
+                gdi32.DeleteObject(orig_mask_bmp)
+            if orig_mask_dc:
+                gdi32.DeleteDC(orig_mask_dc)
             if mask_bmp:
                 gdi32.DeleteObject(mask_bmp)
             if mask_dc:
                 gdi32.DeleteDC(mask_dc)
+            if orig_font:
+                gdi32.DeleteObject(orig_font)
             if font:
                 gdi32.DeleteObject(font)
             if monitor_dc:

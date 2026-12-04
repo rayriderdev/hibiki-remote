@@ -292,6 +292,14 @@ class CloudAsrError(RuntimeError):
 
 
 @dataclass(frozen=True)
+class TranscriptionResult:
+    """Final output text paired with verbatim spoken original text when available."""
+
+    text: str
+    original_text: str = ""
+
+
+@dataclass(frozen=True)
 class CloudAsrSettings:
     provider: str = DEFAULT_PROVIDER
     model: str = ""
@@ -581,7 +589,11 @@ def _build_multipart_whisper_request(
 
 
 def _build_gemini_payload(
-    wav_bytes: bytes, *, output_script: str, prompt_terms: str = ""
+    wav_bytes: bytes,
+    *,
+    output_script: str,
+    prompt_terms: str = "",
+    include_original: bool = False,
 ) -> bytes:
     script = normalize_output_script(output_script)
     if script == OUTPUT_SCRIPT_ZH_TW:
@@ -596,6 +608,17 @@ def _build_gemini_payload(
         prompt = _GEMINI_RAW_PROMPT
     if prompt_terms:
         prompt = f"{prompt}\nPreferred terminology / proper nouns: {prompt_terms}."
+    want_json = bool(include_original and script != OUTPUT_SCRIPT_RAW)
+    if want_json:
+        prompt = (
+            f"{prompt}\n"
+            "Return ONLY a valid JSON object with exactly two string fields: "
+            '{"original": "<verbatim transcript in the original spoken language>", '
+            '"output": "<final translated/formatted text in the target language>"}.'
+        )
+    gen_cfg: Dict[str, object] = {"temperature": 0.0}
+    if want_json:
+        gen_cfg["responseMimeType"] = "application/json"
     payload = {
         "contents": [
             {
@@ -610,9 +633,28 @@ def _build_gemini_payload(
                 ]
             }
         ],
-        "generationConfig": {"temperature": 0.0},
+        "generationConfig": gen_cfg,
     }
     return json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+
+def _parse_gemini_bilingual_output(raw_text: str) -> Tuple[str, str]:
+    """Parse ``{"original": ..., "output": ...}`` from Gemini JSON response with safe fallback."""
+
+    cleaned = str(raw_text or "").strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\s*```$", "", cleaned).strip()
+    try:
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, dict):
+            orig = str(parsed.get("original", "") or "").strip()
+            out = str(parsed.get("output", "") or "").strip()
+            if out:
+                return orig, out
+    except ValueError:
+        pass
+    return "", str(raw_text or "").strip()
 
 
 def _extract_gemini_text(response_doc: dict) -> str:
@@ -633,15 +675,16 @@ def _extract_gemini_text(response_doc: dict) -> str:
     return "".join(texts).strip()
 
 
-def transcribe_pcm(
+def transcribe_pcm_detailed(
     pcm: bytes,
     settings: CloudAsrSettings,
     *,
     sample_rate: int = SAMPLE_RATE,
     timeout: float = REQUEST_TIMEOUT_SECONDS,
+    include_original: bool = False,
     _opener: Optional[Callable[[urllib.request.Request, float], bytes]] = None,
-) -> str:
-    """Transcribe 16-bit mono PCM via the configured cloud AI provider."""
+) -> TranscriptionResult:
+    """Transcribe 16-bit mono PCM and return both final output and spoken original text."""
 
     if not pcm:
         raise CloudAsrError(i18n.t("没有录到声音"))
@@ -666,6 +709,7 @@ def transcribe_pcm(
             wav_bytes,
             output_script=settings.output_script,
             prompt_terms=prompt_terms,
+            include_original=include_original,
         )
         headers = {
             "Content-Type": "application/json",
@@ -745,11 +789,17 @@ def transcribe_pcm(
     if not isinstance(doc, dict):
         raise CloudAsrError(i18n.t("云端语音服务返回格式异常"))
 
-    raw_text = (
-        _extract_gemini_text(doc)
-        if provider == PROVIDER_GEMINI
-        else str(doc.get("text", "")).strip()
-    )
+    original_spoken = ""
+    if provider == PROVIDER_GEMINI:
+        gemini_raw = _extract_gemini_text(doc)
+        if include_original and normalize_output_script(settings.output_script) != OUTPUT_SCRIPT_RAW:
+            original_spoken, raw_text = _parse_gemini_bilingual_output(gemini_raw)
+        else:
+            raw_text = gemini_raw
+    else:
+        raw_text = str(doc.get("text", "")).strip()
+        original_spoken = raw_text
+
     if (
         raw_text
         and provider != PROVIDER_GEMINI
@@ -774,7 +824,27 @@ def transcribe_pcm(
     )
     if not text:
         raise CloudAsrError(i18n.t("没有听清内容"))
-    return text
+    return TranscriptionResult(text=text, original_text=original_spoken or text)
+
+
+def transcribe_pcm(
+    pcm: bytes,
+    settings: CloudAsrSettings,
+    *,
+    sample_rate: int = SAMPLE_RATE,
+    timeout: float = REQUEST_TIMEOUT_SECONDS,
+    _opener: Optional[Callable[[urllib.request.Request, float], bytes]] = None,
+) -> str:
+    """Transcribe 16-bit mono PCM via the configured cloud AI provider."""
+
+    return transcribe_pcm_detailed(
+        pcm,
+        settings,
+        sample_rate=sample_rate,
+        timeout=timeout,
+        include_original=False,
+        _opener=_opener,
+    ).text
 
 
 def _build_gemini_edit_payload(
@@ -1324,16 +1394,20 @@ class CloudAsrRunner:
         self._settings_provider = settings_provider
         self._transcriber = transcriber
         self._editor = editor
-        self._queue: "queue.Queue[Optional[Tuple[str, bytes, str, Callable[[str, Optional[str]], None]]]]" = (
+        self._queue: "queue.Queue[Optional[Tuple[str, bytes, str, Callable, bool]]]" = (
             queue.Queue()
         )
         self._thread = threading.Thread(target=self._run, name="cloud-asr", daemon=True)
         self._thread.start()
 
     def submit(
-        self, pcm: bytes, *, on_result: Callable[[str, Optional[str]], None]
+        self,
+        pcm: bytes,
+        *,
+        on_result: Callable,
+        include_original: bool = False,
     ) -> None:
-        self._queue.put(("transcribe", bytes(pcm), "", on_result))
+        self._queue.put(("transcribe", bytes(pcm), "", on_result, bool(include_original)))
 
     def submit_edit(
         self,
@@ -1342,22 +1416,34 @@ class CloudAsrRunner:
         *,
         on_result: Callable[[str, Optional[str]], None],
     ) -> None:
-        self._queue.put(("edit", bytes(pcm), str(original_text or ""), on_result))
+        self._queue.put(("edit", bytes(pcm), str(original_text or ""), on_result, False))
 
     def _run(self) -> None:
         while True:
             item = self._queue.get()
             if item is None:
                 return
-            kind, pcm, original_text, on_result = item
+            kind, pcm, original_text, on_result, include_original = item
             text = ""
+            spoken_original = ""
             error: Optional[str] = None
             try:
                 settings = self._settings_provider()
                 if kind == "edit":
                     text = self._editor(pcm, original_text, settings)
+                elif include_original and self._transcriber is transcribe_pcm:
+                    detailed = transcribe_pcm_detailed(
+                        pcm, settings, include_original=True
+                    )
+                    text = detailed.text
+                    spoken_original = detailed.original_text
                 else:
-                    text = self._transcriber(pcm, settings)
+                    res = self._transcriber(pcm, settings)
+                    if isinstance(res, TranscriptionResult):
+                        text = res.text
+                        spoken_original = res.original_text
+                    else:
+                        text = str(res)
             except CloudAsrError as exc:
                 error = str(exc)
             except BaseException as exc:  # noqa: BLE001
@@ -1372,7 +1458,10 @@ class CloudAsrRunner:
                     type(exc).__name__,
                 )
             try:
-                on_result(text, error)
+                if include_original and kind != "edit":
+                    on_result(text, error, spoken_original)
+                else:
+                    on_result(text, error)
             except BaseException as exc:  # noqa: BLE001
                 _LOGGER.warning(
                     "cloud asr callback error: error_type=%s", type(exc).__name__

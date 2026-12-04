@@ -830,7 +830,7 @@ Item {
                 }
 
                 // .hero-pic：橫放遙控器實物圖（逆時針旋轉 90° 水平展示於主卡左側），
-                // GPU RHI 下以 MultiEffect 做立體投影；軟體渲染下於右緣柔和融入底色。
+                // GPU RHI 下以 MultiEffect 做立體投影；軟體渲染下直接乾淨呈現，不疊加多餘漸層遮罩層。
                 Item {
                     id: heroPhoto
                     objectName: "deviceHeroPhoto"
@@ -846,7 +846,7 @@ Item {
                         id: heroPhotoImage
                         objectName: "deviceHeroPhotoImage"
                         anchors.centerIn: parent
-                        // 橫放旋轉 -90°：原本高度成為水平寬度，完整呈現水平遙控器輪廓。
+                        // 橫放旋轉 -90°：完整呈現水平遙控器輪廓，與卡片漸層自然融合。
                         height: SettingsController.isRc003Device ? 360 : 356
                         width: sourceSize.height > 0
                             ? height * sourceSize.width / sourceSize.height : height * 2 / 3
@@ -865,29 +865,6 @@ Item {
                             shadowBlur: 0.85
                             blurMax: 16
                             autoPaddingEnabled: true
-                        }
-                    }
-
-                    // 軟體渲染右緣柔和漸隱遮罩（窄視窗時自然融入卡片底色）
-                    Rectangle {
-                        objectName: "deviceHeroPhotoSoftwareFade"
-                        visible: !heroPhoto.useShaderEffects && SettingsController.photoAvailable
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        anchors.right: parent.right
-                        width: 28
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
-                            GradientStop { position: 0.0; color: "transparent" }
-                            GradientStop {
-                                position: 1.0
-                                color: Qt.rgba(
-                                    root.tokens ? root.tokens.heroMid.r : 0.26,
-                                    root.tokens ? root.tokens.heroMid.g : 0.18,
-                                    root.tokens ? root.tokens.heroMid.b : 0.48,
-                                    0.75
-                                )
-                            }
                         }
                     }
                 }

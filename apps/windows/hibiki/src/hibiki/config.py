@@ -589,6 +589,7 @@ def default_config() -> Dict[str, Any]:
             "trigger_mode": "auto_no_cursor",
             "position": "bottom",
             "margin_px": 56,
+            "height_percent": 10,
             "font_size": 42,
             "font_family": "WDXL Lubrifont TC",
             "text_color": "#FFFFFF",
@@ -600,6 +601,7 @@ def default_config() -> Dict[str, Any]:
             "outline_color": "#000000",
             "outline_width": 3,
             "duration_ms": 6000,
+            "show_comparison": True,
         },
         # 雲端 AI 語音打字設定（API 金鑰另存於本機加密密鑰檔，不寫入 config.json）。
         "cloud_asr_provider": "gemini",

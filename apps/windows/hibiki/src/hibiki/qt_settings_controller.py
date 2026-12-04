@@ -286,6 +286,7 @@ class SettingsController(QObject):
     _offlineAsrAddonProgressReady = Signal(object)
     _offlineAsrAddonInstallReady = Signal(object)
     subtitleSettingsChanged = Signal()
+    subtitleComparisonHistoryChanged = Signal()
     uiLanguageChanged = Signal()
     directAsrSettingsChanged = Signal()
     keyboardMacrosChanged = Signal()
@@ -617,6 +618,10 @@ class SettingsController(QObject):
             self._on_offline_asr_addon_install_ready
         )
         self._subtitle_preview_overlay = None
+        self._subtitle_comparison_history: List[Dict[str, str]] = (
+            subtitle_overlay_windows.load_subtitle_comparison_history()
+        )
+        self._subtitle_comparison_mtime: float = self._read_subtitle_history_mtime()
         self._settings_dirty = bool(self._removed_voice_bindings) and not self.configurationReadOnly
         self._mapping_dirty = bool(self._removed_voice_bindings) and not self.configurationReadOnly
         self._settings_revision = 0
@@ -4853,6 +4858,21 @@ class SettingsController(QObject):
     subtitleMarginPx = Property(
         int, lambda self: int(self._subtitle_cfg()["margin_px"]), notify=subtitleSettingsChanged
     )
+    subtitleHeightPercent = Property(
+        int,
+        lambda self: int(self._subtitle_cfg()["height_percent"]),
+        notify=subtitleSettingsChanged,
+    )
+    subtitleShowComparison = Property(
+        bool,
+        lambda self: bool(self._subtitle_cfg()["show_comparison"]),
+        notify=subtitleSettingsChanged,
+    )
+    subtitleComparisonHistory = Property(
+        list,
+        lambda self: list(self._subtitle_comparison_history),
+        notify=subtitleComparisonHistoryChanged,
+    )
     subtitleFontSize = Property(
         int, lambda self: int(self._subtitle_cfg()["font_size"]), notify=subtitleSettingsChanged
     )
@@ -4932,6 +4952,49 @@ class SettingsController(QObject):
         self._save_subtitle_fields({"margin_px": int(px)})
 
     @Slot(int)
+    def setSubtitleHeightPercent(self, percent: int) -> None:
+        snapped = subtitle_overlay_windows.snap_height_percent(percent)
+        self._save_subtitle_fields({"height_percent": snapped})
+
+    @Slot(bool)
+    def setSubtitleShowComparison(self, enabled: bool) -> None:
+        self._save_subtitle_fields({"show_comparison": bool(enabled)})
+
+    def _read_subtitle_history_mtime(self) -> float:
+        try:
+            path = subtitle_overlay_windows.subtitle_comparison_history_path()
+            return float(path.stat().st_mtime) if path.exists() else 0.0
+        except OSError:
+            return 0.0
+
+    @Slot()
+    def refreshSubtitleComparisonHistory(self) -> None:
+        mtime = self._read_subtitle_history_mtime()
+        if mtime != self._subtitle_comparison_mtime:
+            self._subtitle_comparison_mtime = mtime
+            self._subtitle_comparison_history = (
+                subtitle_overlay_windows.load_subtitle_comparison_history()
+            )
+            self.subtitleComparisonHistoryChanged.emit()
+
+    @Slot()
+    def clearSubtitleComparisonHistory(self) -> None:
+        subtitle_overlay_windows.clear_subtitle_comparison_history()
+        self._subtitle_comparison_mtime = 0.0
+        if self._subtitle_comparison_history:
+            self._subtitle_comparison_history = []
+            self.subtitleComparisonHistoryChanged.emit()
+
+    @Slot(str)
+    def copySubtitleComparisonText(self, text: str) -> None:
+        cleaned = str(text or "").strip()
+        if not cleaned:
+            return
+        clipboard = QGuiApplication.clipboard()
+        if clipboard is not None:
+            clipboard.setText(cleaned)
+
+    @Slot(int)
     def setSubtitleFontSize(self, size: int) -> None:
         self._save_subtitle_fields({"font_size": int(size)})
 
@@ -4986,9 +5049,14 @@ class SettingsController(QObject):
         if self._subtitle_preview_overlay is None:
             self._subtitle_preview_overlay = subtitle_overlay_windows.SubtitleOverlay()
         sample = i18n.t("HiBiKi AI 字幕预览：没有游标输入时，语音内容会像电视字幕一样显示在这里！")
+        sample_orig = i18n.t("原文示例：今天天气真好，测试双语对照字幕。")
         preview_cfg = dict(self._subtitle_cfg())
         preview_cfg["duration_ms"] = max(3500, int(preview_cfg.get("duration_ms") or 5000))
-        self._subtitle_preview_overlay.show(sample, preview_cfg)
+        self._subtitle_preview_overlay.show(
+            sample,
+            preview_cfg,
+            original_text=sample_orig if preview_cfg.get("show_comparison", True) else "",
+        )
 
     @Slot()
     def hideSubtitlePreview(self) -> None:
@@ -7861,6 +7929,7 @@ class SettingsController(QObject):
             elif running is False and not self._get_bridge_launch_busy():
                 self._start_bridge_requested = False
                 self.startBridge()
+        self.refreshSubtitleComparisonHistory()
 
     @Slot()
     def startKeyDetection(self) -> None:

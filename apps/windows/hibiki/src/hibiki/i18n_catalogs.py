@@ -840,6 +840,19 @@ EN_TRANSLATIONS: Dict[str, str] = {
     "字幕在屏幕上保留的时间": "How long captions stay visible on screen",
     "常驻": "Stay",
     "屏幕实景预览": "Live Screen Preview",
+    "原文与输出对照": "Original & Output Comparison",
+    "在电视字幕上方同步显示说话原文，下方显示翻译或最终输出结果": "Show the original spoken text above and the translated/final output below on TV subtitles",
+    "字幕高度（屏幕比例）": "Subtitle Height (Screen %)",
+    "0%（底部）": "0% (Bottom)",
+    "50%（中央）": "50% (Center)",
+    "100%（顶部）": "100% (Top)",
+    "原文示例：今天天气真好": "Original sample: Today's weather is great",
+    "原文示例：今天天气真好，测试双语对照字幕。": "Original: Today's weather is great, testing bilingual subtitles.",
+    "原文与输出结果对照表": "Original vs. Output Comparison Table",
+    "实时记录每次语音识别的说话原文与最终翻译／输出结果，点击任一行可复制输出结果": "Live table of spoken original text and final translated/output results; click any row to copy the output",
+    "清空": "Clear",
+    "输出结果": "Output Result",
+    "尚无字幕对照记录；按住遥控器语音键说话后将自动显示在此": "No subtitle comparison entries yet; hold the remote Voice key to speak and entries will appear here",
 }
 
 # ---------------------------------------------------------------------------
@@ -1672,6 +1685,19 @@ JA_TRANSLATIONS: Dict[str, str] = {
     "字幕在屏幕上保留的时间": "字幕を画面に表示し続ける時間",
     "常驻": "常時",
     "屏幕实景预览": "画面でプレビュー",
+    "原文与输出对照": "原文と出力の対照表示",
+    "在电视字幕上方同步显示说话原文，下方显示翻译或最终输出结果": "テレビ字幕の上段に発話原文、下段に翻訳または最終出力を同時表示します",
+    "字幕高度（屏幕比例）": "字幕の高さ（画面比率）",
+    "0%（底部）": "0%（下部）",
+    "50%（中央）": "50%（中央）",
+    "100%（顶部）": "100%（上部）",
+    "原文示例：今天天气真好": "原文サンプル：今日はとても良い天気です",
+    "原文示例：今天天气真好，测试双语对照字幕。": "原文：今日はとても良い天気です。対照字幕をテストしています。",
+    "原文与输出结果对照表": "原文と出力結果の対照表",
+    "实时记录每次语音识别的说话原文与最终翻译／输出结果，点击任一行可复制输出结果": "音声認識ごとの発話原文と最終翻訳／出力結果を一覧表示します（行クリックで出力をコピー）",
+    "清空": "クリア",
+    "输出结果": "出力結果",
+    "尚无字幕对照记录；按住遥控器语音键说话后将自动显示在此": "対照記録はまだありません。リモコンの音声ボタンを押して話すと自動で追加されます",
 }
 
 _DYNAMIC_PATTERNS_EN = (

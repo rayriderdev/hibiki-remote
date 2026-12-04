@@ -1463,7 +1463,7 @@ Item {
             Rectangle {
                 objectName: "subtitleLivePreviewCanvas"
                 Layout.fillWidth: true
-                implicitHeight: 92
+                implicitHeight: SettingsController.subtitleShowComparison ? 116 : 92
                 radius: root.tokens.cornerRadiusControl
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: "#141024" }
@@ -1475,37 +1475,83 @@ Item {
 
                 Rectangle {
                     anchors.centerIn: parent
-                    width: Math.min(parent.width - 24, previewText.implicitWidth + 28)
-                    height: Math.min(parent.height - 16, previewText.implicitHeight + 16)
+                    width: Math.min(parent.width - 24, previewCol.implicitWidth + 28)
+                    height: Math.min(parent.height - 14, previewCol.implicitHeight + 16)
                     radius: 10
                     color: SettingsController.subtitleBoxEnabled
                         ? Qt.rgba(0, 0, 0, SettingsController.subtitleBoxOpacity / 100.0)
                         : "transparent"
 
-                    // 模擬陰影層
-                    Text {
-                        visible: SettingsController.subtitleShadowEnabled
+                    Column {
+                        id: previewCol
                         anchors.centerIn: parent
-                        anchors.horizontalCenterOffset: 2
-                        anchors.verticalCenterOffset: 3
-                        text: previewText.text
-                        font.family: previewText.font.family
-                        font.pixelSize: previewText.font.pixelSize
-                        font.weight: Font.Bold
-                        color: "#AA000000"
-                    }
+                        spacing: 4
 
-                    Text {
-                        id: previewText
-                        objectName: "subtitlePreviewSampleText"
-                        anchors.centerIn: parent
-                        text: qsTr("HiBiKi AI 电视字幕样式预览")
-                        font.family: SettingsController.subtitleFontFamily
-                        font.pixelSize: Math.max(16, Math.min(34, Math.round(SettingsController.subtitleFontSize * 0.62)))
-                        font.weight: Font.Bold
-                        color: SettingsController.subtitleTextColor
-                        style: SettingsController.subtitleOutlineEnabled ? Text.Outline : Text.Normal
-                        styleColor: SettingsController.subtitleOutlineColor
+                        Item {
+                            visible: SettingsController.subtitleShowComparison
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: previewOrigText.implicitWidth
+                            height: previewOrigText.implicitHeight
+
+                            Text {
+                                visible: SettingsController.subtitleShadowEnabled
+                                x: 1
+                                y: 2
+                                text: previewOrigText.text
+                                font.family: previewOrigText.font.family
+                                font.pixelSize: previewOrigText.font.pixelSize
+                                font.weight: Font.Normal
+                                color: "#AA000000"
+                            }
+                            Text {
+                                id: previewOrigText
+                                objectName: "subtitlePreviewOrigText"
+                                text: qsTr("原文示例：今天天气真好")
+                                font.family: SettingsController.subtitleFontFamily
+                                font.pixelSize: Math.max(12, Math.min(20, Math.round(previewText.font.pixelSize * 0.62)))
+                                font.weight: Font.Normal
+                                color: "#D6E4FF"
+                                style: SettingsController.subtitleOutlineEnabled ? Text.Outline : Text.Normal
+                                styleColor: SettingsController.subtitleOutlineColor
+                            }
+                        }
+
+                        Rectangle {
+                            visible: SettingsController.subtitleShowComparison
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: Math.max(previewText.implicitWidth, previewOrigText.implicitWidth)
+                            height: 1
+                            color: "#44E2E8F0"
+                        }
+
+                        Item {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: previewText.implicitWidth
+                            height: previewText.implicitHeight
+
+                            Text {
+                                visible: SettingsController.subtitleShadowEnabled
+                                x: 2
+                                y: 3
+                                text: previewText.text
+                                font.family: previewText.font.family
+                                font.pixelSize: previewText.font.pixelSize
+                                font.weight: Font.Normal
+                                color: "#AA000000"
+                            }
+
+                            Text {
+                                id: previewText
+                                objectName: "subtitlePreviewSampleText"
+                                text: qsTr("HiBiKi AI 电视字幕样式预览")
+                                font.family: SettingsController.subtitleFontFamily
+                                font.pixelSize: Math.max(16, Math.min(36, Math.round(SettingsController.subtitleFontSize * 0.36)))
+                                font.weight: Font.Normal
+                                color: SettingsController.subtitleTextColor
+                                style: SettingsController.subtitleOutlineEnabled ? Text.Outline : Text.Normal
+                                styleColor: SettingsController.subtitleOutlineColor
+                            }
+                        }
                     }
                 }
             }
@@ -1513,7 +1559,7 @@ Item {
             // ── 可捲動偏好設定列表 ──
             ScrollView {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 280
+                Layout.preferredHeight: 300
                 clip: true
                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
@@ -1543,42 +1589,75 @@ Item {
                     InlineSettingsRow {
                         tokens: root.tokens
                         Layout.fillWidth: true
-                        titleText: qsTr("字幕位置")
-                        descriptionText: qsTr("距边缘高度：%1 px").arg(SettingsController.subtitleMarginPx)
-                        showDivider: false
+                        titleText: qsTr("原文与输出对照")
+                        descriptionText: qsTr("在电视字幕上方同步显示说话原文，下方显示翻译或最终输出结果")
+                        showDivider: true
 
-                        ChipGroup {
-                            objectName: "subtitlePositionChips"
+                        CompactSwitch {
+                            id: subtitleShowComparisonSwitch
+                            objectName: "subtitleShowComparisonSwitch"
                             tokens: root.tokens
-                            model: [qsTr("底部"), qsTr("中央"), qsTr("顶部")]
-                            currentIndex: SettingsController.subtitlePositionIndex
-                            onActivated: function(index) {
-                                SettingsController.setSubtitlePositionIndex(index)
+                            Binding {
+                                target: subtitleShowComparisonSwitch
+                                property: "checked"
+                                value: SettingsController.subtitleShowComparison
+                                restoreMode: Binding.RestoreNone
                             }
+                            onToggled: SettingsController.setSubtitleShowComparison(checked)
                         }
                     }
 
-                    RowLayout {
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 10
-                        UiLabel {
-                            tokens: root.tokens
-                            kind: noteKind
-                            text: qsTr("距边缘高度")
-                        }
-                        Slider {
-                            objectName: "subtitleMarginSlider"
+                        spacing: 4
+
+                        RowLayout {
                             Layout.fillWidth: true
-                            from: 0
-                            to: 300
-                            stepSize: 4
-                            value: SettingsController.subtitleMarginPx
-                            onMoved: SettingsController.setSubtitleMarginPx(Math.round(value))
+                            spacing: 10
+                            UiLabel {
+                                tokens: root.tokens
+                                kind: bodyKind
+                                text: qsTr("字幕高度（屏幕比例）")
+                            }
+                            Slider {
+                                objectName: "subtitleHeightPercentSlider"
+                                Layout.fillWidth: true
+                                from: 0
+                                to: 100
+                                stepSize: 5
+                                snapMode: Slider.SnapAlways
+                                value: SettingsController.subtitleHeightPercent
+                                onMoved: SettingsController.setSubtitleHeightPercent(Math.round(value))
+                            }
+                            UiLabel {
+                                objectName: "subtitleHeightPercentValue"
+                                tokens: root.tokens
+                                kind: noteKind
+                                Layout.minimumWidth: 42
+                                horizontalAlignment: Text.AlignRight
+                                text: SettingsController.subtitleHeightPercent + "%"
+                            }
                         }
-                        UiLabel {
-                            tokens: root.tokens
-                            kind: noteKind
-                            text: SettingsController.subtitleMarginPx + " px"
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            UiLabel {
+                                tokens: root.tokens
+                                kind: noteKind
+                                text: qsTr("0%（底部）")
+                            }
+                            Item { Layout.fillWidth: true }
+                            UiLabel {
+                                tokens: root.tokens
+                                kind: noteKind
+                                text: qsTr("50%（中央）")
+                            }
+                            Item { Layout.fillWidth: true }
+                            UiLabel {
+                                tokens: root.tokens
+                                kind: noteKind
+                                text: qsTr("100%（顶部）")
+                            }
                         }
                     }
 
@@ -1595,15 +1674,19 @@ Item {
                         Slider {
                             objectName: "subtitleFontSizeSlider"
                             Layout.fillWidth: true
-                            from: 22
-                            to: 76
+                            from: 20
+                            to: 144
                             stepSize: 2
+                            snapMode: Slider.SnapAlways
                             value: SettingsController.subtitleFontSize
                             onMoved: SettingsController.setSubtitleFontSize(Math.round(value))
                         }
                         UiLabel {
+                            objectName: "subtitleFontSizeValue"
                             tokens: root.tokens
                             kind: noteKind
+                            Layout.minimumWidth: 52
+                            horizontalAlignment: Text.AlignRight
                             text: SettingsController.subtitleFontSize + " px"
                         }
                     }
@@ -1730,7 +1813,7 @@ Item {
                             objectName: "subtitleOutlineWidthSlider"
                             Layout.fillWidth: true
                             from: 1
-                            to: 6
+                            to: 8
                             stepSize: 1
                             value: SettingsController.subtitleOutlineWidth
                             onMoved: SettingsController.setSubtitleOutlineWidth(Math.round(value))
@@ -3249,7 +3332,7 @@ Item {
                     tokens: root.tokens
                     titleText: qsTr("打开字幕")
                     descriptionText: qsTr("无游标输入时在屏幕底部以电视大字显示刚说出的语音内容（可于「按键」页绑定快捷键开关）")
-                    showDivider: false
+                    showDivider: subtitleComparisonPanel.visible
 
                     RowLayout {
                         spacing: root.tokens.spacingSmall
@@ -3276,6 +3359,198 @@ Item {
                             enabled: !root.configurationWriteBusy
                             Accessible.name: qsTr("打开字幕")
                             onToggled: SettingsController.setSubtitleEnabled(checked)
+                        }
+                    }
+                }
+
+                // ── 字幕「原文與輸出結果對照表」──
+                ColumnLayout {
+                    id: subtitleComparisonPanel
+                    objectName: "subtitleComparisonTable"
+                    Layout.fillWidth: true
+                    Layout.topMargin: 8
+                    spacing: 6
+                    visible: SettingsController.subtitleEnabled
+                        || SettingsController.subtitleComparisonHistory.length > 0
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        UiLabel {
+                            tokens: root.tokens
+                            kind: bodyKind
+                            text: qsTr("原文与输出结果对照表")
+                        }
+
+                        InfoBubbleBadge {
+                            tokens: root.tokens
+                            text: qsTr("实时记录每次语音识别的说话原文与最终翻译／输出结果，点击任一行可复制输出结果")
+                        }
+
+                        Item { Layout.fillWidth: true }
+
+                        CompactButton {
+                            objectName: "clearSubtitleComparisonButton"
+                            tokens: root.tokens
+                            flat: true
+                            text: qsTr("清空")
+                            enabled: SettingsController.subtitleComparisonHistory.length > 0
+                            onClicked: SettingsController.clearSubtitleComparisonHistory()
+                        }
+                    }
+
+                    // 雙欄表頭（原文 | 輸出結果）
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 32
+                        radius: root.tokens.cornerRadiusSmall
+                        color: root.tokens.surfaceMuted
+                        border.width: 1
+                        border.color: root.tokens.border
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
+                            spacing: 10
+
+                            UiLabel {
+                                tokens: root.tokens
+                                kind: noteKind
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                text: qsTr("原文")
+                            }
+
+                            Rectangle {
+                                width: 1
+                                Layout.fillHeight: true
+                                Layout.topMargin: 5
+                                Layout.bottomMargin: 5
+                                color: root.tokens.border
+                            }
+
+                            UiLabel {
+                                tokens: root.tokens
+                                kind: noteKind
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                text: qsTr("输出结果")
+                            }
+                        }
+                    }
+
+                    // 空白提示
+                    Rectangle {
+                        Layout.fillWidth: true
+                        visible: SettingsController.subtitleComparisonHistory.length === 0
+                        implicitHeight: 46
+                        radius: root.tokens.cornerRadiusSmall
+                        color: "transparent"
+                        border.width: 1
+                        border.color: root.tokens.border
+
+                        UiLabel {
+                            anchors.centerIn: parent
+                            tokens: root.tokens
+                            kind: noteKind
+                            text: qsTr("尚无字幕对照记录；按住遥控器语音键说话后将自动显示在此")
+                        }
+                    }
+
+                    // 可捲動對照列表（最新一筆在最上方）
+                    ScrollView {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.min(
+                            220,
+                            Math.max(54, SettingsController.subtitleComparisonHistory.length * 56)
+                        )
+                        visible: SettingsController.subtitleComparisonHistory.length > 0
+                        clip: true
+                        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+                        ColumnLayout {
+                            width: parent.width - 8
+                            spacing: 4
+
+                            Repeater {
+                                model: SettingsController.subtitleComparisonHistory
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    implicitHeight: Math.max(44, compRowLayout.implicitHeight + 14)
+                                    radius: root.tokens.cornerRadiusSmall
+                                    color: compRowMouse.containsMouse
+                                        ? root.tokens.surfaceHover
+                                        : root.tokens.surface
+                                    border.width: 1
+                                    border.color: root.tokens.border
+
+                                    RowLayout {
+                                        id: compRowLayout
+                                        anchors.fill: parent
+                                        anchors.margins: 8
+                                        spacing: 10
+
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            Layout.preferredWidth: 1
+                                            spacing: 2
+
+                                            UiLabel {
+                                                tokens: root.tokens
+                                                kind: bodyKind
+                                                Layout.fillWidth: true
+                                                wrapMode: Text.Wrap
+                                                text: String(modelData.original || "")
+                                            }
+                                            UiLabel {
+                                                tokens: root.tokens
+                                                kind: noteKind
+                                                visible: String(modelData.timestamp || "").length > 0
+                                                text: String(modelData.timestamp || "")
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            width: 1
+                                            Layout.fillHeight: true
+                                            color: root.tokens.border
+                                        }
+
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            Layout.preferredWidth: 1
+                                            spacing: 2
+
+                                            UiLabel {
+                                                tokens: root.tokens
+                                                kind: bodyKind
+                                                Layout.fillWidth: true
+                                                wrapMode: Text.Wrap
+                                                text: String(modelData.output || "")
+                                            }
+                                            UiLabel {
+                                                tokens: root.tokens
+                                                kind: noteKind
+                                                visible: String(modelData.language || "").length > 0
+                                                text: String(modelData.language || "")
+                                            }
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: compRowMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: SettingsController.copySubtitleComparisonText(
+                                            String(modelData.output || "")
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

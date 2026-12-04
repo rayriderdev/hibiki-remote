@@ -666,10 +666,23 @@ class VoiceCaptureMixin:
                     len(pcm) // 2,
                     peak,
                 )
+                sub_cfg = config.subtitle_settings(self._config)
+                want_orig = bool(sub_cfg.get("show_comparison", True))
                 self._cloud_asr_runner.submit(
                     pcm,
-                    on_result=lambda txt, err, s=slot: self._on_direct_asr_result(
-                        txt, err, slot=s
+                    include_original=want_orig,
+                    on_result=(
+                        (
+                            lambda txt, err, orig="", s=slot: self._on_direct_asr_result(
+                                txt, err, slot=s, original_text=orig
+                            )
+                        )
+                        if want_orig
+                        else (
+                            lambda txt, err, s=slot: self._on_direct_asr_result(
+                                txt, err, slot=s
+                            )
+                        )
                     ),
                 )
             elif asr_mode == config.VOICE_KEY_PLUGIN_LOCAL_ASR:
@@ -797,14 +810,18 @@ class VoiceCaptureMixin:
             return i18n.t(f"修正待命｜请按住语音键说修改指令（原句：{preview}）")
         return i18n.t("修正待命｜请按住语音键说修改指令")
 
-    def _show_subtitle(self, text: str) -> None:
-        """Display ``text`` on the TV-style floating subtitle overlay."""
+    def _show_subtitle(self, text: str, *, original_text: str = "") -> None:
+        """Display ``text`` (and optional ``original_text`` comparison) on TV subtitle overlay."""
 
         overlay = getattr(self, "_subtitle_overlay", None)
         if overlay is None:
             return
         try:
-            overlay.show(text, config.subtitle_settings(self._config))
+            overlay.show(
+                text,
+                config.subtitle_settings(self._config),
+                original_text=original_text,
+            )
         except BaseException as exc:  # noqa: BLE001 - subtitle is best effort
             self._logger.warning(
                 "subtitle overlay show failed: error_type=%s",
@@ -812,11 +829,16 @@ class VoiceCaptureMixin:
             )
 
     def _on_direct_asr_result(
-        self, text: str, error: Optional[str], *, slot: Optional[int] = None
+        self,
+        text: str,
+        error: Optional[str],
+        *,
+        slot: Optional[int] = None,
+        original_text: str = "",
     ) -> None:
         """直出語音辨識回呼：依設定輸入前景視窗，或在開啟字幕／無游標時顯示電視風格大字字幕。"""
 
-        from . import subtitle_overlay_windows
+        from . import cloud_asr, subtitle_overlay_windows
 
         if error:
             self._logger.warning("direct asr failed: %s", error)
@@ -826,6 +848,17 @@ class VoiceCaptureMixin:
         if not value:
             self._logger.info("direct asr returned no text")
             return
+        orig_clean = str(original_text or "").strip() or value
+
+        try:
+            lang_badge = cloud_asr.output_script_badge(
+                config.asr_output_script(self._config)
+            )
+            subtitle_overlay_windows.record_subtitle_comparison(
+                value, orig_clean, language=lang_badge
+            )
+        except BaseException:  # noqa: BLE001 - best effort comparison log
+            pass
 
         sub_cfg = config.subtitle_settings(self._config)
         sub_enabled = bool(sub_cfg.get("enabled", False))
@@ -838,7 +871,7 @@ class VoiceCaptureMixin:
 
         # 1. 無游標且開啟字幕 → 不對非編輯視窗亂送按鍵，直接於螢幕顯示電視大字字幕！
         if sub_enabled and not has_cursor:
-            self._show_subtitle(value)
+            self._show_subtitle(value, original_text=orig_clean)
             with self._voice_shortcut.lock:
                 self._last_direct_asr_text = value
                 self._last_direct_asr_at = time.monotonic()
@@ -852,7 +885,7 @@ class VoiceCaptureMixin:
 
         # 2. 有游標且設定「總是顯示字幕」→ 同時顯示電視字幕並正常打字。
         if sub_enabled and sub_trigger == subtitle_overlay_windows.SUBTITLE_TRIGGER_ALWAYS:
-            self._show_subtitle(value)
+            self._show_subtitle(value, original_text=orig_clean)
 
         mode = config.direct_text_input_mode(self._config)
         try:
@@ -871,7 +904,7 @@ class VoiceCaptureMixin:
                         self._last_direct_asr_slot = int(slot)
             elif sub_enabled:
                 # 游標實際無法送字時優雅回退為螢幕字幕，不漏掉剛才說的話。
-                self._show_subtitle(value)
+                self._show_subtitle(value, original_text=orig_clean)
                 with self._voice_shortcut.lock:
                     self._last_direct_asr_text = value
                     self._last_direct_asr_at = time.monotonic()
@@ -888,7 +921,7 @@ class VoiceCaptureMixin:
                 type(exc).__name__,
             )
             if sub_enabled:
-                self._show_subtitle(value)
+                self._show_subtitle(value, original_text=orig_clean)
             else:
                 self._show_direct_asr_notice(i18n.t("语音已识别，但文字输出失败"))
 

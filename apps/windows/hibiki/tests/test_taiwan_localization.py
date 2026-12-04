@@ -752,6 +752,7 @@ assert sidebar_status is not None and sidebar_conn_label is not None
 assert hero_photo.property("useShaderEffects") is False
 assert hero_img.property("visible") is True
 assert float(hero_img.property("rotation")) == -90.0
+assert root.findChild(QObject, "deviceHeroPhotoSoftwareFade") is None
 assert float(hero_img.property("height")) >= 340.0
 assert hero_img.property("source").toString().endswith("Chromecast-remote-photo.png")
 assert float(hero_right.property("x")) > float(hero_photo.property("x"))
@@ -2127,8 +2128,8 @@ class MultilingualOutputAndUiTests(unittest.TestCase):
                     self.shown = []
                     self.hidden = 0
 
-                def show(self, text, style_cfg) -> None:
-                    self.shown.append((text, dict(style_cfg)))
+                def show(self, text, style_cfg, *, original_text="") -> None:
+                    self.shown.append((text, dict(style_cfg), original_text))
 
                 def hide(self) -> None:
                     self.hidden += 1
@@ -2178,17 +2179,104 @@ class MultilingualOutputAndUiTests(unittest.TestCase):
             ), mock.patch.object(
                 text_injector_windows, "inject_text", side_effect=lambda t, **kw: (injected.append(t), True)[1]
             ):
-                h._on_direct_asr_result("這是一句電視風格語音字幕", None, slot=1)
+                h._on_direct_asr_result(
+                    "今日はいい天気ですね",
+                    None,
+                    slot=1,
+                    original_text="今天天氣真好",
+                )
             self.assertEqual(injected, [])
             self.assertEqual(len(h._subtitle_overlay.shown), 1)
-            self.assertEqual(h._subtitle_overlay.shown[0][0], "這是一句電視風格語音字幕")
+            self.assertEqual(h._subtitle_overlay.shown[0][0], "今日はいい天気ですね")
+            self.assertEqual(h._subtitle_overlay.shown[0][2], "今天天氣真好")
 
             # Toggle OFF hides active subtitle
             h._on_button_trigger("volume_mute", button_gesture.ButtonTrigger.SINGLE_CLICK)
             self.assertFalse(config.subtitle_settings(h._config)["enabled"])
             self.assertEqual(h._subtitle_overlay.hidden, 1)
 
-        # 3. Live Win32 SubtitleOverlay startup + draw regression (no lock deadlock, no 64-bit ctypes overflow)
+            # 2b. Verify 144px font size, 0..100% height ratio (5% step), and comparison history
+            norm = subtitle_overlay_windows.normalize_subtitle_settings(
+                {"font_size": 144, "height_percent": 33, "show_comparison": True}
+            )
+            self.assertEqual(norm["font_size"], 144)
+            self.assertEqual(norm["height_percent"], 35)
+            self.assertTrue(norm["show_comparison"])
+            clamped = subtitle_overlay_windows.normalize_subtitle_settings(
+                {"font_size": 220, "height_percent": 108}
+            )
+            self.assertEqual(clamped["font_size"], 144)
+            self.assertEqual(clamped["height_percent"], 100)
+
+            y_bot = subtitle_overlay_windows.compute_subtitle_y(0, 1080, 120, 0)
+            y_mid = subtitle_overlay_windows.compute_subtitle_y(0, 1080, 120, 50)
+            y_top = subtitle_overlay_windows.compute_subtitle_y(0, 1080, 120, 100)
+            self.assertGreater(y_bot, y_mid)
+            self.assertGreater(y_mid, y_top)
+            self.assertEqual(y_top, 16)
+            self.assertEqual(y_bot, 1080 - 120 - 16)
+
+            hist_path = Path(tmp) / "subtitle_history.json"
+            subtitle_overlay_windows.record_subtitle_comparison(
+                "Good morning!", "早安！", language="EN", path=hist_path
+            )
+            rows = subtitle_overlay_windows.load_subtitle_comparison_history(path=hist_path)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["original"], "早安！")
+            self.assertEqual(rows[0]["output"], "Good morning!")
+            self.assertEqual(rows[0]["language"], "EN")
+            subtitle_overlay_windows.clear_subtitle_comparison_history(path=hist_path)
+            self.assertEqual(
+                subtitle_overlay_windows.load_subtitle_comparison_history(path=hist_path), []
+            )
+
+            # 2c. Gemini bilingual JSON detailed transcription returns original + output
+            pcm_sample = b"\x00\x01" * 1600
+            gemini_cfg = cloud_asr.CloudAsrSettings(
+                provider=cloud_asr.PROVIDER_GEMINI,
+                output_script=cloud_asr.OUTPUT_SCRIPT_JA,
+                api_key="test-key",
+            )
+            captured_bodies = []
+
+            def _fake_gemini_bilingual(req, _timeout):
+                captured_bodies.append(json.loads(req.data.decode("utf-8")))
+                return json.dumps(
+                    {
+                        "candidates": [
+                            {
+                                "content": {
+                                    "parts": [
+                                        {
+                                            "text": json.dumps(
+                                                {
+                                                    "original": "今天天氣真好",
+                                                    "output": "今日はいい天気ですね",
+                                                },
+                                                ensure_ascii=False,
+                                            )
+                                        }
+                                    ]
+                                }
+                            }
+                        ]
+                    }
+                ).encode("utf-8")
+
+            detailed = cloud_asr.transcribe_pcm_detailed(
+                pcm_sample,
+                gemini_cfg,
+                include_original=True,
+                _opener=_fake_gemini_bilingual,
+            )
+            self.assertEqual(detailed.original_text, "今天天氣真好")
+            self.assertEqual(detailed.text, "今日はいい天気ですね")
+            self.assertEqual(
+                captured_bodies[0]["generationConfig"].get("responseMimeType"),
+                "application/json",
+            )
+
+        # 3. Live Win32 SubtitleOverlay startup + bilingual 144px draw regression
         import sys
         import time
 
@@ -2197,21 +2285,24 @@ class MultilingualOutputAndUiTests(unittest.TestCase):
             try:
                 t0 = time.monotonic()
                 posted = overlay.show(
-                    "HiBiKi AI 字幕測試",
+                    "今日はいい天気ですね",
                     {
                         **subtitle_overlay_windows.default_subtitle_settings(),
                         "enabled": True,
-                        "font_size": 56,
-                        "box_enabled": False,
+                        "font_size": 144,
+                        "height_percent": 20,
+                        "show_comparison": True,
+                        "box_enabled": True,
                         "outline_enabled": True,
                         "shadow_enabled": True,
                         "duration_ms": 0,
                     },
+                    original_text="今天天氣真好",
                 )
                 elapsed = time.monotonic() - t0
                 self.assertTrue(posted)
-                self.assertLess(elapsed, 1.0)
-                deadline = time.monotonic() + 1.0
+                self.assertLess(elapsed, 1.5)
+                deadline = time.monotonic() + 1.5
                 while not overlay._last_draw_ok and time.monotonic() < deadline:
                     time.sleep(0.02)
                 self.assertTrue(overlay._last_draw_ok)
