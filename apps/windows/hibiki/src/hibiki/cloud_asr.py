@@ -33,7 +33,7 @@ import uuid
 import wave
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from . import __version__, i18n, voice_dictionary, voice_edit, zh_tw_converter
 
@@ -92,6 +92,125 @@ OUTPUT_SCRIPT_BADGES: Dict[str, str] = {
     OUTPUT_SCRIPT_JA: "日本語",
     OUTPUT_SCRIPT_RAW: "原文",
 }
+
+OUTPUT_SCRIPT_LABELS: Dict[str, str] = {
+    OUTPUT_SCRIPT_ZH_TW: "繁體中文",
+    OUTPUT_SCRIPT_ZH_CN: "简体中文",
+    OUTPUT_SCRIPT_EN: "English",
+    OUTPUT_SCRIPT_JA: "日本語",
+    OUTPUT_SCRIPT_RAW: "原文",
+}
+
+DEFAULT_OUTPUT_CYCLE_ENABLED: Tuple[str, ...] = (
+    OUTPUT_SCRIPT_ZH_TW,
+    OUTPUT_SCRIPT_ZH_CN,
+    OUTPUT_SCRIPT_EN,
+    OUTPUT_SCRIPT_JA,
+)
+
+
+def output_script_label(script: object) -> str:
+    """Return full display label for an ASR output script."""
+
+    code = normalize_output_script(script)
+    if code == OUTPUT_SCRIPT_RAW:
+        return i18n.t("原文")
+    return OUTPUT_SCRIPT_LABELS.get(code, "繁體中文")
+
+
+def default_output_cycle() -> List[Dict[str, object]]:
+    """Return the default ordered output-language cycle configuration.
+
+    Default enabled rotation is strictly: 繁中 → 简中 → 英文 → 日文;
+    ``raw`` (原文) is available in the list so users can opt into it.
+    """
+
+    return [
+        {"code": code, "enabled": code in DEFAULT_OUTPUT_CYCLE_ENABLED}
+        for code in VALID_OUTPUT_SCRIPTS
+    ]
+
+
+def normalize_output_cycle(raw: object) -> List[Dict[str, object]]:
+    """Normalize a user-configured output-language cycle list.
+
+    - Preserves valid user ordering and enabled flags.
+    - Deduplicates codes and appends any missing valid scripts at the end.
+    - Guarantees at least one script remains enabled.
+    """
+
+    items: List[Dict[str, object]] = []
+    seen = set()
+    if isinstance(raw, (list, tuple)):
+        for entry in raw:
+            if isinstance(entry, dict):
+                raw_code = entry.get("code")
+                if not isinstance(raw_code, str) or not raw_code.strip():
+                    continue
+                code = normalize_output_script(raw_code)
+                # Guard against unknown strings collapsing to default zh-TW twice.
+                cleaned = raw_code.strip().replace("_", "-").casefold()
+                if cleaned not in {
+                    "zh-tw", "tw", "hant", "zh-hant",
+                    "zh-cn", "cn", "hans", "zh-hans",
+                    "en", "en-us", "en-gb", "english",
+                    "ja", "ja-jp", "jp", "japanese",
+                    "raw", "auto", "none",
+                }:
+                    continue
+                enabled = bool(entry.get("enabled", True))
+            elif isinstance(entry, str) and entry.strip():
+                cleaned = entry.strip().replace("_", "-").casefold()
+                if cleaned not in {
+                    "zh-tw", "tw", "hant", "zh-hant",
+                    "zh-cn", "cn", "hans", "zh-hans",
+                    "en", "en-us", "en-gb", "english",
+                    "ja", "ja-jp", "jp", "japanese",
+                    "raw", "auto", "none",
+                }:
+                    continue
+                code = normalize_output_script(entry)
+                enabled = True
+            else:
+                continue
+            if code in seen:
+                continue
+            seen.add(code)
+            items.append({"code": code, "enabled": enabled})
+
+    for code in VALID_OUTPUT_SCRIPTS:
+        if code not in seen:
+            seen.add(code)
+            items.append(
+                {
+                    "code": code,
+                    "enabled": code in DEFAULT_OUTPUT_CYCLE_ENABLED if not raw else False,
+                }
+            )
+
+    if not any(bool(item["enabled"]) for item in items):
+        items[0]["enabled"] = True
+    return items
+
+
+def enabled_output_cycle_scripts(raw: object) -> List[str]:
+    """Return the ordered list of enabled output scripts for cycling."""
+
+    normalized = normalize_output_cycle(raw)
+    enabled = [str(item["code"]) for item in normalized if bool(item["enabled"])]
+    return enabled or [DEFAULT_OUTPUT_SCRIPT]
+
+
+def next_output_script(current: object, cycle_raw: object) -> str:
+    """Return the next enabled output script in the configured cycle order."""
+
+    enabled = enabled_output_cycle_scripts(cycle_raw)
+    active = normalize_output_script(current)
+    try:
+        idx = enabled.index(active)
+    except ValueError:
+        return enabled[0]
+    return enabled[(idx + 1) % len(enabled)]
 
 DEFAULT_MODELS: Dict[str, str] = {
     PROVIDER_GEMINI: "gemini-2.5-flash",
@@ -227,6 +346,10 @@ def output_script_badge(value: object) -> str:
     """Return a short visual badge label for the active voice output language."""
 
     script = normalize_output_script(value)
+    if script == OUTPUT_SCRIPT_ZH_CN:
+        return i18n.t("简中")
+    if script == OUTPUT_SCRIPT_RAW:
+        return i18n.t("原文")
     return OUTPUT_SCRIPT_BADGES.get(script, OUTPUT_SCRIPT_BADGES[DEFAULT_OUTPUT_SCRIPT])
 
 

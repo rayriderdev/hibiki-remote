@@ -567,8 +567,16 @@ def default_config() -> Dict[str, Any]:
         "hid_helper_setup_prompted_offer_id": "",
         # 介面語言：預設台灣繁體中文（zh_TW），可隨時切換回簡體中文（zh_CN）。
         "ui_language": "zh_TW",
-        # 直出語音辨識文字輸出格式：zh-TW（台灣繁體慣用語）/ zh-CN / raw。
+        # 直出語音辨識文字輸出格式：zh-TW（繁中）/ zh-CN（簡中）/ en（英文）/ ja（日文）/ raw（原文）。
         "asr_output_script": "zh-TW",
+        # 語種輸出切換順序與啟用清單（預設依序：繁中 → 簡中 → 英文 → 日文；原文預設不勾選）。
+        "asr_output_cycle": [
+            {"code": "zh-TW", "enabled": True},
+            {"code": "zh-CN", "enabled": True},
+            {"code": "en", "enabled": True},
+            {"code": "ja", "enabled": True},
+            {"code": "raw", "enabled": False},
+        ],
         # 直出語音打字送字方式：unicode（Win32 SendInput，不碰剪貼簿）/ clipboard（Ctrl+V）。
         "direct_text_input_mode": "unicode",
         # 連按語音鍵修改上一句（短按後長按，或連按兩下再長按說修改指令）。
@@ -1817,6 +1825,9 @@ def _normalize_desktop_behavior(config: Dict[str, Any]) -> None:
     config["asr_output_script"] = cloud_asr.normalize_output_script(
         config.get("asr_output_script")
     )
+    config["asr_output_cycle"] = cloud_asr.normalize_output_cycle(
+        config.get("asr_output_cycle")
+    )
     config["direct_text_input_mode"] = text_injector_windows.normalize_input_mode(
         config.get("direct_text_input_mode")
     )
@@ -1847,6 +1858,18 @@ def asr_output_script(config_data: Dict[str, Any]) -> str:
     from . import cloud_asr
 
     return cloud_asr.normalize_output_script(config_data.get("asr_output_script"))
+
+
+def asr_output_cycle(config_data: Dict[str, Any]) -> List[Dict[str, Any]]:
+    from . import cloud_asr
+
+    return cloud_asr.normalize_output_cycle(config_data.get("asr_output_cycle"))
+
+
+def asr_output_cycle_enabled_scripts(config_data: Dict[str, Any]) -> List[str]:
+    from . import cloud_asr
+
+    return cloud_asr.enabled_output_cycle_scripts(config_data.get("asr_output_cycle"))
 
 
 def direct_text_input_mode(config_data: Dict[str, Any]) -> str:

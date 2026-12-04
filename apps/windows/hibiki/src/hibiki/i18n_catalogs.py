@@ -656,6 +656,18 @@ EN_TRANSLATIONS: Dict[str, str] = {
     "禁用": "Disabled",
     "谷歌 Chromecast 遥控器": "Google TV Remote (G9N9N)",
     "语音 / Assistant": "Voice / Assistant",
+    "语音模式切换": "Cycle Voice Mode",
+    "语音修改上一句": "Voice Edit Last Sentence",
+    "语种输出切换": "Cycle Output Language",
+    "文字选取模式": "Text Selection Mode",
+    "输出语种": "Output Language",
+    "当前轮换顺序：%1": "Current rotation: %1",
+    "轮换顺序：%1": "Rotation order: %1",
+    "设置切换顺序…": "Configure Order…",
+    "勾选要参与切换的语种，并用上下按钮调整轮流切换顺序": "Select which languages participate and use ↑ / ↓ to adjust the cycle order.",
+    "可在「按键」页将任意遥控器按键设为「语种输出切换」，每按一次即按此顺序切换。": "Assign any remote button to 'Cycle Output Language' in Buttons to step through this list.",
+    "上移": "Move Up",
+    "下移": "Move Down",
 }
 
 # ---------------------------------------------------------------------------
@@ -1304,6 +1316,18 @@ JA_TRANSLATIONS: Dict[str, str] = {
     "禁用": "無効",
     "谷歌 Chromecast 遥控器": "Google TV リモコン（G9N9N）",
     "语音 / Assistant": "音声 / アシスタント",
+    "语音模式切换": "音声モード切替",
+    "语音修改上一句": "直前の文を音声修正",
+    "语种输出切换": "出力言語を切替",
+    "文字选取模式": "テキスト選択モード",
+    "输出语种": "出力言語",
+    "当前轮换顺序：%1": "現在の切替順：%1",
+    "轮换顺序：%1": "切替順：%1",
+    "设置切换顺序…": "切替順を設定…",
+    "勾选要参与切换的语种，并用上下按钮调整轮流切换顺序": "切替に含める言語を選び、↑ / ↓ ボタンで順番を調整します",
+    "可在「按键」页将任意遥控器按键设为「语种输出切换」，每按一次即按此顺序切换。": "「ボタン」画面で任意のリモコンボタンに「出力言語を切替」を割り当てると、押すたびにこの順で切り替わります。",
+    "上移": "上へ移動",
+    "下移": "下へ移動",
 }
 
 _DYNAMIC_PATTERNS_EN = (

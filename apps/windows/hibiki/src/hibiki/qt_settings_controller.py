@@ -106,6 +106,7 @@ from .qt_settings_app import (
     _SETTINGS_BACKGROUND_JOIN_TIMEOUT_SECONDS,
     _VOICE_EDIT_LAST_LABEL,
     _VOICE_MODE_CYCLE_LABEL,
+    _VOICE_OUTPUT_LANGUAGE_CYCLE_LABEL,
     _driver_action_active_event,
     _vb_cable_test_active_event,
     _with_openmexia_options,
@@ -3829,6 +3830,7 @@ class SettingsController(QObject):
         return (
             settings_ui.is_voice_mode_cycle_display(text)
             or settings_ui.is_voice_edit_last_display(text)
+            or settings_ui.is_voice_output_language_cycle_display(text)
             or settings_ui.is_text_selection_toggle_display(text)
         )
 
@@ -4608,6 +4610,94 @@ class SettingsController(QObject):
         value = cloud_asr.VALID_OUTPUT_SCRIPTS[idx]
         if self._persist_voice_config_fields({"asr_output_script": value}):
             self.directAsrSettingsChanged.emit()
+
+    def _get_asr_output_cycle(self) -> List[Dict[str, Any]]:
+        cycle = config.asr_output_cycle(self._config)
+        return [
+            {
+                "code": str(item["code"]),
+                "label": cloud_asr.output_script_label(item["code"]),
+                "badge": cloud_asr.output_script_badge(item["code"]),
+                "enabled": bool(item["enabled"]),
+            }
+            for item in cycle
+        ]
+
+    asrOutputCycle = Property(
+        "QVariantList", _get_asr_output_cycle, notify=directAsrSettingsChanged
+    )
+
+    def _get_asr_output_cycle_summary(self) -> str:
+        enabled = config.asr_output_cycle_enabled_scripts(self._config)
+        return " → ".join(
+            cloud_asr.output_script_badge(code)
+            if code != cloud_asr.OUTPUT_SCRIPT_RAW
+            else i18n.t("原文")
+            for code in enabled
+        )
+
+    asrOutputCycleSummary = Property(
+        str, _get_asr_output_cycle_summary, notify=directAsrSettingsChanged
+    )
+
+    def _get_asr_output_cycle_enabled_count(self) -> int:
+        return len(config.asr_output_cycle_enabled_scripts(self._config))
+
+    asrOutputCycleEnabledCount = Property(
+        int, _get_asr_output_cycle_enabled_count, notify=directAsrSettingsChanged
+    )
+
+    @Slot(str, bool, result=bool)
+    def setAsrOutputCycleEnabled(self, code: str, enabled: bool) -> bool:
+        cycle = config.asr_output_cycle(self._config)
+        target = cloud_asr.normalize_output_script(code)
+        updated: List[Dict[str, Any]] = []
+        found = False
+        for item in cycle:
+            item_code = str(item["code"])
+            item_enabled = bool(item["enabled"])
+            if item_code == target:
+                found = True
+                item_enabled = bool(enabled)
+            updated.append({"code": item_code, "enabled": item_enabled})
+        if not found:
+            return False
+        # 至少保留一個已勾選的語種，避免切換按鈕無處可切。
+        if not any(item["enabled"] for item in updated):
+            return False
+        if self._persist_voice_config_fields({"asr_output_cycle": updated}):
+            self.directAsrSettingsChanged.emit()
+            return True
+        return False
+
+    @Slot(str, int, result=bool)
+    def moveAsrOutputCycleItem(self, code: str, delta: int) -> bool:
+        cycle = config.asr_output_cycle(self._config)
+        target = cloud_asr.normalize_output_script(code)
+        step = -1 if int(delta) < 0 else (1 if int(delta) > 0 else 0)
+        if step == 0:
+            return False
+        index = next(
+            (i for i, item in enumerate(cycle) if str(item["code"]) == target),
+            -1,
+        )
+        new_index = index + step
+        if index < 0 or not (0 <= new_index < len(cycle)):
+            return False
+        reordered = [dict(item) for item in cycle]
+        reordered[index], reordered[new_index] = reordered[new_index], reordered[index]
+        if self._persist_voice_config_fields({"asr_output_cycle": reordered}):
+            self.directAsrSettingsChanged.emit()
+            return True
+        return False
+
+    @Slot(result=bool)
+    def resetAsrOutputCycle(self) -> bool:
+        default_cycle = cloud_asr.default_output_cycle()
+        if self._persist_voice_config_fields({"asr_output_cycle": default_cycle}):
+            self.directAsrSettingsChanged.emit()
+            return True
+        return False
 
     def _get_direct_text_input_mode_index(self) -> int:
         current = config.direct_text_input_mode(self._config)
@@ -6652,7 +6742,12 @@ class SettingsController(QObject):
             options = [
                 option
                 for option in options
-                if option not in {_VOICE_MODE_CYCLE_LABEL, _VOICE_EDIT_LAST_LABEL}
+                if option
+                not in {
+                    _VOICE_MODE_CYCLE_LABEL,
+                    _VOICE_EDIT_LAST_LABEL,
+                    _VOICE_OUTPUT_LANGUAGE_CYCLE_LABEL,
+                }
             ]
         voice_options = self._voice_action_displays(button_id == "mic")
         return _with_openmexia_options(
@@ -6893,6 +6988,7 @@ class SettingsController(QObject):
         self.uiLanguageChanged.emit()
         self.desktopBehaviorChanged.emit()
         self.asrModelStateChanged.emit()
+        self.directAsrSettingsChanged.emit()
         self.voiceKeyConfigsChanged.emit()
         self.quickSetupChanged.emit()
 

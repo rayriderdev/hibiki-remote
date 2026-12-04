@@ -606,6 +606,59 @@ class VoiceConfigMixin:
             trigger.value,
         )
 
+    def _cycle_voice_output_language_by_button(
+        self, button_id: str, trigger: button_gesture.ButtonTrigger
+    ) -> str:
+        """Ordinary button mapped to 「語種輸出切換」: cycle ASR output language.
+
+        Advances ``asr_output_script`` to the next enabled language in the
+        user's configured ``asr_output_cycle`` order (default: 繁中 → 簡中 →
+        English → 日本語), persists it to ``config.json``, and displays an
+        on-screen toast showing the newly selected language.
+        """
+
+        from . import cloud_asr
+
+        with self._voice_shortcut.lock:
+            previous_script = config.asr_output_script(self._config)
+            cycle = config.asr_output_cycle(self._config)
+            next_script = cloud_asr.next_output_script(previous_script, cycle)
+            self._config["asr_output_script"] = next_script
+
+            config_path = getattr(self, "_config_path", None)
+            if config_path is not None:
+                try:
+                    disk_cfg = (
+                        config.load_config(config_path)
+                        if config_path.exists()
+                        else dict(self._config)
+                    )
+                    disk_cfg["asr_output_script"] = next_script
+                    config.save_config(config_path, disk_cfg)
+                    mtime_getter = getattr(self, "_settings_file_mtime_ns", None)
+                    if callable(mtime_getter):
+                        self._config_mtime_ns = mtime_getter(config_path)
+                except Exception as exc:  # noqa: BLE001 - best-effort persistence
+                    self._logger.warning(
+                        "failed to persist cycled asr_output_script: %s", exc
+                    )
+
+            label = cloud_asr.output_script_label(next_script)
+            self._show_direct_asr_notice(
+                f"{i18n.t('输出语种')}：{label}",
+                duration_ms=1800,
+                theme=config.VOICE_CYCLE_TOAST_DARK,
+                text_color="#F8F4FF",
+            )
+            self._logger.info(
+                "voice output language cycled by button: prev=%s next=%s button=%s trigger=%s",
+                previous_script,
+                next_script,
+                button_id,
+                trigger.value,
+            )
+            return next_script
+
     def _arm_voice_edit_by_button(
         self, button_id: str, trigger: button_gesture.ButtonTrigger
     ) -> None:

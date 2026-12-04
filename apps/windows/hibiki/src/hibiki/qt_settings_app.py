@@ -202,6 +202,9 @@ _VOICE_MODE_CYCLE_LABEL = settings_ui._REFERENCE_ACTION_LABELS[
 _VOICE_EDIT_LAST_LABEL = settings_ui._REFERENCE_ACTION_LABELS[
     key_mapping.ActionKind.VOICE_EDIT_LAST
 ]
+_VOICE_OUTPUT_LANGUAGE_CYCLE_LABEL = settings_ui._REFERENCE_ACTION_LABELS[
+    key_mapping.ActionKind.VOICE_OUTPUT_LANGUAGE_CYCLE
+]
 
 
 def _with_openmexia_options(options: List[str]) -> List[str]:

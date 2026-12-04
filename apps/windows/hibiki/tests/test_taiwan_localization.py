@@ -25,7 +25,10 @@ from hibiki import (
 
 class _DummyTrace:
     def current_context(self):
-        return {}
+        return {"attempt_id": "", "session_id": "", "gesture_id": ""}
+
+    def current_gesture(self, *_args, **_kwargs):
+        return ""
 
     def emit(self, *_args, **_kwargs):
         pass
@@ -721,6 +724,16 @@ assert controller.voiceEditLastEnabled is True
 assert "语音修改上一句" in controller.primaryActionOptionsFor("volume_mute")
 assert "语音修改上一句" not in controller.primaryActionOptionsFor("mic")
 assert controller.isVoiceModeCycleText("语音修改上一句") is True
+assert "语种输出切换" in controller.primaryActionOptionsFor("volume_mute")
+assert "语种输出切换" not in controller.primaryActionOptionsFor("mic")
+assert controller.isVoiceModeCycleText("语种输出切换") is True
+assert controller.asrOutputCycleSummary == "繁中 → 簡中 → EN → 日本語"
+assert controller.moveAsrOutputCycleItem("ja", -1) is True
+assert controller.asrOutputCycleSummary == "繁中 → 簡中 → 日本語 → EN"
+assert controller.setAsrOutputCycleEnabled("zh-CN", False) is True
+assert controller.asrOutputCycleSummary == "繁中 → 日本語 → EN"
+assert controller.resetAsrOutputCycle() is True
+assert controller.asrOutputCycleSummary == "繁中 → 簡中 → EN → 日本語"
 assert "文字选取模式" in controller.primaryActionOptionsFor("youtube")
 assert controller.isVoiceModeCycleText("文字选取模式") is True
 
@@ -1705,7 +1718,10 @@ class MultilingualOutputAndUiTests(unittest.TestCase):
         from hibiki import voice_mode_toast_windows
 
         self.assertEqual(cloud_asr.output_script_badge("zh-TW"), "繁中")
+        self.assertEqual(cloud_asr.output_script_badge("zh-CN"), "簡中")
+        i18n.set_locale(i18n.LOCALE_ZH_CN)
         self.assertEqual(cloud_asr.output_script_badge("zh-CN"), "简中")
+        i18n.set_locale(i18n.LOCALE_ZH_TW)
         self.assertEqual(cloud_asr.output_script_badge("en"), "EN")
         self.assertEqual(cloud_asr.output_script_badge("ja"), "日本語")
         self.assertEqual(cloud_asr.output_script_badge("raw"), "原文")
@@ -1732,6 +1748,132 @@ class MultilingualOutputAndUiTests(unittest.TestCase):
         self.assertEqual(pixels_with_mask[idx + 2], palette["text"][0])
         self.assertEqual(pixels_with_mask[idx + 1], palette["text"][1])
         self.assertEqual(pixels_with_mask[idx], palette["text"][2])
+
+    def test_output_language_cycle_order_and_customization(self) -> None:
+        # Default order is strictly: zh-TW -> zh-CN -> en -> ja -> zh-TW
+        default_cycle = cloud_asr.default_output_cycle()
+        self.assertEqual(
+            cloud_asr.enabled_output_cycle_scripts(default_cycle),
+            ["zh-TW", "zh-CN", "en", "ja"],
+        )
+        cur = "zh-TW"
+        visited = []
+        for _ in range(4):
+            cur = cloud_asr.next_output_script(cur, default_cycle)
+            visited.append(cur)
+        self.assertEqual(visited, ["zh-CN", "en", "ja", "zh-TW"])
+
+        # Custom subset and custom order (e.g. ja -> en -> raw)
+        custom_cycle = [
+            {"code": "ja", "enabled": True},
+            {"code": "en", "enabled": True},
+            {"code": "raw", "enabled": True},
+            {"code": "zh-TW", "enabled": False},
+            {"code": "zh-CN", "enabled": False},
+        ]
+        self.assertEqual(
+            cloud_asr.enabled_output_cycle_scripts(custom_cycle),
+            ["ja", "en", "raw"],
+        )
+        # Current script not in enabled subset jumps to first enabled item ("ja")
+        self.assertEqual(cloud_asr.next_output_script("zh-TW", custom_cycle), "ja")
+        self.assertEqual(cloud_asr.next_output_script("ja", custom_cycle), "en")
+        self.assertEqual(cloud_asr.next_output_script("en", custom_cycle), "raw")
+        self.assertEqual(cloud_asr.next_output_script("raw", custom_cycle), "ja")
+
+        # Disabling everything falls back to keeping first item enabled
+        all_off = [{"code": "en", "enabled": False}, {"code": "ja", "enabled": False}]
+        normalized = cloud_asr.normalize_output_cycle(all_off)
+        self.assertTrue(any(item["enabled"] for item in normalized))
+        self.assertEqual(cloud_asr.enabled_output_cycle_scripts(all_off), ["en"])
+
+    def test_output_language_cycle_button_action_and_runtime_handler(self) -> None:
+        import threading
+        from hibiki import app_button_routing, app_voice_config, button_gesture, key_mapping, settings_ui
+
+        # 1. Action label, group, display helper, and injection backend validation
+        self.assertEqual(
+            settings_ui.ACTION_OPTION_GROUP_BY_LABEL["语种输出切换"], "语音"
+        )
+        self.assertTrue(settings_ui.is_voice_output_language_cycle_display("语种输出切换"))
+        action = key_mapping.ButtonAction(
+            kind=key_mapping.ActionKind.VOICE_OUTPUT_LANGUAGE_CYCLE
+        )
+        # Must not raise for WinUHid or Interception
+        settings_ui._ensure_winuhid_supports("volume_mute", "单击", action, key_mapping.INJECT_MODE_WINUHID)
+        settings_ui._ensure_interception_supports("volume_mute", "单击", action, key_mapping.INJECT_MODE_INTERCEPTION)
+
+        # 2. Runtime button trigger cycles through zh-TW -> zh-CN -> en -> ja,
+        # persists to config.json, and emits toast feedback
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "config.json"
+            initial_cfg = config.default_config()
+            config.save_config(cfg_path, initial_cfg)
+
+            class _DummyShortcut:
+                def __init__(self) -> None:
+                    self.lock = threading.RLock()
+
+            class _CycleHarness(
+                app_button_routing.ButtonRoutingMixin,
+                app_voice_config.VoiceConfigMixin,
+            ):
+                def __init__(self) -> None:
+                    self._diagnostic_trace = _DummyTrace()
+                    self._config = config.load_config(cfg_path)
+                    self._config_path = cfg_path
+                    self._config_mtime_ns = 0
+                    self._voice_shortcut = _DummyShortcut()
+                    self._logger = logging.getLogger("test.cycle")
+                    self._removed_voice_bindings = set()
+                    self._bindings = {
+                        "bindings": {
+                            "volume_mute": action.to_dict(),
+                        },
+                        "secondary_bindings": {},
+                    }
+                    self.notices = []
+
+                def _release_pending_button_inputs(self) -> bool:
+                    return True
+
+                def _resolve_active_bindings(self):
+                    return self._bindings
+
+                def _show_direct_asr_notice(self, message, **_kwargs):
+                    self.notices.append(message)
+
+                def _settings_file_mtime_ns(self, path):
+                    return path.stat().st_mtime_ns
+
+            h = _CycleHarness()
+            # Trigger 4 times: zh-CN -> en -> ja -> zh-TW
+            seq = []
+            for _ in range(4):
+                h._on_button_trigger("volume_mute", button_gesture.ButtonTrigger.SINGLE_CLICK)
+                seq.append(h._config["asr_output_script"])
+            self.assertEqual(seq, ["zh-CN", "en", "ja", "zh-TW"])
+            self.assertEqual(len(h.notices), 4)
+            self.assertIn("简体中文", h.notices[0])
+            self.assertIn("English", h.notices[1])
+            self.assertIn("日本語", h.notices[2])
+            self.assertIn("繁體中文", h.notices[3])
+            # Persisted to disk
+            self.assertEqual(config.load_config(cfg_path)["asr_output_script"], "zh-TW")
+
+            # Now customize cycle to [ja, en] only and verify
+            h._config["asr_output_cycle"] = [
+                {"code": "ja", "enabled": True},
+                {"code": "en", "enabled": True},
+                {"code": "zh-TW", "enabled": False},
+                {"code": "zh-CN", "enabled": False},
+                {"code": "raw", "enabled": False},
+            ]
+            h._on_button_trigger("volume_mute", button_gesture.ButtonTrigger.SINGLE_CLICK)
+            self.assertEqual(h._config["asr_output_script"], "ja")
+            h._on_button_trigger("volume_mute", button_gesture.ButtonTrigger.SINGLE_CLICK)
+            self.assertEqual(h._config["asr_output_script"], "en")
+            self.assertEqual(config.load_config(cfg_path)["asr_output_script"], "en")
 
 
 if __name__ == "__main__":

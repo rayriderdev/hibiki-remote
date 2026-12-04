@@ -1444,6 +1444,191 @@ Item {
         }
     }
 
+    // 語種輸出切換順序與啟用清單設定彈窗
+    SettingsDialog {
+        id: asrOutputCycleDialog
+        objectName: "asrOutputCycleDialog"
+        tokens: root.tokens
+        preferredWidth: 500
+        title: qsTr("语种输出切换")
+        titleNote: qsTr("勾选要参与切换的语种，并用上下按钮调整轮流切换顺序")
+        closeButtonObjectName: "closeAsrOutputCycleButton"
+
+        contentItem: ColumnLayout {
+            spacing: root.tokens.spacingMedium
+
+            Rectangle {
+                Layout.fillWidth: true
+                radius: root.tokens.cornerRadiusControl
+                color: root.tokens.accentSoft
+                border.width: 1
+                border.color: root.tokens.accentLine
+                implicitHeight: cyclePreviewLabel.implicitHeight + 16
+
+                UiLabel {
+                    id: cyclePreviewLabel
+                    objectName: "asrOutputCyclePreviewLabel"
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    tokens: root.tokens
+                    kind: bodyKind
+                    font.weight: Font.Medium
+                    color: root.tokens.textPrimary
+                    wrapMode: Text.WordWrap
+                    text: qsTr("轮换顺序：%1").arg(SettingsController.asrOutputCycleSummary)
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Repeater {
+                    id: asrOutputCycleRepeater
+                    objectName: "asrOutputCycleRepeater"
+                    model: SettingsController.asrOutputCycle
+
+                    delegate: Rectangle {
+                        required property int index
+                        required property var modelData
+                        readonly property bool itemEnabled: Boolean(modelData.enabled)
+                        readonly property bool isLastEnabled: itemEnabled
+                            && SettingsController.asrOutputCycleEnabledCount <= 1
+
+                        Layout.fillWidth: true
+                        implicitHeight: 46
+                        radius: root.tokens.cornerRadiusControl
+                        color: itemEnabled ? root.tokens.surface : root.tokens.surfaceMuted
+                        border.width: 1
+                        border.color: itemEnabled ? root.tokens.borderStrong : root.tokens.border
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 10
+                            spacing: 10
+
+                            Rectangle {
+                                width: 22
+                                height: 22
+                                radius: 11
+                                color: itemEnabled ? root.tokens.accent : root.tokens.line
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: String(index + 1)
+                                    font.family: root.tokens.fontFamily
+                                    font.pixelSize: 11
+                                    font.weight: Font.DemiBold
+                                    color: itemEnabled ? root.tokens.accentText : root.tokens.textTertiary
+                                }
+                            }
+
+                            CompactSwitch {
+                                objectName: "asrCycleToggle_" + String(modelData.code)
+                                tokens: root.tokens
+                                checked: itemEnabled
+                                enabled: !root.configurationWriteBusy && !isLastEnabled
+                                Accessible.name: String(modelData.label)
+                                onToggled: SettingsController.setAsrOutputCycleEnabled(
+                                    String(modelData.code), checked
+                                )
+                            }
+
+                            UiLabel {
+                                tokens: root.tokens
+                                kind: bodyKind
+                                font.weight: itemEnabled ? Font.Medium : Font.Normal
+                                color: itemEnabled ? root.tokens.textPrimary : root.tokens.textTertiary
+                                text: String(modelData.label)
+                            }
+
+                            Rectangle {
+                                radius: 6
+                                color: itemEnabled ? root.tokens.accentSoft : root.tokens.background
+                                border.width: 1
+                                border.color: itemEnabled ? root.tokens.accentLine : root.tokens.border
+                                implicitWidth: badgeChipText.implicitWidth + 12
+                                implicitHeight: 22
+
+                                Text {
+                                    id: badgeChipText
+                                    anchors.centerIn: parent
+                                    text: String(modelData.badge)
+                                    font.family: root.tokens.fontFamily
+                                    font.pixelSize: 11
+                                    color: itemEnabled ? root.tokens.accent : root.tokens.textTertiary
+                                }
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            CompactButton {
+                                objectName: "asrCycleMoveUp_" + String(modelData.code)
+                                tokens: root.tokens
+                                flat: true
+                                text: "↑"
+                                compactMinimumWidth: 32
+                                enabled: !root.configurationWriteBusy && index > 0
+                                Accessible.name: qsTr("上移")
+                                onClicked: SettingsController.moveAsrOutputCycleItem(
+                                    String(modelData.code), -1
+                                )
+                            }
+
+                            CompactButton {
+                                objectName: "asrCycleMoveDown_" + String(modelData.code)
+                                tokens: root.tokens
+                                flat: true
+                                text: "↓"
+                                compactMinimumWidth: 32
+                                enabled: !root.configurationWriteBusy
+                                    && index < (asrOutputCycleRepeater.count - 1)
+                                Accessible.name: qsTr("下移")
+                                onClicked: SettingsController.moveAsrOutputCycleItem(
+                                    String(modelData.code), 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            UiLabel {
+                tokens: root.tokens
+                kind: noteKind
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("可在「按键」页将任意遥控器按键设为「语种输出切换」，每按一次即按此顺序切换。")
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: root.tokens.spacingSmall
+
+                CompactButton {
+                    objectName: "resetAsrOutputCycleButton"
+                    tokens: root.tokens
+                    flat: true
+                    text: qsTr("恢复默认")
+                    enabled: !root.configurationWriteBusy
+                    onClicked: SettingsController.resetAsrOutputCycle()
+                }
+
+                Item { Layout.fillWidth: true }
+
+                CompactButton {
+                    objectName: "doneAsrOutputCycleButton"
+                    tokens: root.tokens
+                    text: qsTr("完成")
+                    onClicked: asrOutputCycleDialog.close()
+                }
+            }
+        }
+    }
+
     // 語音辨識：免虛擬音效卡直出繁體語音打字（本機 SenseVoice 離線模型 + 雲端 AI API）。
     SettingsDialog {
         id: asrSettingsDialog
@@ -1479,6 +1664,23 @@ Item {
                     onActivated: function(index) {
                         SettingsController.setAsrOutputScriptIndex(index)
                     }
+                }
+            }
+
+            InlineSettingsRow {
+                objectName: "asrOutputCycleDialogRow"
+                tokens: root.tokens
+                Layout.fillWidth: true
+                titleText: qsTr("语种输出切换")
+                descriptionText: qsTr("当前轮换顺序：%1").arg(SettingsController.asrOutputCycleSummary)
+                showDivider: true
+
+                CompactButton {
+                    objectName: "openAsrOutputCycleFromAsrDialogButton"
+                    tokens: root.tokens
+                    text: qsTr("设置切换顺序…")
+                    enabled: !root.configurationWriteBusy
+                    onClicked: asrOutputCycleDialog.open()
                 }
             }
 
@@ -2350,6 +2552,22 @@ Item {
                         onActivated: function(index) {
                             SettingsController.setAsrOutputScriptIndex(index)
                         }
+                    }
+                }
+
+                InlineSettingsRow {
+                    objectName: "directAsrOutputCycleRow"
+                    tokens: root.tokens
+                    titleText: qsTr("语种输出切换")
+                    descriptionText: qsTr("当前轮换顺序：%1").arg(SettingsController.asrOutputCycleSummary)
+                    showDivider: true
+
+                    CompactButton {
+                        objectName: "openAsrOutputCycleButton"
+                        tokens: root.tokens
+                        text: qsTr("设置切换顺序…")
+                        enabled: !root.configurationWriteBusy
+                        onClicked: asrOutputCycleDialog.open()
                     }
                 }
 

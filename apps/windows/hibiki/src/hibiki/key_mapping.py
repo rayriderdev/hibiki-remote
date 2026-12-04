@@ -113,6 +113,9 @@ class ActionKind(str, Enum):
     # 觸發「語音修改上一句」待命：可指派給靜音鍵等任意按鍵（單擊/雙擊/長按），
     # 按下後彈出提示，接著按住語音鍵說修改指令即可原地替換上一句。
     VOICE_EDIT_LAST = "voice_edit_last"
+    # 觸發「語種輸出切換」：每按一次依使用者設定的語種順序輪流切換輸出語種
+    # （預設：繁中 → 簡中 → 英文 → 日文），並即時顯示螢幕氣泡回饋。
+    VOICE_OUTPUT_LANGUAGE_CYCLE = "voice_output_language_cycle"
     # 文字選取模式（Shift 鎖定）：單手遙控器按一下開啟，方向鍵自動加上 Shift
     # 並支援按住連續圈選文字，按刪除/Esc/巨集或再按一次自動解除。
     TEXT_SELECTION_TOGGLE = "text_selection_toggle"
