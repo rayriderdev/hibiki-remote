@@ -52,6 +52,8 @@ _RC001_PHOTO_FILENAME = "RC001-remote-photo.png"
 _CHROMECAST_PHOTO_FILENAME = "Chromecast-remote-photo.png"
 _DEVICE_PROFILES_DIRECTORY = "device-profiles"
 _APP_ICON_DIRECTORY = "app_icons"
+_APP_FONT_DIRECTORY = "app_fonts"
+_UI_FONT_FILENAME = "WDXLLubrifontTC-Regular.ttf"
 _APP_ICON_FILENAMES = {
     "off": "remote-mic-stopped.png",
     "waiting": "remote-mic.png",
@@ -120,6 +122,21 @@ def _app_icon_directory_candidates() -> Iterator[Path]:
         yield Path(frozen_root) / _APP_ICON_DIRECTORY
         return
     yield Path(__file__).resolve().parent / "assets" / "icons"
+
+
+def find_ui_font() -> Optional[Path]:
+    """Locate the bundled WD-XL Lubrifont TC OpenType/TrueType font."""
+
+    frozen_root = getattr(sys, "_MEIPASS", None)
+    candidates = (
+        [Path(frozen_root) / _APP_FONT_DIRECTORY / _UI_FONT_FILENAME]
+        if frozen_root
+        else [Path(__file__).resolve().parent / "assets" / "fonts" / _UI_FONT_FILENAME]
+    )
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
 
 
 def find_tray_icon(state: str = "waiting", classic: bool = False) -> Optional[Path]:

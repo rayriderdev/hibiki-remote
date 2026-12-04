@@ -253,6 +253,8 @@ def _apply_application_identity(app) -> None:
         set_org_domain("hibiki.local")
 
 
+_UI_PRIMARY_FONT_FAMILY = "WDXL Lubrifont TC"
+_UI_FONT_LOADED = False
 _UI_LATIN_FAMILIES = (
     "Segoe UI Variable Text",
     "Segoe UI Variable Display",
@@ -263,26 +265,55 @@ _UI_LATIN_FAMILIES = (
 _UI_CJK_FALLBACKS = ["Microsoft JhengHei UI", "Microsoft JhengHei", "Microsoft YaHei UI", "Microsoft YaHei"]
 
 
+def _ensure_bundled_ui_font_loaded() -> Optional[str]:
+    """Load the bundled WD-XL Lubrifont TC font into Qt once per process."""
+
+    global _UI_FONT_LOADED
+    try:
+        from PySide6.QtGui import QFontDatabase
+    except ImportError:
+        return None
+    if not _UI_FONT_LOADED:
+        font_path = resources.find_ui_font()
+        if font_path is not None:
+            font_id = QFontDatabase.addApplicationFont(str(font_path))
+            if font_id >= 0:
+                _UI_FONT_LOADED = True
+                families = QFontDatabase.applicationFontFamilies(font_id)
+                if families:
+                    return str(families[0])
+    if _UI_PRIMARY_FONT_FAMILY in QFontDatabase.families():
+        return _UI_PRIMARY_FONT_FAMILY
+    return None
+
+
 def _apply_ui_font_fallbacks(app, locale: Optional[str] = None) -> None:
-    """Segoe UI has no CJK glyphs; without an explicit substitution Qt falls
-    back to SimSun. Map every Latin UI family to JhengHei UI (zh_TW) or
-    YaHei UI (zh_CN) so Traditional and Simplified Chinese glyphs match Windows.
-    """
+    """Register WD-XL Lubrifont TC as the primary UI font with locale fallbacks."""
 
     try:
         from PySide6.QtGui import QFont
     except ImportError:
         return
+    primary_family = _ensure_bundled_ui_font_loaded()
     fallbacks = i18n.cjk_font_fallbacks(locale)
+    effective_fallbacks = (
+        [primary_family, *fallbacks] if primary_family else list(fallbacks)
+    )
     for family in _UI_LATIN_FAMILIES:
         QFont.removeSubstitutions(family)
-        QFont.insertSubstitutions(family, fallbacks)
+        QFont.insertSubstitutions(family, effective_fallbacks)
+    if primary_family:
+        QFont.removeSubstitutions(primary_family)
+        QFont.insertSubstitutions(primary_family, fallbacks)
     get_font = getattr(app, "font", None)
     set_font = getattr(app, "setFont", None)
     if not (callable(get_font) and callable(set_font)):
         return
     font = QFont(get_font())
-    font.setFamilies(["Segoe UI Variable Text", "Segoe UI", *fallbacks])
+    if primary_family:
+        font.setFamilies([primary_family, *fallbacks])
+    else:
+        font.setFamilies(["Segoe UI Variable Text", "Segoe UI", *fallbacks])
     set_font(font)
 
 

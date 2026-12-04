@@ -6346,6 +6346,22 @@ class SettingsController(QObject):
         self._report_external_target(result, self._DEVICE_PAGE_INDEX)
         return result.outcome is shell_targets.ExternalTargetOutcome.OPENED
 
+    @Slot(result=bool)
+    def openGeminiApiKeyPage(self) -> bool:
+        result = shell_targets.open_external_target(
+            "https://aistudio.google.com/apikey"
+        )
+        self._report_external_target(result, self._VOICE_PAGE_INDEX)
+        return result.outcome is shell_targets.ExternalTargetOutcome.OPENED
+
+    @Slot(result=bool)
+    def openGroqApiKeyPage(self) -> bool:
+        result = shell_targets.open_external_target(
+            "https://console.groq.com/keys"
+        )
+        self._report_external_target(result, self._VOICE_PAGE_INDEX)
+        return result.outcome is shell_targets.ExternalTargetOutcome.OPENED
+
     voiceHotkeySource = Property(
         str,
         lambda self: str(self._config.get("voice_hotkey_source", "")),

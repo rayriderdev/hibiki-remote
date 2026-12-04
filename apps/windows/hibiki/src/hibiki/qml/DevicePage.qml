@@ -749,7 +749,7 @@ Item {
                 id: deviceHero
                 objectName: "currentDeviceRow"
                 Layout.fillWidth: true
-                Layout.preferredHeight: 132
+                Layout.preferredHeight: 184
                 property string stateText: root.currentDeviceStateText()
                 property string descriptionText: qsTr(SettingsController.activeRemoteLabel)
                 property color stateColor: root.currentDeviceStateColor()
@@ -824,26 +824,24 @@ Item {
                     z: 2
                 }
 
-                // .hero-pic：118 寬，實物圖只露上半截（半節遙控器），
-                // GPU RHI 下以 MultiEffect 做透明漸隱與投影；軟體渲染下關閉 MultiEffect
-                // 避免整張遙控器圖變透明消失，改以平滑底緣漸層融合卡片底色。
+                // .hero-pic：放大 150% 的半節遙控器實物圖（寬 178、高 420/408 只露上半截），
+                // GPU RHI 下以 MultiEffect 做透明漸隱與投影；軟體渲染下改用底緣漸層融合卡片底色。
                 Item {
                     id: heroPhoto
                     objectName: "deviceHeroPhoto"
                     readonly property bool useShaderEffects:
                         GraphicsInfo.shaderType === GraphicsInfo.RhiShader
-                    x: 16
-                    width: 118
+                    x: 20
+                    width: 178
                     height: parent.height
                     clip: true
 
                     Image {
                         id: heroPhotoImage
                         objectName: "deviceHeroPhotoImage"
-                        y: 14
-                        // 小米遙控器按 280 高顯示上半截（電源/語音/方向鍵/返回主頁上緣）；
-                        // Google TV 遙控器細長機身按 272 高同樣露出完整上半截。
-                        height: SettingsController.isRc003Device ? 280 : 272
+                        y: 12
+                        // 150% 放大：小米 420 / Google TV 408，清楚展現電源、語音、方向鍵與返回主頁上半截。
+                        height: SettingsController.isRc003Device ? 420 : 408
                         width: sourceSize.height > 0
                             ? height * sourceSize.width / sourceSize.height : height * 2 / 3
                         x: (parent.width - width) / 2
@@ -871,7 +869,7 @@ Item {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        height: 36
+                        height: 44
                         gradient: Gradient {
                             GradientStop { position: 0.0; color: "transparent" }
                             GradientStop {
@@ -900,8 +898,6 @@ Item {
                     layer.effect: MultiEffect {
                         maskEnabled: true
                         maskSource: heroPhotoMask
-                        // MultiEffect 掩碼 = smoothstep(min·(1+s)−s, min·(1+s), α)；
-                        // min 0.5、s 1 即 smoothstep(0, 1, α)，漸隱連續不截斷。
                         maskThresholdMin: 0.5
                         maskSpreadAtMin: 1.0
                     }
@@ -921,23 +917,27 @@ Item {
                     }
                 }
 
-                // .hero-body：兩行（目前裝置 + pill / 裝置名），垂直居中
+                // 右側直向排列：目前裝置 + 連線狀態 → 遙控器型號 → 藍牙設定 & 選擇裝置按鈕
                 Column {
+                    id: heroRightColumn
+                    objectName: "deviceHeroRightColumn"
                     anchors.left: heroPhoto.right
                     anchors.leftMargin: 20
-                    anchors.right: heroActions.left
-                    anchors.rightMargin: 16
+                    anchors.right: parent.right
+                    anchors.rightMargin: 24
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 6
+                    anchors.verticalCenterOffset: 8
+                    spacing: 10
 
                     Row {
+                        anchors.right: parent.right
                         spacing: 10
-                        height: 22
+                        height: 24
 
                         Label {
                             text: qsTr("当前设备")
                             font.family: tokens.fontFamily
-                            font.pixelSize: 12
+                            font.pixelSize: 13
                             font.weight: Font.Medium
                             color: root.tokens ? root.tokens.heroSubText : "#D6CEE8"
                             anchors.verticalCenter: parent.verticalCenter
@@ -956,77 +956,75 @@ Item {
                     Label {
                         objectName: "currentDeviceNameLabel"
                         width: parent.width
+                        horizontalAlignment: Text.AlignRight
                         text: qsTr(SettingsController.currentRemoteModelName.length > 0
                             ? SettingsController.currentRemoteModelName
                             : SettingsController.activeRemoteLabel)
                         font.family: tokens.fontFamilyDisplay
-                        font.pixelSize: tokens.fontSizeHeroTitle
+                        font.pixelSize: tokens.fontSizeHeroTitle + 2
                         font.weight: Font.DemiBold
-                        font.letterSpacing: -0.24
-                        lineHeight: 32
+                        font.letterSpacing: 0.2
+                        lineHeight: 34
                         lineHeightMode: Text.FixedHeight
                         color: root.tokens ? root.tokens.heroTitleText : "#FFFFFF"
                         elide: Text.ElideRight
                     }
-                }
 
-                // .hero .act：貼底，margin-bottom 20，gap 4
-                Row {
-                    id: heroActions
-                    anchors.right: parent.right
-                    anchors.rightMargin: 20
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 20
-                    spacing: 4
+                    Row {
+                        id: heroActions
+                        objectName: "deviceHeroActions"
+                        anchors.right: parent.right
+                        spacing: 6
 
-                    IconButton {
-                        id: refreshDeviceChecksButton
-                        objectName: "refreshDeviceChecksButton"
-                        tokens: root.tokens
-                        inverse: true
-                        iconName: "refresh"
-                        text: qsTr("重新检查")
-                        enabled: !DiagnosticsController.isRefreshing
-                            && !DiagnosticsController.vbCableTestRunning
-                            && !SettingsController.configurationReadOnly
-                        Accessible.name: DiagnosticsController.isRefreshing
-                            ? qsTr("检查中…") : qsTr("重新检查")
-                        onClicked: {
-                            DiagnosticsController.refreshDiagnostics()
-                            if (!SettingsController.isRc003Device)
-                                SettingsController.refreshRemoteDevices()
+                        IconButton {
+                            id: refreshDeviceChecksButton
+                            objectName: "refreshDeviceChecksButton"
+                            tokens: root.tokens
+                            inverse: true
+                            iconName: "refresh"
+                            text: qsTr("重新检查")
+                            enabled: !DiagnosticsController.isRefreshing
+                                && !DiagnosticsController.vbCableTestRunning
+                                && !SettingsController.configurationReadOnly
+                            Accessible.name: DiagnosticsController.isRefreshing
+                                ? qsTr("检查中…") : qsTr("重新检查")
+                            onClicked: {
+                                DiagnosticsController.refreshDiagnostics()
+                                if (!SettingsController.isRc003Device)
+                                    SettingsController.refreshRemoteDevices()
+                            }
+                            KeyNavigation.backtab: root.backTabTarget
+                            KeyNavigation.tab: openBluetoothSettingsButton
                         }
-                        KeyNavigation.backtab: root.backTabTarget
-                        KeyNavigation.tab: openBluetoothSettingsButton
-                    }
 
-                    CompactButton {
-                        id: openBluetoothSettingsButton
-                        objectName: "openBluetoothSettingsButton"
-                        tokens: root.tokens
-                        inverse: true
-                        flat: true
-                        trailingIcon: "external"
-                        text: qsTr("蓝牙设置")
-                        Accessible.name: text
-                        onClicked: SettingsController.openBluetoothSettings()
-                        KeyNavigation.backtab: refreshDeviceChecksButton
-                        KeyNavigation.tab: selectRemoteButton
-                    }
+                        CompactButton {
+                            id: openBluetoothSettingsButton
+                            objectName: "openBluetoothSettingsButton"
+                            tokens: root.tokens
+                            inverse: true
+                            flat: true
+                            trailingIcon: "external"
+                            text: qsTr("蓝牙设置")
+                            Accessible.name: text
+                            onClicked: SettingsController.openBluetoothSettings()
+                            KeyNavigation.backtab: refreshDeviceChecksButton
+                            KeyNavigation.tab: selectRemoteButton
+                        }
 
-                    CompactButton {
-                        id: selectRemoteButton
-                        objectName: "selectRemoteButton"
-                        enabled: !SettingsController.configurationReadOnly
-                        tokens: root.tokens
-                        inverse: true
-                        text: qsTr("选择设备")
-                        onClicked: remoteDeviceDialog.open()
-                        KeyNavigation.backtab: openBluetoothSettingsButton
-                        KeyNavigation.tab: changeRemoteModelButton.visible
-                            ? changeRemoteModelButton
-                            : (root.deviceStateStuck
-                                ? askAiHelpButton : buttonReceiverPrimaryButton)
+                        CompactButton {
+                            id: selectRemoteButton
+                            objectName: "selectRemoteButton"
+                            enabled: !SettingsController.configurationReadOnly
+                            tokens: root.tokens
+                            inverse: true
+                            text: qsTr("选择设备")
+                            onClicked: remoteDeviceDialog.open()
+                            KeyNavigation.backtab: openBluetoothSettingsButton
+                            KeyNavigation.tab: changeRemoteModelButton.visible
+                                ? changeRemoteModelButton
+                                : (root.deviceStateStuck
+                                    ? askAiHelpButton : buttonReceiverPrimaryButton)
+                        }
                     }
                 }
 

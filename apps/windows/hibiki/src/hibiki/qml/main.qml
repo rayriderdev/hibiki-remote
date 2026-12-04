@@ -65,12 +65,19 @@ ApplicationWindow {
             ? voicePageLoader.item : null
     }
 
+    function firstRunPage() {
+        return firstRunPageLoader.status === Loader.Ready
+            ? firstRunPageLoader.item : null
+    }
+
     function currentPageItem() {
         if (tabBar.currentIndex === 0)
             return devicePage
         if (tabBar.currentIndex === 1)
             return buttonsPage()
-        return voicePage()
+        if (tabBar.currentIndex === 2)
+            return voicePage()
+        return firstRunPage()
     }
 
     function currentPageFirstFocusItem() {
@@ -105,7 +112,7 @@ ApplicationWindow {
     }
 
     function requestPage(index) {
-        if (index < 0 || index > 2 || index === tabBar.currentIndex
+        if (index < 0 || index > 3 || index === tabBar.currentIndex
                 || SettingsController.settingsSaveBusy
                 || unsavedExitDialog.exitCommitInProgress
                 || window.applicationExitInProgress)
@@ -1110,7 +1117,19 @@ ApplicationWindow {
                     checked: tabBar.currentIndex === 2
                     onPressed: window.requestPage(2)
                     Accessible.name: text
+                    KeyNavigation.tab: firstRunTabButton
                     KeyNavigation.backtab: mappingTabButton
+                }
+                NavButton {
+                    id: firstRunTabButton
+                    objectName: "firstRunTabButton"
+                    tokens: window.tokens
+                    text: qsTr("首次启动")
+                    iconName: "guide"
+                    checked: tabBar.currentIndex === 3
+                    onPressed: window.requestPage(3)
+                    Accessible.name: text
+                    KeyNavigation.backtab: voiceTabButton
                 }
             }
 
@@ -1118,7 +1137,7 @@ ApplicationWindow {
             Rectangle {
                 id: navigationIndicator
                 objectName: "navigationIndicator"
-                readonly property Item target: [deviceTabButton, mappingTabButton, voiceTabButton][tabBar.currentIndex] || deviceTabButton
+                readonly property Item target: [deviceTabButton, mappingTabButton, voiceTabButton, firstRunTabButton][tabBar.currentIndex] || deviceTabButton
                 x: 0
                 y: navigationItems.y + target.y + 12
                 width: window.darkMode ? 4 : 3
@@ -1161,15 +1180,16 @@ ApplicationWindow {
                 width: parent.width
                 height: window.titleBarHeight
 
-                // 品牌字標（矢量），尺寸與配色沿用原標題文字
+                // 品牌字標（Hibiki AI輸入外掛）
                 HibikiWordmark {
                     objectName: "titleWordmark"
+                    tokens: window.tokens
                     anchors.left: parent.left
                     anchors.leftMargin: 20
                     anchors.verticalCenter: parent.verticalCenter
-                    markHeight: 10.5
-                    color: window.tokens.textSecondary
-                    Accessible.name: SettingsController.applicationDisplayName
+                    markHeight: 11.5
+                    color: window.tokens.textPrimary
+                    Accessible.name: qsTr("Hibiki AI输入外挂")
                 }
 
                 MouseArea {
@@ -1425,10 +1445,26 @@ ApplicationWindow {
                                 VoicePage {
                                     enabled: !SettingsController.configurationReadOnly
                                     tokens: window.tokens
-                                    backTabTarget: voiceTabButton
+                                    backTabTarget: firstRunTabButton
                                     tabTarget: deviceTabButton
                                     onOpenDeviceRequested: window.requestPage(0)
                                     onOpenButtonsRequested: window.requestPage(1)
+                                }
+                            }
+                        }
+                        Loader {
+                            id: firstRunPageLoader
+                            objectName: "firstRunPageLoader"
+                            active: tabBar.currentIndex === 3 || status === Loader.Ready
+                            sourceComponent: Component {
+                                FirstRunPage {
+                                    enabled: !SettingsController.configurationReadOnly
+                                    tokens: window.tokens
+                                    backTabTarget: firstRunTabButton
+                                    tabTarget: deviceTabButton
+                                    onOpenDeviceRequested: window.requestPage(0)
+                                    onOpenButtonsRequested: window.requestPage(1)
+                                    onOpenVoiceRequested: window.requestPage(2)
                                 }
                             }
                         }

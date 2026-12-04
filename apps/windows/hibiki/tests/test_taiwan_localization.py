@@ -498,6 +498,7 @@ controller = classes["SettingsController"](model)
 diagnostics = classes["DiagnosticsController"](controller, Path(tmp), auto_refresh=False)
 
 i18n.set_locale(controller.uiLanguage)
+qt_settings_app._apply_ui_font_fallbacks(app, controller.uiLanguage)
 translator = i18n.create_qt_translator(app)
 assert translator is not None
 app.installTranslator(translator)
@@ -737,21 +738,39 @@ assert controller.asrOutputCycleSummary == "繁中 → 簡中 → EN → 日本�
 assert "文字选取模式" in controller.primaryActionOptionsFor("youtube")
 assert controller.isVoiceModeCycleText("文字选取模式") is True
 
-# Verify half-remote hero image stays visible under software renderer (MultiEffect off)
+# Verify half-remote hero image stays visible at 150% under software renderer
 root.requestPage(0)
 for _ in range(10):
     app.processEvents()
 hero_photo = root.findChild(QObject, "deviceHeroPhoto")
 hero_img = root.findChild(QObject, "deviceHeroPhotoImage")
-assert hero_photo is not None and hero_img is not None
+hero_right = root.findChild(QObject, "deviceHeroRightColumn")
+assert hero_photo is not None and hero_img is not None and hero_right is not None
 assert hero_photo.property("useShaderEffects") is False
 assert hero_img.property("visible") is True
+assert float(hero_img.property("height")) >= 400.0
 assert hero_img.property("source").toString().endswith("Chromecast-remote-photo.png")
+assert float(hero_right.property("x")) > float(hero_photo.property("x"))
+
+# Verify WD-XL Lubrifont TC loaded and applied to rendered UI labels
+name_label = root.findChild(QObject, "currentDeviceNameLabel")
+assert name_label is not None
+assert name_label.property("font").family() == "WDXL Lubrifont TC", name_label.property("font").family()
+
+# Verify First-Run sidebar page loads cleanly
+root.requestPage(3)
+for _ in range(15):
+    app.processEvents()
+first_run_loader = root.findChild(QObject, "firstRunPageLoader")
+assert first_run_loader is not None and first_run_loader.property("item") is not None
+first_run_page = first_run_loader.property("item")
+assert first_run_page.findChild(QObject, "firstRunApiGuideCard") is not None
 
 for page_name in (
     "DevicePage.qml",
     "ButtonsPage.qml",
     "VoicePage.qml",
+    "FirstRunPage.qml",
     "QuickSetupDialog.qml",
     "MacroEditorDialog.qml",
     "VoiceDictionaryDialog.qml",

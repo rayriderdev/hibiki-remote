@@ -83,16 +83,21 @@ QtObject {
     property int remotePhotoShadowRadius: 22
     property int remotePhotoShadowOffset: 12
 
-    // ── 字型 ──────────────────────────────────────────────
+    // ── 字型（優先使用內建 WD-XL Lubrifont TC，回退 Windows 系統字型） ──
+    readonly property bool hasLubrifont:
+        Qt.fontFamilies().indexOf("WDXL Lubrifont TC") >= 0
     readonly property bool hasSegoeVariable:
         Qt.platform.os === "windows"
         && Qt.fontFamilies().indexOf("Segoe UI Variable Text") >= 0
     readonly property bool hasSegoeVariableDisplay:
         Qt.platform.os === "windows"
         && Qt.fontFamilies().indexOf("Segoe UI Variable Display") >= 0
-    property string fontFamily: hasSegoeVariable ? "Segoe UI Variable Text" : "Segoe UI"
-    property string fontFamilyDisplay:
-        hasSegoeVariableDisplay ? "Segoe UI Variable Display" : fontFamily
+    property string fontFamily: hasLubrifont
+        ? "WDXL Lubrifont TC"
+        : (hasSegoeVariable ? "Segoe UI Variable Text" : "Segoe UI")
+    property string fontFamilyDisplay: hasLubrifont
+        ? "WDXL Lubrifont TC"
+        : (hasSegoeVariableDisplay ? "Segoe UI Variable Display" : fontFamily)
     property string fontFamilyMono: "Cascadia Mono"
     property real fontSizeTiny: 10
     property real fontSizeMapGesture: 10

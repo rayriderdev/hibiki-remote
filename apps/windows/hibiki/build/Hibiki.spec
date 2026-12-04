@@ -39,6 +39,7 @@ RC001_PHOTO = REPO_ROOT / "Resources" / "RC001-remote-photo.png"
 CHROMECAST_PHOTO = REPO_ROOT / "Resources" / "Chromecast-remote-photo.png"
 QML_SOURCE_DIR = SRC_ROOT / "hibiki" / "qml"
 APP_ICON_DIR = SRC_ROOT / "hibiki" / "assets" / "icons"
+APP_FONT_DIR = SRC_ROOT / "hibiki" / "assets" / "fonts"
 APP_ICON = APP_ICON_DIR / "remote-mic.ico"
 APP_SCRIPT_DIR = SRC_ROOT / "hibiki" / "scripts"
 ELEMENT_NAVIGATION_SOURCE_DIR = RC003_ROOT / "scripts"
@@ -256,6 +257,8 @@ if QML_SOURCE_DIR.is_dir():
     datas.append((str(QML_SOURCE_DIR), "hibiki_qml"))
 if APP_ICON_DIR.is_dir():
     datas.append((str(APP_ICON_DIR), "app_icons"))
+if APP_FONT_DIR.is_dir():
+    datas.append((str(APP_FONT_DIR), "app_fonts"))
 if APP_SCRIPT_DIR.is_dir():
     # The elevated WinUHid installer script is a real file on disk, never a
     # Python module, and winuhid_driver_install.py looks for it under
@@ -385,6 +388,8 @@ hiddenimports = [
     "hibiki.voice_audio_session",
     "hibiki.voice_shortcut_session",
     "hibiki.i18n",
+    "hibiki.i18n_catalogs",
+    "hibiki.offline_asr_addon",
     "hibiki.zh_tw_converter",
     "hibiki.cloud_asr",
     "hibiki.keyboard_macro",

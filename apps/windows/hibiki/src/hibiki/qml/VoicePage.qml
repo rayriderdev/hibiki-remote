@@ -1866,6 +1866,110 @@ Item {
                         onEditingFinished: SettingsController.setCloudAsrEndpoint(text)
                     }
                 }
+
+                // Google Gemini / Groq 免費 API 金鑰申請教學（可展開／切換）
+                Rectangle {
+                    id: voiceApiGuideCard
+                    objectName: "voiceCloudApiGuideCard"
+                    property bool expanded: !SettingsController.cloudAsrKeyConfigured
+                    property int guideTab: SettingsController.cloudAsrProvider === "groq" ? 1 : 0
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    radius: root.tokens.cornerRadiusControl
+                    color: root.tokens.surfaceMuted
+                    border.width: 1
+                    border.color: root.tokens.border
+                    implicitHeight: voiceApiGuideCol.implicitHeight + 18
+
+                    ColumnLayout {
+                        id: voiceApiGuideCol
+                        anchors.fill: parent
+                        anchors.margins: 9
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 8
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            CompactButton {
+                                objectName: "toggleVoiceApiGuideButton"
+                                tokens: root.tokens
+                                flat: true
+                                text: voiceApiGuideCard.expanded
+                                    ? qsTr("▾ 收起免费 API 密钥申请教学（Google Gemini / Groq）")
+                                    : qsTr("▸ 如何申请免费 API 密钥？（Google Gemini / Groq）")
+                                onClicked: voiceApiGuideCard.expanded = !voiceApiGuideCard.expanded
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            ChipGroup {
+                                objectName: "voiceApiGuideTabs"
+                                visible: voiceApiGuideCard.expanded
+                                tokens: root.tokens
+                                model: ["Google Gemini", "Groq"]
+                                currentIndex: voiceApiGuideCard.guideTab
+                                onActivated: function(index) {
+                                    voiceApiGuideCard.guideTab = index
+                                }
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            visible: voiceApiGuideCard.expanded && voiceApiGuideCard.guideTab === 0
+                            spacing: 6
+
+                            UiLabel {
+                                tokens: root.tokens
+                                kind: noteKind
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                text: qsTr("Google Gemini（推荐：单次请求即可跨语言翻译，免费额度高）：\n1. 点击下方按钮前往 Google AI Studio，使用 Google 账号登录。\n2. 点击「Create API key」创建密钥，复制以 AIza 开头的字符串。\n3. 回到上方将供应商选为 Gemini，粘贴密钥并点击「保存」即可开始说话。")
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                CompactButton {
+                                    objectName: "voiceOpenGeminiGuideButton"
+                                    tokens: root.tokens
+                                    trailingIcon: "external"
+                                    text: qsTr("前往 Google AI Studio 申请")
+                                    onClicked: SettingsController.openGeminiApiKeyPage()
+                                }
+                                Item { Layout.fillWidth: true }
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            visible: voiceApiGuideCard.expanded && voiceApiGuideCard.guideTab === 1
+                            spacing: 6
+
+                            UiLabel {
+                                tokens: root.tokens
+                                kind: noteKind
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                text: qsTr("Groq（推荐：Whisper-large-v3-turbo 识别极快，提供免费额度）：\n1. 点击下方按钮前往 Groq Console，使用 Google 或 GitHub 账号登录。\n2. 点击「Create API Key」，输入名称（如 Hibiki）后复制以 gsk_ 开头的密钥。\n3. 回到上方将供应商选为 Groq，粘贴密钥并点击「保存」即可开始说话。")
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                CompactButton {
+                                    objectName: "voiceOpenGroqGuideButton"
+                                    tokens: root.tokens
+                                    trailingIcon: "external"
+                                    text: qsTr("前往 Groq Console 申请")
+                                    onClicked: SettingsController.openGroqApiKeyPage()
+                                }
+                                Item { Layout.fillWidth: true }
+                            }
+                        }
+                    }
+                }
             }
 
             RowLayout {
