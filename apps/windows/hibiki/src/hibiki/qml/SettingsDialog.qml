@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import HibikiSettings 1.0
 
 Dialog {
     id: root
@@ -135,6 +136,12 @@ Dialog {
         }
         Component.onCompleted: translateButtons()
         onStandardButtonsChanged: Qt.callLater(translateButtons)
+        Connections {
+            target: SettingsController
+            function onUiLanguageChanged() {
+                Qt.callLater(buttons.translateButtons)
+            }
+        }
         delegate: CompactButton {
             tokens: root.tokens
             compactMinimumWidth: root.tokens.buttonWidth4Chars

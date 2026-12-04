@@ -171,9 +171,96 @@ def build_variant(variant: str, version: str) -> tuple[pathlib.Path, str, float,
     return zip_path, digest, unpacked_mb, zip_mb
 
 
+def build_offline_asr_addon(version: str) -> tuple[pathlib.Path, str, float, float]:
+    """Package the modular Offline ASR Engine Add-on ZIP for upgrading Lite → Full.
+
+    Collects faster_whisper, ctranslate2, onnxruntime, tokenizers, av (+ DLL libs),
+    huggingface_hub, and supporting runtime modules from the active venv's
+    site-packages into ``dist-archive/Hibiki-Offline-ASR-Addon-<version>-win64.zip``.
+    """
+
+    import site
+
+    pkg_name = f"Hibiki-Offline-ASR-Addon-{version}-win64"
+    zip_path = OUT_DIR / f"{pkg_name}.zip"
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    site_dirs = [pathlib.Path(p) for p in site.getsitepackages() if pathlib.Path(p).is_dir()]
+    addon_entries = (
+        "faster_whisper",
+        "ctranslate2",
+        "tokenizers",
+        "onnxruntime",
+        "av",
+        "av.libs",
+        "huggingface_hub",
+        "tqdm",
+        "yaml",
+        "filelock",
+        "fsspec",
+        "packaging",
+        "coloredlogs",
+        "humanfriendly",
+        "flatbuffers",
+        "mpmath",
+        "sympy",
+        "numpy",
+        "numpy.libs",
+        "hf_xet",
+    )
+
+    stage = OUT_DIR / pkg_name
+    if stage.exists():
+        shutil.rmtree(stage)
+    stage.mkdir(parents=True, exist_ok=True)
+
+    copied = 0
+    for name in addon_entries:
+        for base in site_dirs:
+            src_dir = base / name
+            src_file = base / f"{name}.py"
+            if src_dir.is_dir():
+                shutil.copytree(
+                    src_dir,
+                    stage / name,
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", "tests"),
+                )
+                copied += 1
+                break
+            if src_file.is_file():
+                shutil.copy2(src_file, stage / src_file.name)
+                copied += 1
+                break
+
+    if not ((stage / "faster_whisper").is_dir() and (stage / "ctranslate2").is_dir()):
+        raise RuntimeError("Offline ASR add-on build missing faster_whisper or ctranslate2 in venv")
+
+    unpacked_mb = sum(f.stat().st_size for f in stage.rglob("*") if f.is_file()) / (1024 * 1024)
+    if zip_path.exists():
+        zip_path.unlink()
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+        for item in sorted(stage.rglob("*")):
+            if item.is_file():
+                arcname = item.relative_to(stage).as_posix()
+                zf.write(item, arcname)
+    zip_mb = zip_path.stat().st_size / (1024 * 1024)
+    digest = _sha256_file(zip_path)
+    shutil.rmtree(stage, ignore_errors=True)
+    print(
+        f"BUILT_OK variant=addon entries={copied} unpacked_mb={unpacked_mb:.1f} zip_mb={zip_mb:.1f} sha256={digest}",
+        flush=True,
+    )
+    return zip_path, digest, unpacked_mb, zip_mb
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variants", nargs="+", choices=("lite", "full"), default=["lite", "full"])
+    parser.add_argument(
+        "--variants",
+        nargs="+",
+        choices=("lite", "full", "addon"),
+        default=["lite", "addon"],
+    )
     args = parser.parse_args()
 
     version = VERSION_FILE.read_text(encoding="ascii").strip()
@@ -189,7 +276,10 @@ def main() -> int:
 
     results = []
     for variant in args.variants:
-        results.append((variant, *build_variant(variant, version)))
+        if variant == "addon":
+            results.append((variant, *build_offline_asr_addon(version)))
+        else:
+            results.append((variant, *build_variant(variant, version)))
 
     sums_lines = [f"{digest}  {zip_path.name}\n" for _, zip_path, digest, _, _ in results]
     sums_path = OUT_DIR / "SHA256SUMS.txt"

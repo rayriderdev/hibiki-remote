@@ -32,8 +32,12 @@ REPOSITORY_OWNER = "rayriderdev"
 REPOSITORY_NAME = "hibiki-remote"
 REPOSITORY_SLUG = f"{REPOSITORY_OWNER}/{REPOSITORY_NAME}"
 RELEASES_PAGE_URL = f"https://github.com/{REPOSITORY_SLUG}/releases"
+LATEST_RELEASE_PAGE_URL = f"https://github.com/{REPOSITORY_SLUG}/releases/latest"
 RELEASES_API_URL = (
     f"https://api.github.com/repos/{REPOSITORY_SLUG}/releases?per_page=30"
+)
+LATEST_RELEASE_API_URL = (
+    f"https://api.github.com/repos/{REPOSITORY_SLUG}/releases/latest"
 )
 WEBSITE_URL = f"https://{REPOSITORY_OWNER.lower()}.github.io/{REPOSITORY_NAME}/"
 WEBSITE_GUIDE_URL = f"{WEBSITE_URL}#quickstart"
@@ -92,6 +96,11 @@ _PLUGIN_VERSIONED_PATTERN = re.compile(
 )
 _PLUGIN_FIXED_ASSET_NAME = "MoteDeck2Vokie.zip"
 MAX_PLUGIN_PACKAGE_BYTES = 32 * 1024 * 1024
+# 離線語音外掛包（將 Lite 純雲端版升級為完整版，含 faster-whisper / ctranslate2 / onnxruntime）
+_OFFLINE_ASR_ADDON_PATTERN = re.compile(
+    rf"^Hibiki-Offline-ASR-Addon(?:-(?P<version>{_VERSION_TEXT_PATTERN}))?-win64\.zip$"
+)
+MAX_OFFLINE_ASR_ADDON_BYTES = 512 * 1024 * 1024
 
 
 class ApplicationUpdateError(RuntimeError):
@@ -168,6 +177,7 @@ class ApplicationRelease:
     installer: Optional[ReleaseAsset]
     portable: Optional[ReleaseAsset]
     manifest: ReleaseAsset
+    extra_manifest_assets: tuple[str, ...] = ()
 
     def package_for(self, kind: PackageKind) -> ReleaseAsset:
         if kind is PackageKind.INSTALLER and self.installer is not None:
@@ -683,6 +693,7 @@ def _parse_release(
 
     installer_matches: list[tuple[Any, re.Match[str]]] = []
     portable_matches: list[tuple[Any, re.Match[str]]] = []
+    addon_asset_names: list[str] = []
     manifest_matches: list[Any] = []
     for asset in assets:
         if not isinstance(asset, dict):
@@ -699,6 +710,8 @@ def _parse_release(
             installer_matches.append((asset, installer_match))
         if portable_match is not None:
             portable_matches.append((asset, portable_match))
+        if _OFFLINE_ASR_ADDON_PATTERN.fullmatch(name) is not None:
+            addon_asset_names.append(name)
         if name == "SHA256SUMS.txt":
             manifest_matches.append(asset)
 
@@ -710,11 +723,30 @@ def _parse_release(
         for _asset_item, match in (*installer_matches, *portable_matches)
     ]
     version_hint = max(version_hints) if version_hints else None
-    if (
-        len(installer_matches) > 1
-        or len(portable_matches) > 1
-        or len(manifest_matches) != 1
-    ):
+
+    # 同一正式版允許同時發布 Hibiki Lite 與 Full 兩個可攜版（依當前執行版本擇一），
+    # 但仍拒絕不具名或新舊命名重複的混淆可攜包。
+    extra_manifest_assets: list[str] = list(addon_asset_names)
+    selected_portable_match: Optional[tuple[Any, re.Match[str]]] = None
+    if len(portable_matches) == 1:
+        selected_portable_match = portable_matches[0]
+    elif len(portable_matches) == 2:
+        lite_pair = [
+            m for m in portable_matches if "-TW-Lite-Portable.zip" in str(m[0].get("name", ""))
+        ]
+        full_pair = [
+            m for m in portable_matches if "-TW-Full-Portable.zip" in str(m[0].get("name", ""))
+        ]
+        if len(lite_pair) == 1 and len(full_pair) == 1:
+            # 優先推薦 Lite 精簡版（可透過外掛一鍵升級 Full）
+            selected_portable_match = lite_pair[0]
+            extra_manifest_assets.append(str(full_pair[0][0]["name"]))
+        else:
+            return None, True, version_hint
+    elif len(portable_matches) > 2:
+        return None, True, version_hint
+
+    if len(installer_matches) > 1 or len(manifest_matches) != 1:
         return None, True, version_hint
 
     package_versions = {
@@ -736,7 +768,7 @@ def _parse_release(
     try:
         _validate_release_page_url(release_url)
         # Both layouts stay supported: a release may ship the installer, the
-        # portable ZIP, or both. At most one of each is accepted above.
+        # portable ZIP, or both.
         installer = (
             _parse_asset(
                 installer_matches[0][0],
@@ -747,11 +779,11 @@ def _parse_release(
         )
         portable = (
             _parse_asset(
-                portable_matches[0][0],
-                portable_matches[0][0]["name"],
+                selected_portable_match[0],
+                selected_portable_match[0]["name"],
                 MAX_PACKAGE_BYTES,
             )
-            if portable_matches else None
+            if selected_portable_match is not None else None
         )
         manifest = _parse_asset(
             manifest_matches[0], "SHA256SUMS.txt", MAX_MANIFEST_BYTES
@@ -776,6 +808,7 @@ def _parse_release(
             installer=installer,
             portable=portable,
             manifest=manifest,
+            extra_manifest_assets=tuple(dict.fromkeys(extra_manifest_assets)),
         ),
         True,
         version,
@@ -988,6 +1021,118 @@ def resolve_latest_plugin_download(
     raise ApplicationUpdateError("plugin_unavailable", "GitHub 发布列表中暂无插件包。")
 
 
+@dataclass(frozen=True)
+class OfflineAsrAddonAsset:
+    name: str
+    version_text: str
+    size: int
+    download_url: str
+    sha256: Optional[str]
+    release_url: str
+
+
+def resolve_latest_offline_asr_addon(
+    *,
+    opener: Callable[..., Any] = _default_open,
+    timeout: float = NETWORK_TIMEOUT_SECONDS,
+) -> OfflineAsrAddonAsset:
+    """從 GitHub Releases 尋找最新可用的離線語音外掛包（Hibiki-Offline-ASR-Addon-*-win64.zip）。
+
+    優先嘗試 ``/releases/latest``，若最新正式版不含外掛或尚未發布，再回退掃描
+    ``/releases?per_page=30``。若同發布附帶 ``SHA256SUMS.txt`` 或 GitHub asset digest，
+    會一併帶出 SHA-256 供下載後嚴格校驗。
+    """
+
+    candidates: list[dict[str, Any]] = []
+    try:
+        raw_latest = _fetch_bytes(
+            LATEST_RELEASE_API_URL,
+            accept="application/vnd.github+json",
+            allowed_final_hosts=frozenset({"api.github.com"}),
+            maximum_bytes=MAX_RELEASES_RESPONSE_BYTES,
+            opener=opener,
+            timeout=timeout,
+        )
+        latest_obj = json.loads(raw_latest.decode("utf-8"))
+        if isinstance(latest_obj, dict):
+            candidates.append(latest_obj)
+    except Exception:  # noqa: BLE001 - fall back to release list
+        pass
+
+    try:
+        candidates.extend(_fetch_release_list(opener=opener, timeout=timeout))
+    except ApplicationUpdateError:
+        if not candidates:
+            raise
+
+    seen_ids: set[int] = set()
+    for item in candidates:
+        if not isinstance(item, dict) or item.get("draft") is not False:
+            continue
+        rid = item.get("id")
+        if isinstance(rid, int) and not isinstance(rid, bool):
+            if rid in seen_ids:
+                continue
+            seen_ids.add(rid)
+        assets = item.get("assets")
+        if not isinstance(assets, list):
+            continue
+        matched: Optional[tuple[dict[str, Any], str, str]] = None
+        manifest_asset: Optional[dict[str, Any]] = None
+        for asset in assets:
+            if not isinstance(asset, dict):
+                continue
+            name = asset.get("name")
+            if not isinstance(name, str):
+                continue
+            m = _OFFLINE_ASR_ADDON_PATTERN.fullmatch(name)
+            if m is not None and matched is None:
+                matched = (asset, name, m.group("version") or str(item.get("tag_name") or "").lstrip("v"))
+            elif name == "SHA256SUMS.txt":
+                manifest_asset = asset
+        if matched is None:
+            continue
+        asset_dict, name, version_text = matched
+        try:
+            parsed = _parse_asset(asset_dict, name, MAX_OFFLINE_ASR_ADDON_BYTES)
+        except ApplicationUpdateError:
+            continue
+        sha256 = parsed.github_sha256
+        if sha256 is None and manifest_asset is not None:
+            try:
+                parsed_manifest = _parse_asset(
+                    manifest_asset, "SHA256SUMS.txt", MAX_MANIFEST_BYTES
+                )
+                manifest_bytes = _fetch_bytes(
+                    parsed_manifest.download_url,
+                    accept="application/octet-stream",
+                    allowed_final_hosts=_ALLOWED_NETWORK_HOSTS,
+                    maximum_bytes=MAX_MANIFEST_BYTES,
+                    opener=opener,
+                    timeout=timeout,
+                )
+                for line in manifest_bytes.decode("utf-8-sig", errors="replace").splitlines():
+                    mm = _MANIFEST_LINE_PATTERN.fullmatch(line.strip())
+                    if mm is not None and mm.group("name") == name:
+                        sha256 = mm.group("hash")
+                        break
+            except Exception:  # noqa: BLE001 - optional manifest enhancement
+                pass
+        release_url = str(item.get("html_url") or LATEST_RELEASE_PAGE_URL)
+        return OfflineAsrAddonAsset(
+            name=parsed.name,
+            version_text=version_text,
+            size=parsed.size,
+            download_url=parsed.download_url,
+            sha256=sha256,
+            release_url=release_url,
+        )
+    raise ApplicationUpdateError(
+        "addon_unavailable",
+        "GitHub 发布页暂未提供离线语音引擎插件包，请稍后再试或打开发布页查看。",
+    )
+
+
 def _verify_bytes_digest(data: bytes, expected: Optional[str]) -> None:
     if expected is None:
         return
@@ -1008,9 +1153,10 @@ def _parse_manifest(data: bytes, release: ApplicationRelease) -> dict[str, str]:
         for asset in (release.installer, release.portable)
         if asset is not None
     }
+    allowed_names = expected_names | set(release.extra_manifest_assets)
     if not expected_names:
         _raise("invalid_manifest", "发布中没有可用的更新包。")
-    if len(lines) != len(expected_names):
+    if not (len(expected_names) <= len(lines) <= len(allowed_names)):
         _raise("invalid_manifest", "SHA256SUMS.txt 的文件数量不符合发布规则。")
     entries: dict[str, str] = {}
     for line in lines:
@@ -1018,7 +1164,8 @@ def _parse_manifest(data: bytes, release: ApplicationRelease) -> dict[str, str]:
         if match is None or match.group("name") in entries:
             _raise("invalid_manifest", "SHA256SUMS.txt 的内容格式无效。")
         entries[match.group("name")] = match.group("hash")
-    if set(entries) != expected_names:
+    entry_names = set(entries)
+    if not expected_names.issubset(entry_names) or not entry_names.issubset(allowed_names):
         _raise("invalid_manifest", "SHA256SUMS.txt 与本次发布的更新包不一致。")
     return entries
 

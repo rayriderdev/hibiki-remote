@@ -167,7 +167,7 @@ Item {
     }
 
     function currentDeviceDetailText() {
-        return SettingsController.activeRemoteLabel
+        return qsTr(SettingsController.activeRemoteLabel)
     }
 
     function currentDeviceStateColor() {
@@ -751,7 +751,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 132
                 property string stateText: root.currentDeviceStateText()
-                property string descriptionText: SettingsController.activeRemoteLabel
+                property string descriptionText: qsTr(SettingsController.activeRemoteLabel)
                 property color stateColor: root.currentDeviceStateColor()
                 radius: root.tokens.cornerRadiusCard
                 clip: true
@@ -824,14 +824,16 @@ Item {
                     z: 2
                 }
 
-                // .hero-pic：112 寬，實物圖高 280、top 14 只露上半截，
-                // 從 60% 處開始透明漸隱（mask-image）；遙控器帶投影，
-                // 看上去像插在卡槽裡，而不是壓在卡片邊緣上。
+                // .hero-pic：118 寬，實物圖只露上半截（半節遙控器），
+                // GPU RHI 下以 MultiEffect 做透明漸隱與投影；軟體渲染下關閉 MultiEffect
+                // 避免整張遙控器圖變透明消失，改以平滑底緣漸層融合卡片底色。
                 Item {
                     id: heroPhoto
                     objectName: "deviceHeroPhoto"
-                    x: 12
-                    width: 112
+                    readonly property bool useShaderEffects:
+                        GraphicsInfo.shaderType === GraphicsInfo.RhiShader
+                    x: 16
+                    width: 118
                     height: parent.height
                     clip: true
 
@@ -839,18 +841,19 @@ Item {
                         id: heroPhotoImage
                         objectName: "deviceHeroPhotoImage"
                         y: 14
-                        // Google實物圖是 453×1443 的細長機身，按 280 高放大會蓋滿卡槽；
-                        // 只把Google檔案放小，小米仍按設計稿的 280。
-                        height: SettingsController.isRc003Device ? 280 : 230
+                        // 小米遙控器按 280 高顯示上半截（電源/語音/方向鍵/返回主頁上緣）；
+                        // Google TV 遙控器細長機身按 272 高同樣露出完整上半截。
+                        height: SettingsController.isRc003Device ? 280 : 272
                         width: sourceSize.height > 0
                             ? height * sourceSize.width / sourceSize.height : height * 2 / 3
                         x: (parent.width - width) / 2
                         source: SettingsController.photoAvailable
                             ? SettingsController.photoSource : ""
+                        visible: SettingsController.photoAvailable
                         fillMode: Image.PreserveAspectFit
                         smooth: true
                         mipmap: true
-                        layer.enabled: source.toString().length > 0
+                        layer.enabled: source.toString().length > 0 && heroPhoto.useShaderEffects
                         layer.effect: MultiEffect {
                             shadowEnabled: true
                             shadowColor: "#73000000"
@@ -861,10 +864,39 @@ Item {
                         }
                     }
 
-                    // 真正的 alpha 蒙版：linear-gradient(#000 60%, transparent)。
-                    // 實物圖到卡片底邊時已完全透明，不會從圓角處露出，
-                    // 也不會因斜向底色而出現一塊顏色對不上的方塊。
-                    layer.enabled: heroPhotoImage.source.toString().length > 0
+                    // 軟體渲染底緣柔和漸隱遮罩（讓半節遙控器自然融入卡片底部）
+                    Rectangle {
+                        objectName: "deviceHeroPhotoSoftwareFade"
+                        visible: !heroPhoto.useShaderEffects && SettingsController.photoAvailable
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: 36
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: "transparent" }
+                            GradientStop {
+                                position: 0.65
+                                color: Qt.rgba(
+                                    root.tokens ? root.tokens.heroStart.r : 0.12,
+                                    root.tokens ? root.tokens.heroStart.g : 0.07,
+                                    root.tokens ? root.tokens.heroStart.b : 0.29,
+                                    0.45
+                                )
+                            }
+                            GradientStop {
+                                position: 1.0
+                                color: Qt.rgba(
+                                    root.tokens ? root.tokens.heroStart.r : 0.12,
+                                    root.tokens ? root.tokens.heroStart.g : 0.07,
+                                    root.tokens ? root.tokens.heroStart.b : 0.29,
+                                    0.92
+                                )
+                            }
+                        }
+                    }
+
+                    // 真正的 alpha 蒙版：linear-gradient(#000 60%, transparent)（僅在 RHI GPU 下啟用）。
+                    layer.enabled: heroPhotoImage.source.toString().length > 0 && heroPhoto.useShaderEffects
                     layer.effect: MultiEffect {
                         maskEnabled: true
                         maskSource: heroPhotoMask

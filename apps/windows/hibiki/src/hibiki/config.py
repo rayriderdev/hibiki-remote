@@ -581,6 +581,8 @@ def default_config() -> Dict[str, Any]:
         "direct_text_input_mode": "unicode",
         # 連按語音鍵修改上一句（短按後長按，或連按兩下再長按說修改指令）。
         "voice_edit_last_enabled": True,
+        # 離線語音引擎外掛開關（Lite 可攜版下載外掛升級為完整版時使用）。
+        "offline_asr_addon_enabled": True,
         # 雲端 AI 語音打字設定（API 金鑰另存於本機加密密鑰檔，不寫入 config.json）。
         "cloud_asr_provider": "gemini",
         "cloud_asr_model": "",
@@ -1834,6 +1836,9 @@ def _normalize_desktop_behavior(config: Dict[str, Any]) -> None:
     config["voice_edit_last_enabled"] = bool(
         config.get("voice_edit_last_enabled", True)
     )
+    config["offline_asr_addon_enabled"] = bool(
+        config.get("offline_asr_addon_enabled", True)
+    )
     config["cloud_asr_provider"] = cloud_asr.normalize_provider(
         config.get("cloud_asr_provider")
     )
@@ -1882,6 +1887,10 @@ def direct_text_input_mode(config_data: Dict[str, Any]) -> str:
 
 def voice_edit_last_enabled(config_data: Dict[str, Any]) -> bool:
     return bool(config_data.get("voice_edit_last_enabled", True))
+
+
+def offline_asr_addon_enabled(config_data: Dict[str, Any]) -> bool:
+    return bool(config_data.get("offline_asr_addon_enabled", True))
 
 
 def cloud_asr_provider(config_data: Dict[str, Any]) -> str:

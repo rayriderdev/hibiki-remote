@@ -28,6 +28,7 @@ from . import key_detection_bridge
 from . import key_mapping
 from . import keyboard_macro
 from . import local_asr
+from . import offline_asr_addon
 from . import local_microphone_windows
 from . import log_export
 from . import logging_setup
@@ -111,6 +112,7 @@ from .qt_settings_app import (
     _vb_cable_test_active_event,
     _with_openmexia_options,
 )
+from PySide6.QtCore import QEvent
 from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen
 
 
@@ -278,6 +280,9 @@ class SettingsController(QObject):
     _vokiePluginDownloadReady = Signal(str)
     asrModelStateChanged = Signal()
     _asrModelInstallReady = Signal(object)
+    offlineAsrAddonChanged = Signal()
+    _offlineAsrAddonProgressReady = Signal(object)
+    _offlineAsrAddonInstallReady = Signal(object)
     uiLanguageChanged = Signal()
     directAsrSettingsChanged = Signal()
     keyboardMacrosChanged = Signal()
@@ -582,7 +587,9 @@ class SettingsController(QObject):
         self._application_update_state = "idle"
         self._application_update_message = ""
         self._application_update_release_notes = ""
-        self._application_update_release_url = application_update.RELEASES_PAGE_URL
+        self._application_update_release_url = (
+            application_update.LATEST_RELEASE_PAGE_URL
+        )
         self._application_update_release = None
         self._application_update_available = False
         self._application_update_check_busy = False
@@ -594,6 +601,18 @@ class SettingsController(QObject):
         self._application_update_package_size = 0
         self._application_update_download_received = 0
         self._application_update_download_path = ""
+        self._offline_asr_addon_busy = False
+        self._offline_asr_addon_progress = 0.0
+        self._offline_asr_addon_stage = ""
+        self._offline_asr_addon_cancel_event = None
+        if config.offline_asr_addon_enabled(self._config):
+            offline_asr_addon.activate_addon(self._config_root)
+        self._offlineAsrAddonProgressReady.connect(
+            self._on_offline_asr_addon_progress_ready
+        )
+        self._offlineAsrAddonInstallReady.connect(
+            self._on_offline_asr_addon_install_ready
+        )
         self._settings_dirty = bool(self._removed_voice_bindings) and not self.configurationReadOnly
         self._mapping_dirty = bool(self._removed_voice_bindings) and not self.configurationReadOnly
         self._settings_revision = 0
@@ -4582,6 +4601,211 @@ class SettingsController(QObject):
             i18n.t("已卸载语音识别模型。"), self._VOICE_PAGE_INDEX
         )
 
+    # -- Lite -> Full Offline ASR Engine Add-on ---------------------------
+
+    def _get_offline_asr_engine_bundled(self) -> bool:
+        return offline_asr_addon.is_bundled_engine_available()
+
+    offlineAsrEngineBundled = Property(
+        bool, _get_offline_asr_engine_bundled, notify=offlineAsrAddonChanged
+    )
+
+    def _get_offline_asr_addon_installed(self) -> bool:
+        return offline_asr_addon.is_addon_installed(self._config_root)
+
+    offlineAsrAddonInstalled = Property(
+        bool, _get_offline_asr_addon_installed, notify=offlineAsrAddonChanged
+    )
+
+    def _get_offline_asr_addon_enabled(self) -> bool:
+        if offline_asr_addon.is_bundled_engine_available():
+            return True
+        return (
+            offline_asr_addon.is_addon_installed(self._config_root)
+            and config.offline_asr_addon_enabled(self._config)
+        )
+
+    offlineAsrAddonEnabled = Property(
+        bool, _get_offline_asr_addon_enabled, notify=offlineAsrAddonChanged
+    )
+
+    def _get_offline_asr_engine_ready(self) -> bool:
+        return offline_asr_addon.is_offline_engine_ready(
+            self._config_root,
+            enabled=config.offline_asr_addon_enabled(self._config),
+        )
+
+    offlineAsrEngineReady = Property(
+        bool, _get_offline_asr_engine_ready, notify=offlineAsrAddonChanged
+    )
+
+    def _get_offline_asr_addon_busy(self) -> bool:
+        return self._offline_asr_addon_busy
+
+    offlineAsrAddonBusy = Property(
+        bool, _get_offline_asr_addon_busy, notify=offlineAsrAddonChanged
+    )
+
+    def _get_offline_asr_addon_progress(self) -> float:
+        return float(self._offline_asr_addon_progress)
+
+    offlineAsrAddonProgress = Property(
+        float, _get_offline_asr_addon_progress, notify=offlineAsrAddonChanged
+    )
+
+    def _get_offline_asr_addon_status_text(self) -> str:
+        if self._offline_asr_addon_busy:
+            if self._offline_asr_addon_progress > 0:
+                pct = int(round(self._offline_asr_addon_progress * 100))
+                return f"{self._offline_asr_addon_stage or i18n.t('正在从 GitHub 下载离线语音引擎插件…')} {pct}%"
+            return self._offline_asr_addon_stage or i18n.t(
+                "正在从 GitHub 下载离线语音引擎插件…"
+            )
+        if offline_asr_addon.is_bundled_engine_available():
+            return i18n.t("已内置完整版离线引擎")
+        if offline_asr_addon.is_addon_installed(self._config_root):
+            if config.offline_asr_addon_enabled(self._config):
+                return i18n.t("插件已安装并启用")
+            return i18n.t("插件已安装（已关闭）")
+        return i18n.t("纯云端精简版（点击开关下载插件）")
+
+    offlineAsrAddonStatusText = Property(
+        str, _get_offline_asr_addon_status_text, notify=offlineAsrAddonChanged
+    )
+
+    @Slot(bool)
+    def setOfflineAsrAddonEnabled(self, enabled: bool) -> None:
+        if self._offline_asr_addon_busy:
+            return
+        if offline_asr_addon.is_bundled_engine_available():
+            self.offlineAsrAddonChanged.emit()
+            return
+        want = bool(enabled)
+        if not want:
+            offline_asr_addon.deactivate_addon(self._config_root)
+            self._persist_voice_config_fields({"offline_asr_addon_enabled": False})
+            self.offlineAsrAddonChanged.emit()
+            self.asrModelStateChanged.emit()
+            self._set_status_message(
+                i18n.t("离线语音引擎插件已关闭。"), self._VOICE_PAGE_INDEX
+            )
+            return
+
+        if offline_asr_addon.is_addon_installed(self._config_root):
+            offline_asr_addon.activate_addon(self._config_root)
+            self._persist_voice_config_fields({"offline_asr_addon_enabled": True})
+            self.offlineAsrAddonChanged.emit()
+            self.asrModelStateChanged.emit()
+            self._set_status_message(
+                i18n.t("离线语音引擎插件已安装完成！现在可以下载 Breeze-ASR-26 模型进行离线语音打字。"),
+                self._VOICE_PAGE_INDEX,
+            )
+            return
+
+        # 未安裝：從 GitHub Releases 下載並校驗離線引擎外掛包，將 Lite 升級為 Full。
+        cancel_event = threading.Event()
+        self._offline_asr_addon_cancel_event = cancel_event
+        self._offline_asr_addon_busy = True
+        self._offline_asr_addon_progress = 0.0
+        self._offline_asr_addon_stage = i18n.t("正在从 GitHub 下载离线语音引擎插件…")
+        self.offlineAsrAddonChanged.emit()
+        self._set_error_message("")
+        self._set_status_message(
+            self._offline_asr_addon_stage, self._VOICE_PAGE_INDEX
+        )
+
+        def run() -> None:
+            try:
+                def on_progress(received: int, total: int) -> None:
+                    ratio = min(1.0, received / max(1, total)) if total > 0 else 0.0
+                    self._emit_background_result(
+                        self._offlineAsrAddonProgressReady, (ratio, None)
+                    )
+
+                def on_stage(stage_text: str) -> None:
+                    self._emit_background_result(
+                        self._offlineAsrAddonProgressReady, (None, stage_text)
+                    )
+
+                offline_asr_addon.install_addon_from_github(
+                    self._config_root,
+                    on_progress=on_progress,
+                    on_stage=on_stage,
+                    cancel_event=cancel_event,
+                )
+                payload: object = (True, "")
+            except offline_asr_addon.OfflineAsrAddonError as exc:
+                payload = (False, str(exc))
+            except BaseException:  # noqa: BLE001 - 背景執行緒不能甩異常
+                payload = (
+                    False,
+                    i18n.t("下载离线引擎插件失败，请检查网络或前往 GitHub 发布页。"),
+                )
+            self._emit_background_result(self._offlineAsrAddonInstallReady, payload)
+
+        try:
+            self._start_background_task(run, "offline-asr-addon-install")
+        except Exception:  # noqa: BLE001
+            self._offline_asr_addon_busy = False
+            self._offline_asr_addon_cancel_event = None
+            self.offlineAsrAddonChanged.emit()
+
+    def _on_offline_asr_addon_progress_ready(self, payload: object) -> None:
+        if not self._offline_asr_addon_busy or not isinstance(payload, tuple):
+            return
+        ratio, stage = payload
+        if ratio is not None:
+            self._offline_asr_addon_progress = float(ratio)
+        if stage:
+            self._offline_asr_addon_stage = str(stage)
+        self.offlineAsrAddonChanged.emit()
+
+    def _on_offline_asr_addon_install_ready(self, payload: object) -> None:
+        ok, message = payload if isinstance(payload, tuple) else (False, "")
+        self._offline_asr_addon_busy = False
+        self._offline_asr_addon_cancel_event = None
+        self._offline_asr_addon_progress = 1.0 if ok else 0.0
+        self._offline_asr_addon_stage = ""
+        if ok:
+            self._persist_voice_config_fields({"offline_asr_addon_enabled": True})
+            self._set_error_message("")
+            self._set_status_message(
+                i18n.t("离线语音引擎插件已安装完成！现在可以下载 Breeze-ASR-26 模型进行离线语音打字。"),
+                self._VOICE_PAGE_INDEX,
+            )
+        else:
+            self._set_error_message(
+                str(message)
+                or i18n.t("下载离线引擎插件失败，请检查网络或前往 GitHub 发布页。"),
+                self._VOICE_PAGE_INDEX,
+            )
+        self.offlineAsrAddonChanged.emit()
+        self.asrModelStateChanged.emit()
+        self.quickSetupChanged.emit()
+
+    @Slot()
+    def cancelOfflineAsrAddonDownload(self) -> None:
+        ev = self._offline_asr_addon_cancel_event
+        if ev is not None:
+            ev.set()
+
+    @Slot()
+    def uninstallOfflineAsrAddon(self) -> None:
+        if self._offline_asr_addon_busy or offline_asr_addon.is_bundled_engine_available():
+            return
+        try:
+            offline_asr_addon.uninstall_addon(self._config_root)
+        except Exception as exc:  # noqa: BLE001
+            self._set_error_message(str(exc), self._VOICE_PAGE_INDEX)
+            return
+        self._persist_voice_config_fields({"offline_asr_addon_enabled": False})
+        self.offlineAsrAddonChanged.emit()
+        self.asrModelStateChanged.emit()
+        self._set_error_message("")
+        self._set_status_message(
+            i18n.t("已卸载离线语音引擎插件。"), self._VOICE_PAGE_INDEX
+        )
+
     # -- 直出語音打字（本機離線／雲端 AI 繁體中文） ----------------------
 
     def _get_asr_output_script(self) -> str:
@@ -6371,12 +6595,12 @@ class SettingsController(QObject):
     launchStatusText = Property(str, _get_launch_status_text, notify=launchStatusTextChanged)
 
     def _get_status_message(self) -> str:
-        return self._status_message
+        return i18n.t(self._status_message)
 
     statusMessage = Property(str, _get_status_message, notify=statusMessageChanged)
 
     def _get_error_message(self) -> str:
-        return self._error_message
+        return i18n.t(self._error_message)
 
     errorMessage = Property(str, _get_error_message, notify=errorMessageChanged)
 
@@ -6524,13 +6748,13 @@ class SettingsController(QObject):
     )
     applicationUpdatePackageKindText = Property(
         str,
-        lambda self: (
+        lambda self: i18n.t(
             "安装器"
             if self._application_update_package_kind()
             is application_update.PackageKind.INSTALLER
             else "便携版 ZIP"
         ),
-        constant=True,
+        notify=uiLanguageChanged,
     )
     applicationUpdateCheckBusy = Property(
         bool,
@@ -6986,8 +7210,12 @@ class SettingsController(QObject):
         self._ui_language = value
         i18n.set_locale(value)
         self.uiLanguageChanged.emit()
+        self.statusMessageChanged.emit()
+        self.errorMessageChanged.emit()
+        self.applicationUpdateChanged.emit()
         self.desktopBehaviorChanged.emit()
         self.asrModelStateChanged.emit()
+        self.offlineAsrAddonChanged.emit()
         self.directAsrSettingsChanged.emit()
         self.voiceKeyConfigsChanged.emit()
         self.quickSetupChanged.emit()
@@ -9285,7 +9513,9 @@ class SettingsController(QObject):
         self._application_update_state = "checking"
         self._application_update_message = "正在检查 GitHub 更新…"
         self._application_update_release_notes = ""
-        self._application_update_release_url = application_update.RELEASES_PAGE_URL
+        self._application_update_release_url = (
+            application_update.LATEST_RELEASE_PAGE_URL
+        )
         self._application_update_release = None
         self._application_update_package_name = ""
         self._application_update_package_size = 0
@@ -9569,7 +9799,10 @@ class SettingsController(QObject):
 
     @Slot(result=bool)
     def openApplicationUpdateRelease(self) -> bool:
-        target = self._application_update_release_url
+        target = (
+            self._application_update_release_url
+            or application_update.LATEST_RELEASE_PAGE_URL
+        )
         result = shell_targets.open_external_target(target)
         self._report_external_target(result, self._DEVICE_PAGE_INDEX)
         return result.outcome is shell_targets.ExternalTargetOutcome.OPENED

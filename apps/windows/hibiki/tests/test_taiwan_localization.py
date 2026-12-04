@@ -737,6 +737,17 @@ assert controller.asrOutputCycleSummary == "繁中 → 簡中 → EN → 日本�
 assert "文字选取模式" in controller.primaryActionOptionsFor("youtube")
 assert controller.isVoiceModeCycleText("文字选取模式") is True
 
+# Verify half-remote hero image stays visible under software renderer (MultiEffect off)
+root.requestPage(0)
+for _ in range(10):
+    app.processEvents()
+hero_photo = root.findChild(QObject, "deviceHeroPhoto")
+hero_img = root.findChild(QObject, "deviceHeroPhotoImage")
+assert hero_photo is not None and hero_img is not None
+assert hero_photo.property("useShaderEffects") is False
+assert hero_img.property("visible") is True
+assert hero_img.property("source").toString().endswith("Chromecast-remote-photo.png")
+
 for page_name in (
     "DevicePage.qml",
     "ButtonsPage.qml",
@@ -1874,6 +1885,141 @@ class MultilingualOutputAndUiTests(unittest.TestCase):
             h._on_button_trigger("volume_mute", button_gesture.ButtonTrigger.SINGLE_CLICK)
             self.assertEqual(h._config["asr_output_script"], "en")
             self.assertEqual(config.load_config(cfg_path)["asr_output_script"], "en")
+
+    def test_github_latest_release_dual_portable_and_offline_asr_addon(self) -> None:
+        import hashlib
+        import zipfile
+        from hibiki import application_update, offline_asr_addon
+
+        self.assertEqual(
+            application_update.LATEST_RELEASE_PAGE_URL,
+            "https://github.com/rayriderdev/hibiki-remote/releases/latest",
+        )
+
+        # Build a valid synthetic add-on ZIP in memory
+        addon_buf = io.BytesIO()
+        with zipfile.ZipFile(addon_buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("faster_whisper/__init__.py", "MARKER = 'addon_fw'\n")
+            zf.writestr("ctranslate2/__init__.py", "MARKER = 'addon_ct2'\n")
+        addon_bytes = addon_buf.getvalue()
+        addon_sha = hashlib.sha256(addon_bytes).hexdigest()
+
+        lite_bytes = b"lite-portable-zip"
+        full_bytes = b"full-portable-zip"
+        lite_name = "Hibiki-Remote-0.1.3-TW-Lite-Portable.zip"
+        full_name = "Hibiki-Remote-0.1.3-TW-Full-Portable.zip"
+        addon_name = "Hibiki-Offline-ASR-Addon-0.1.3-win64.zip"
+        manifest_bytes = (
+            f"{hashlib.sha256(lite_bytes).hexdigest()}  {lite_name}\n"
+            f"{hashlib.sha256(full_bytes).hexdigest()}  {full_name}\n"
+            f"{addon_sha}  {addon_name}\n"
+        ).encode("utf-8")
+
+        def _mk_asset(name: str, data: bytes) -> dict:
+            return {
+                "name": name,
+                "size": len(data),
+                "state": "uploaded",
+                "browser_download_url": (
+                    f"https://github.com/{application_update.REPOSITORY_SLUG}/"
+                    f"releases/download/v0.1.3/{name}"
+                ),
+                "digest": f"sha256:{hashlib.sha256(data).hexdigest()}",
+            }
+
+        release_obj = {
+            "id": 9001,
+            "tag_name": "v0.1.3",
+            "draft": False,
+            "prerelease": False,
+            "html_url": f"https://github.com/{application_update.REPOSITORY_SLUG}/releases/tag/v0.1.3",
+            "body": "v0.1.3 release notes",
+            "assets": [
+                _mk_asset(lite_name, lite_bytes),
+                _mk_asset(full_name, full_bytes),
+                _mk_asset(addon_name, addon_bytes),
+                _mk_asset("SHA256SUMS.txt", manifest_bytes),
+            ],
+        }
+
+        class _FakeResp:
+            def __init__(self, data: bytes, url: str) -> None:
+                self._bio = io.BytesIO(data)
+                self._url = url
+                self.status = 200
+                self.headers = {"Content-Length": str(len(data))}
+
+            def read(self, n: int = -1) -> bytes:
+                return self._bio.read(n)
+
+            def geturl(self) -> str:
+                return self._url
+
+            def close(self) -> None:
+                pass
+
+        responses = {
+            application_update.RELEASES_API_URL: json.dumps([release_obj]).encode("utf-8"),
+            application_update.LATEST_RELEASE_API_URL: json.dumps(release_obj).encode("utf-8"),
+            release_obj["assets"][2]["browser_download_url"]: addon_bytes,
+            release_obj["assets"][3]["browser_download_url"]: manifest_bytes,
+        }
+
+        def _fake_opener(req, *, timeout):
+            url = req.full_url
+            return _FakeResp(responses[url], url)
+
+        # 1. check_for_update must accept dual Lite+Full + Add-on release & verify SHA256SUMS.txt
+        check = application_update.check_for_update("0.1.2", opener=_fake_opener)
+        self.assertEqual(check.outcome, application_update.UpdateCheckOutcome.UPDATE_AVAILABLE)
+        self.assertEqual(check.release.version.text, "0.1.3")
+        self.assertEqual(check.release.portable.name, lite_name)
+        parsed_manifest = application_update._parse_manifest(manifest_bytes, check.release)
+        self.assertIn(lite_name, parsed_manifest)
+        self.assertIn(addon_name, parsed_manifest)
+
+        # 2. install_addon_from_github downloads, verifies SHA-256, extracts, activates & uninstalls cleanly
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertFalse(offline_asr_addon.is_addon_installed(root))
+            manifest = offline_asr_addon.install_addon_from_github(
+                root, opener=_fake_opener
+            )
+            self.assertEqual(manifest["version"], "0.1.3")
+            self.assertEqual(manifest["sha256"], addon_sha)
+            self.assertTrue(offline_asr_addon.is_addon_installed(root))
+            self.assertTrue(
+                str(offline_asr_addon.addon_dir(root).resolve()) in __import__("sys").path
+            )
+            # Zip-slip protection check
+            bad_zip = root / "evil.zip"
+            with zipfile.ZipFile(bad_zip, "w") as zf:
+                zf.writestr("../escape.txt", "boom")
+            with self.assertRaises(offline_asr_addon.OfflineAsrAddonError):
+                offline_asr_addon._safe_extract_zip(bad_zip, root / "extract_test")
+
+            self.assertTrue(offline_asr_addon.uninstall_addon(root))
+            self.assertFalse(offline_asr_addon.is_addon_installed(root))
+
+    def test_en_and_ja_complete_action_catalogs(self) -> None:
+        from hibiki import settings_ui
+
+        for label in settings_ui._PRESET_KEY_COMBOS:
+            en = i18n.t(label, locale=i18n.LOCALE_EN)
+            self.assertFalse(
+                any("\u4e00" <= ch <= "\u9fff" for ch in en),
+                f"EN translation still contains CJK for {label!r}: {en!r}",
+            )
+        for group in set(settings_ui.ACTION_OPTION_GROUP_BY_LABEL.values()):
+            en_g = i18n.t(group, locale=i18n.LOCALE_EN)
+            self.assertFalse(
+                any("\u4e00" <= ch <= "\u9fff" for ch in en_g),
+                f"EN group still contains CJK for {group!r}: {en_g!r}",
+            )
+        self.assertEqual(i18n.t("SendInput（默认）", locale=i18n.LOCALE_EN), "SendInput (Default)")
+        self.assertEqual(i18n.t("SendInput（默认）", locale=i18n.LOCALE_JA), "SendInput（既定）")
+        self.assertEqual(i18n.t("26-1012 自动保存", locale=i18n.LOCALE_EN), "26-1012 Auto-Save")
+        self.assertEqual(i18n.t("26-1012 自动保存", locale=i18n.LOCALE_JA), "26-1012 自動保存")
 
 
 if __name__ == "__main__":

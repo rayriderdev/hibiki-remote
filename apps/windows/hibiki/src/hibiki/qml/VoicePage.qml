@@ -1704,6 +1704,55 @@ Item {
             }
 
             InlineSettingsRow {
+                objectName: "offlineAsrAddonRow"
+                tokens: root.tokens
+                Layout.fillWidth: true
+                titleText: qsTr("离线语音引擎插件（升级为完整版）")
+                descriptionText: qsTr("开启后将从 GitHub 自动下载离线语音引擎插件并启用本地模型（无需重新下载完整版）")
+                stateText: SettingsController.offlineAsrAddonStatusText
+                stateColor: SettingsController.offlineAsrEngineReady
+                    ? tokens.successColor
+                    : SettingsController.offlineAsrAddonBusy
+                        ? tokens.voiceAccent : tokens.textSecondary
+                showDivider: true
+
+                RowLayout {
+                    spacing: root.tokens.spacingSmall
+
+                    CompactButton {
+                        objectName: "offlineAsrAddonSecondaryButton"
+                        tokens: root.tokens
+                        flat: true
+                        visible: SettingsController.offlineAsrAddonBusy
+                            || (!SettingsController.offlineAsrEngineBundled
+                                && SettingsController.offlineAsrAddonInstalled)
+                        text: SettingsController.offlineAsrAddonBusy
+                            ? qsTr("取消下载") : qsTr("卸载插件")
+                        onClicked: SettingsController.offlineAsrAddonBusy
+                            ? SettingsController.cancelOfflineAsrAddonDownload()
+                            : SettingsController.uninstallOfflineAsrAddon()
+                    }
+
+                    CompactSwitch {
+                        id: offlineAsrAddonSwitch
+                        objectName: "offlineAsrAddonSwitch"
+                        tokens: root.tokens
+                        Binding {
+                            target: offlineAsrAddonSwitch
+                            property: "checked"
+                            value: SettingsController.offlineAsrAddonEnabled
+                            restoreMode: Binding.RestoreNone
+                        }
+                        enabled: !root.configurationWriteBusy
+                            && !SettingsController.offlineAsrEngineBundled
+                            && !SettingsController.offlineAsrAddonBusy
+                        Accessible.name: qsTr("离线语音引擎插件（升级为完整版）")
+                        onToggled: SettingsController.setOfflineAsrAddonEnabled(checked)
+                    }
+                }
+            }
+
+            InlineSettingsRow {
                 objectName: "asrModelRow"
                 tokens: root.tokens
                 Layout.fillWidth: true
@@ -1722,6 +1771,8 @@ Item {
                     text: SettingsController.asrModelReady
                         ? qsTr("卸载") : qsTr("安装")
                     enabled: !SettingsController.asrModelBusy
+                        && (SettingsController.asrModelReady
+                            || SettingsController.offlineAsrEngineReady)
                     onClicked: SettingsController.asrModelReady
                         ? SettingsController.uninstallAsrModel()
                         : SettingsController.installAsrModel()
@@ -2568,6 +2619,48 @@ Item {
                         text: qsTr("设置切换顺序…")
                         enabled: !root.configurationWriteBusy
                         onClicked: asrOutputCycleDialog.open()
+                    }
+                }
+
+                InlineSettingsRow {
+                    objectName: "directAsrAddonRow"
+                    tokens: root.tokens
+                    titleText: qsTr("离线语音引擎插件（升级为完整版）")
+                    descriptionText: SettingsController.offlineAsrAddonStatusText
+                    stateText: SettingsController.offlineAsrEngineReady
+                        ? qsTr("已就绪") : qsTr("未安装")
+                    stateColor: SettingsController.offlineAsrEngineReady
+                        ? tokens.successColor : tokens.textSecondary
+                    showDivider: true
+
+                    RowLayout {
+                        spacing: root.tokens.spacingSmall
+
+                        CompactButton {
+                            objectName: "directAsrAddonActionButton"
+                            tokens: root.tokens
+                            flat: true
+                            visible: SettingsController.offlineAsrAddonBusy
+                            text: qsTr("取消下载")
+                            onClicked: SettingsController.cancelOfflineAsrAddonDownload()
+                        }
+
+                        CompactSwitch {
+                            id: directAsrAddonSwitch
+                            objectName: "directAsrAddonSwitch"
+                            tokens: root.tokens
+                            Binding {
+                                target: directAsrAddonSwitch
+                                property: "checked"
+                                value: SettingsController.offlineAsrAddonEnabled
+                                restoreMode: Binding.RestoreNone
+                            }
+                            enabled: !root.configurationWriteBusy
+                                && !SettingsController.offlineAsrEngineBundled
+                                && !SettingsController.offlineAsrAddonBusy
+                            Accessible.name: qsTr("离线语音引擎插件（升级为完整版）")
+                            onToggled: SettingsController.setOfflineAsrAddonEnabled(checked)
+                        }
                     }
                 }
 

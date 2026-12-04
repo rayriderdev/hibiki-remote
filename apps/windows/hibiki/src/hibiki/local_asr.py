@@ -351,12 +351,16 @@ class LocalSpeechClient:
             base = model_dir(self._config_root)
             if not model_available(self._config_root):
                 raise LocalAsrError(i18n.t("本地语音模型还没准备好"))
+            from . import offline_asr_addon
+
+            offline_asr_addon.activate_addon(self._config_root)
             try:
                 from faster_whisper import WhisperModel
             except ImportError as exc:
                 raise LocalAsrError(
-                    "目前為純雲端精簡版（Lite），未內建本機離線 Breeze-ASR-26 引擎；"
-                    "如需離線辨識請改下載完整版（Full）。"
+                    i18n.t(
+                        "纯云端精简版（点击开关下载插件）"
+                    )
                 ) from exc
 
             cpu_threads = max(2, min(4, os.cpu_count() or 4))
