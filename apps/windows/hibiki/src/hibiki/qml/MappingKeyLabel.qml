@@ -4,6 +4,6 @@ UiLabel {
     id: root
 
     font.pixelSize: root.tokens.fontSizeMappingKey
-    font.weight: Font.DemiBold
+    font.weight: Font.Normal
     elide: Text.ElideRight
 }

@@ -486,7 +486,7 @@ ApplicationWindow {
                 kind: noteKind
                 Layout.fillWidth: true
                 text: qsTr("更新说明")
-                font.weight: Font.Medium
+                font.weight: Font.Normal
             }
 
             ScrollView {
@@ -1156,15 +1156,95 @@ ApplicationWindow {
                 }
             }
 
-            BatteryGauge {
-                id: remoteBatteryGauge
-                objectName: "remoteBatteryGauge"
+            // 左下角整合：遙控器電量與連線狀態（全分頁常駐顯示）
+            Rectangle {
+                id: sidebarRemoteStatus
+                objectName: "sidebarRemoteStatus"
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 24
-                tokens: window.tokens
-                level: SettingsController.remoteBatteryLevel
-                visible: SettingsController.remoteBatteryLevel >= 0
+                anchors.bottomMargin: 16
+                width: parent.width - 12
+                implicitHeight: sidebarStatusCol.implicitHeight + 16
+                radius: 12
+                color: SettingsController.bridgeConnected
+                    ? window.tokens.successSoft
+                    : window.tokens.surfaceMuted
+                border.width: window.tokens.hairlineWidth
+                border.color: SettingsController.bridgeConnected
+                    ? Qt.rgba(
+                        window.tokens.successColor.r,
+                        window.tokens.successColor.g,
+                        window.tokens.successColor.b,
+                        0.38
+                    )
+                    : window.tokens.line
+
+                HoverHandler { id: sidebarStatusHover }
+
+                CompactToolTip {
+                    tokens: window.tokens
+                    persistent: true
+                    active: sidebarStatusHover.hovered
+                    text: (SettingsController.currentRemoteModelName.length > 0
+                            ? qsTr(SettingsController.currentRemoteModelName)
+                            : qsTr(SettingsController.activeRemoteLabel))
+                        + " · "
+                        + (SettingsController.bridgeConnected
+                            ? qsTr("已连接")
+                            : (SettingsController.bridgeRunning ? qsTr("连接中") : qsTr("未连接")))
+                        + (SettingsController.remoteBatteryLevel >= 0
+                            ? (" · " + SettingsController.remoteBatteryLevel + "%")
+                            : "")
+                }
+
+                Column {
+                    id: sidebarStatusCol
+                    anchors.centerIn: parent
+                    width: parent.width - 8
+                    spacing: 6
+
+                    BatteryGauge {
+                        id: remoteBatteryGauge
+                        objectName: "remoteBatteryGauge"
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        tokens: window.tokens
+                        level: SettingsController.remoteBatteryLevel
+                        visible: SettingsController.remoteBatteryLevel >= 0
+                    }
+
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 4
+
+                        Rectangle {
+                            width: 7
+                            height: 7
+                            radius: 3.5
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: SettingsController.bridgeConnected
+                                ? window.tokens.successColor
+                                : (SettingsController.bridgeRunning
+                                    ? window.tokens.voiceAccent
+                                    : window.tokens.textTertiary)
+                        }
+
+                        Label {
+                            objectName: "sidebarConnectionStateLabel"
+                            text: SettingsController.bridgeConnected
+                                ? qsTr("已连接")
+                                : (SettingsController.bridgeRunning
+                                    ? qsTr("连接中")
+                                    : qsTr("未连接"))
+                            color: SettingsController.bridgeConnected
+                                ? window.tokens.successText
+                                : window.tokens.textSecondary
+                            font.family: window.tokens.fontFamily
+                            font.pixelSize: 12
+                            font.weight: Font.Normal
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+                }
             }
         }
 

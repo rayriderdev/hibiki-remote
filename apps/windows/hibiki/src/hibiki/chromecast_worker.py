@@ -48,12 +48,18 @@ async def _probe_source(device, marker, observation):
     return success, services
 
 
+_VOICE_RETRY_DELAYS = (3.0, 5.0, 8.0, 12.0)
+
+
 async def receive(identity, parent, pipe):
     commands, events = Channel(identity, commands=True), Channel(identity, commands=False)
     lease = ParentLease(time.monotonic())
     device, capture, receiver, probe = None, None, None, None
     hid_tap, hid_start, hid_deadline, hid_armed = None, None, None, False
     voice, voice_open = None, None
+    voice_retry_at = None
+    voice_retry_attempt = 0
+    voice_wake_pending = False
     voice_enabled = False
     reason, cleanup_ok, announced = "stopped", True, False
     stage = "start"
@@ -172,6 +178,8 @@ async def receive(identity, parent, pipe):
                 for edge in edges:
                     if announced:
                         pipe.write(events.encode_edge(edge))
+                    if voice is not None and not voice.available:
+                        voice_wake_pending = True
                 if receiver._input_uncertain and hid_tap is None:
                     from .chromecast_hid_tap_windows import HidTap
 
@@ -231,11 +239,35 @@ async def receive(identity, parent, pipe):
                     detect_only=start["mode"] == "detect", observation=observation)
                 receiver.on_notification = voice.notification
                 voice_open = asyncio.create_task(voice.open())
+            if voice is not None:
+                wake_event = getattr(device, "voice_wake_event", None)
+                if wake_event is not None and wake_event.is_set():
+                    wake_event.clear()
+                    if not voice.available:
+                        voice_wake_pending = True
             if voice and voice_open.done():
                 stage = "voice_open"
                 await voice_open
-                stage = "voice_tick"
-                await voice.tick()
+                if voice.available:
+                    voice_retry_at = None
+                    voice_retry_attempt = 0
+                    voice_wake_pending = False
+                    stage = "voice_tick"
+                    await voice.tick()
+                elif voice_wake_pending:
+                    voice_wake_pending = False
+                    voice_retry_attempt = 0
+                    voice_retry_at = None
+                    voice_open = asyncio.create_task(voice.open())
+                elif voice_retry_at is None:
+                    delay = _VOICE_RETRY_DELAYS[
+                        min(voice_retry_attempt, len(_VOICE_RETRY_DELAYS) - 1)
+                    ]
+                    voice_retry_at = now + delay
+                elif now >= voice_retry_at:
+                    voice_retry_attempt += 1
+                    voice_retry_at = None
+                    voice_open = asyncio.create_task(voice.open())
             observation.flush()
             await asyncio.sleep(.05)
     except Exception as error:

@@ -367,7 +367,7 @@ Item {
                                         Layout.fillWidth: true
                                         Layout.minimumWidth: 0
                                         text: qsTr(String(profileRow.modelData.label || ""))
-                                        font.weight: Font.Medium
+                                        font.weight: Font.Normal
                                         elide: Text.ElideRight
                                         HoverHandler { id: profileLabelHover }
                                         CompactToolTip {
@@ -383,7 +383,7 @@ Item {
                                         visible: profileRow.applied
                                         text: qsTr("当前使用")
                                         color: root.tokens.successColor
-                                        font.weight: Font.Medium
+                                        font.weight: Font.Normal
                                     }
                                 }
 
@@ -932,7 +932,7 @@ Item {
                                                 : root.tokens.textSecondary
                                             font.family: root.tokens.fontFamily
                                             font.pixelSize: root.tokens.fontSizeTiny
-                                            font.weight: Font.Medium
+                                            font.weight: Font.Normal
                                         }
                                     }
 
@@ -964,7 +964,7 @@ Item {
                                                 : root.tokens.textSecondary
                                             font.family: root.tokens.fontFamily
                                             font.pixelSize: root.tokens.fontSizeTiny
-                                            font.weight: Font.Medium
+                                            font.weight: Font.Normal
                                         }
                                     }
 
@@ -997,7 +997,7 @@ Item {
                                                 : root.tokens.textSecondary
                                             font.family: root.tokens.fontFamily
                                             font.pixelSize: root.tokens.fontSizeTiny
-                                            font.weight: Font.Medium
+                                            font.weight: Font.Normal
                                         }
                                     }
 
@@ -1033,7 +1033,7 @@ Item {
                                                 : root.tokens.textSecondary
                                             font.family: root.tokens.fontFamily
                                             font.pixelSize: root.tokens.fontSizeTiny
-                                            font.weight: Font.Medium
+                                            font.weight: Font.Normal
                                         }
                                     }
 
@@ -1893,7 +1893,7 @@ Item {
                     anchors.rightMargin: 12
                     tokens: root.tokens
                     kind: bodyKind
-                    font.weight: Font.Medium
+                    font.weight: Font.Normal
                     color: root.tokens.textPrimary
                     wrapMode: Text.WordWrap
                     text: qsTr("轮换顺序：%1").arg(SettingsController.asrOutputCycleSummary)
@@ -1939,8 +1939,8 @@ Item {
                                     anchors.centerIn: parent
                                     text: String(index + 1)
                                     font.family: root.tokens.fontFamily
-                                    font.pixelSize: 11
-                                    font.weight: Font.DemiBold
+                                    font.pixelSize: 12
+                                    font.weight: Font.Normal
                                     color: itemEnabled ? root.tokens.accentText : root.tokens.textTertiary
                                 }
                             }
@@ -1959,7 +1959,7 @@ Item {
                             UiLabel {
                                 tokens: root.tokens
                                 kind: bodyKind
-                                font.weight: itemEnabled ? Font.Medium : Font.Normal
+                                font.weight: Font.Normal
                                 color: itemEnabled ? root.tokens.textPrimary : root.tokens.textTertiary
                                 text: String(modelData.label)
                             }
@@ -2092,6 +2092,7 @@ Item {
                 Layout.fillWidth: true
                 titleText: qsTr("语种输出切换")
                 descriptionText: qsTr("当前轮换顺序：%1").arg(SettingsController.asrOutputCycleSummary)
+                alwaysShowDescription: true
                 showDivider: true
 
                 CompactButton {
@@ -2525,7 +2526,7 @@ Item {
                                 text: card.appName
                                 font.family: root.tokens.fontFamily
                                 font.pixelSize: root.tokens.fontSizeSection
-                                font.weight: Font.DemiBold
+                                font.weight: Font.Normal
                                 color: root.tokens.textPrimary
                             }
 
@@ -2752,19 +2753,24 @@ Item {
                         text: qsTr("语音")
                         font.family: tokens.fontFamilyDisplay
                         font.pixelSize: tokens.fontSizePageTitle
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Normal
                         color: tokens.textPrimary
-                        Layout.alignment: Qt.AlignBaseline
+                        Layout.alignment: Qt.AlignVCenter
+                        HoverHandler { id: voiceTitleHover }
+                    }
+                    InfoBubbleBadge {
+                        objectName: "voicePageSubtitleBubble"
+                        tokens: root.tokens
+                        text: qsTr("音频通路与语音键")
+                        externalHovered: voiceTitleHover.hovered
+                        Layout.alignment: Qt.AlignVCenter
                     }
                     Label {
                         objectName: "voicePageSubtitle"
+                        visible: false
                         text: qsTr("音频通路与语音键")
-                        font.family: tokens.fontFamily
-                        font.pixelSize: tokens.fontSizeBody
-                        color: tokens.textTertiary
-                        Layout.alignment: Qt.AlignBaseline
-                        Layout.fillWidth: true
                     }
+                    Item { Layout.fillWidth: true }
                 }
             }
 
@@ -2792,6 +2798,9 @@ Item {
                             stateColumnWidth: root.settingsStateColumnWidth
                             actionColumnWidth: root.settingsActionColumnWidth
                             titleText: qsTr("虚拟音频")
+                            alwaysShowDescription: DiagnosticsController.vbCableTestMessage.length > 0
+                                || DiagnosticsController.driverErrorMessage.length > 0
+                                || DiagnosticsController.driverInfoMessage.length > 0
                             descriptionText: DiagnosticsController.vbCableTestMessage.length > 0
                                 ? qsTr(DiagnosticsController.vbCableTestMessage)
                                 : DiagnosticsController.driverErrorMessage.length > 0
@@ -2925,6 +2934,7 @@ Item {
                             stateColumnWidth: 0
                             actionColumnWidth: root.settingsActionColumnWidth
                             titleText: qsTr("已保存配置")
+                            alwaysShowDescription: root.activeVoiceProfileName.length > 0
                             descriptionText: root.activeVoiceProfileName.length > 0
                                 ? qsTr("当前使用「%1」").arg(qsTr(root.activeVoiceProfileName))
                                 : qsTr("切换按键映射与语音模式")
@@ -3066,6 +3076,7 @@ Item {
                             objectName: "voiceKeyConfigRow"
                             tokens: root.tokens
                             titleText: qsTr("语音键配置")
+                            alwaysShowDescription: true
                             descriptionText: qsTr("已配置 %1 个语音键")
                                 .arg(SettingsController.voiceKeyConfigs.length)
                             showDivider: false
@@ -3133,6 +3144,7 @@ Item {
                     objectName: "directAsrOutputCycleRow"
                     tokens: root.tokens
                     titleText: qsTr("语种输出切换")
+                    alwaysShowDescription: true
                     descriptionText: qsTr("当前轮换顺序：%1").arg(SettingsController.asrOutputCycleSummary)
                     showDivider: true
 
@@ -3149,6 +3161,7 @@ Item {
                     objectName: "directAsrAddonRow"
                     tokens: root.tokens
                     titleText: qsTr("离线语音引擎插件（升级为完整版）")
+                    alwaysShowDescription: SettingsController.offlineAsrAddonBusy
                     descriptionText: SettingsController.offlineAsrAddonStatusText
                     stateText: SettingsController.offlineAsrEngineReady
                         ? qsTr("已就绪") : qsTr("未安装")
@@ -3299,6 +3312,8 @@ Item {
                         objectName: "externalAppsRow"
                         tokens: root.tokens
                         titleText: qsTr("语音插件")
+                        alwaysShowDescription: SettingsController.voicePluginConnected
+                            || SettingsController.openMexiaConnected
                         descriptionText: SettingsController.voicePluginConnected
                             ? qsTr("已接收 %1 个语音模式")
                                 .arg(SettingsController.voicePluginModeCount)
@@ -3566,8 +3581,8 @@ Item {
                     text: qsTr("语音模式")
                     color: voiceToastTuner.lightToast ? "#141416" : "#ffffff"
                     font.family: root.tokens.fontFamily
-                    font.pixelSize: 15
-                    font.weight: Font.DemiBold
+                    font.pixelSize: 16
+                    font.weight: Font.Normal
                 }
 
                 MouseArea {

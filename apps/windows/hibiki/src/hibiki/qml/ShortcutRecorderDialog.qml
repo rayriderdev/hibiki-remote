@@ -172,7 +172,7 @@ Dialog {
             kind: sectionTitleKind
             text: recorder.headerText
             font.pixelSize: recorder.tokens.fontSizeTitle
-            font.weight: Font.Medium
+            font.weight: Font.Normal
         }
 
         DialogCloseButton {

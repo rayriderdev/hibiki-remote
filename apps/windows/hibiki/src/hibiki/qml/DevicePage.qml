@@ -728,28 +728,33 @@ Item {
                         text: qsTr("设备")
                         font.family: tokens.fontFamilyDisplay
                         font.pixelSize: tokens.fontSizePageTitle
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Normal
                         color: tokens.textPrimary
-                        Layout.alignment: Qt.AlignBaseline
+                        Layout.alignment: Qt.AlignVCenter
+                        HoverHandler { id: deviceTitleHover }
+                    }
+                    InfoBubbleBadge {
+                        objectName: "devicePageSubtitleBubble"
+                        tokens: root.tokens
+                        text: qsTr("遥控器、服务与启动行为")
+                        externalHovered: deviceTitleHover.hovered
+                        Layout.alignment: Qt.AlignVCenter
                     }
                     Label {
                         objectName: "devicePageSubtitle"
+                        visible: false
                         text: qsTr("遥控器、服务与启动行为")
-                        font.family: tokens.fontFamily
-                        font.pixelSize: tokens.fontSizeBody
-                        color: tokens.textTertiary
-                        Layout.alignment: Qt.AlignBaseline
-                        Layout.fillWidth: true
                     }
+                    Item { Layout.fillWidth: true }
                 }
             }
 
-            // ── 墨黑主卡：實物圖 + 目前裝置 + 右側操作 ──
+            // ── 主卡：橫放遙控器實物圖 + 右側型號與操作（連線狀態整合至左下角電池區） ──
             Rectangle {
                 id: deviceHero
                 objectName: "currentDeviceRow"
                 Layout.fillWidth: true
-                Layout.preferredHeight: 184
+                Layout.preferredHeight: 168
                 property string stateText: root.currentDeviceStateText()
                 property string descriptionText: qsTr(SettingsController.activeRemoteLabel)
                 property color stateColor: root.currentDeviceStateColor()
@@ -824,27 +829,28 @@ Item {
                     z: 2
                 }
 
-                // .hero-pic：放大 150% 的半節遙控器實物圖（寬 178、高 420/408 只露上半截），
-                // GPU RHI 下以 MultiEffect 做透明漸隱與投影；軟體渲染下改用底緣漸層融合卡片底色。
+                // .hero-pic：橫放遙控器實物圖（逆時針旋轉 90° 水平展示於主卡左側），
+                // GPU RHI 下以 MultiEffect 做立體投影；軟體渲染下於右緣柔和融入底色。
                 Item {
                     id: heroPhoto
                     objectName: "deviceHeroPhoto"
                     readonly property bool useShaderEffects:
                         GraphicsInfo.shaderType === GraphicsInfo.RhiShader
-                    x: 20
-                    width: 178
-                    height: parent.height
+                    x: 18
+                    y: 12
+                    width: Math.max(240, Math.min(368, Math.round(parent.width * 0.48)))
+                    height: parent.height - 24
                     clip: true
 
                     Image {
                         id: heroPhotoImage
                         objectName: "deviceHeroPhotoImage"
-                        y: 12
-                        // 150% 放大：小米 420 / Google TV 408，清楚展現電源、語音、方向鍵與返回主頁上半截。
-                        height: SettingsController.isRc003Device ? 420 : 408
+                        anchors.centerIn: parent
+                        // 橫放旋轉 -90°：原本高度成為水平寬度，完整呈現水平遙控器輪廓。
+                        height: SettingsController.isRc003Device ? 360 : 356
                         width: sourceSize.height > 0
                             ? height * sourceSize.width / sourceSize.height : height * 2 / 3
-                        x: (parent.width - width) / 2
+                        rotation: -90
                         source: SettingsController.photoAvailable
                             ? SettingsController.photoSource : ""
                         visible: SettingsController.photoAvailable
@@ -855,99 +861,61 @@ Item {
                         layer.effect: MultiEffect {
                             shadowEnabled: true
                             shadowColor: "#73000000"
-                            shadowVerticalOffset: 10
-                            shadowBlur: 0.9
-                            blurMax: 18
+                            shadowVerticalOffset: 8
+                            shadowBlur: 0.85
+                            blurMax: 16
                             autoPaddingEnabled: true
                         }
                     }
 
-                    // 軟體渲染底緣柔和漸隱遮罩（讓半節遙控器自然融入卡片底部）
+                    // 軟體渲染右緣柔和漸隱遮罩（窄視窗時自然融入卡片底色）
                     Rectangle {
                         objectName: "deviceHeroPhotoSoftwareFade"
                         visible: !heroPhoto.useShaderEffects && SettingsController.photoAvailable
-                        anchors.left: parent.left
-                        anchors.right: parent.right
+                        anchors.top: parent.top
                         anchors.bottom: parent.bottom
-                        height: 44
+                        anchors.right: parent.right
+                        width: 28
                         gradient: Gradient {
+                            orientation: Gradient.Horizontal
                             GradientStop { position: 0.0; color: "transparent" }
-                            GradientStop {
-                                position: 0.65
-                                color: Qt.rgba(
-                                    root.tokens ? root.tokens.heroStart.r : 0.12,
-                                    root.tokens ? root.tokens.heroStart.g : 0.07,
-                                    root.tokens ? root.tokens.heroStart.b : 0.29,
-                                    0.45
-                                )
-                            }
                             GradientStop {
                                 position: 1.0
                                 color: Qt.rgba(
-                                    root.tokens ? root.tokens.heroStart.r : 0.12,
-                                    root.tokens ? root.tokens.heroStart.g : 0.07,
-                                    root.tokens ? root.tokens.heroStart.b : 0.29,
-                                    0.92
+                                    root.tokens ? root.tokens.heroMid.r : 0.26,
+                                    root.tokens ? root.tokens.heroMid.g : 0.18,
+                                    root.tokens ? root.tokens.heroMid.b : 0.48,
+                                    0.75
                                 )
                             }
                         }
                     }
-
-                    // 真正的 alpha 蒙版：linear-gradient(#000 60%, transparent)（僅在 RHI GPU 下啟用）。
-                    layer.enabled: heroPhotoImage.source.toString().length > 0 && heroPhoto.useShaderEffects
-                    layer.effect: MultiEffect {
-                        maskEnabled: true
-                        maskSource: heroPhotoMask
-                        maskThresholdMin: 0.5
-                        maskSpreadAtMin: 1.0
-                    }
                 }
 
-                Rectangle {
-                    id: heroPhotoMask
-                    objectName: "deviceHeroPhotoFade"
-                    width: heroPhoto.width
-                    height: heroPhoto.height
-                    visible: false
-                    layer.enabled: true
-                    gradient: Gradient {
-                        GradientStop { position: 0.0; color: "#ffffffff" }
-                        GradientStop { position: 0.6; color: "#ffffffff" }
-                        GradientStop { position: 1.0; color: "#00ffffff" }
-                    }
-                }
-
-                // 右側直向排列：目前裝置 + 連線狀態 → 遙控器型號 → 藍牙設定 & 選擇裝置按鈕
+                // 右側直向排列：異常警示（僅異常時）→ 遙控器型號 → 藍牙設定 & 選擇裝置按鈕
                 Column {
                     id: heroRightColumn
                     objectName: "deviceHeroRightColumn"
                     anchors.left: heroPhoto.right
-                    anchors.leftMargin: 20
+                    anchors.leftMargin: 16
                     anchors.right: parent.right
                     anchors.rightMargin: 24
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.verticalCenterOffset: 8
-                    spacing: 10
+                    anchors.verticalCenterOffset: 4
+                    spacing: 12
 
                     Row {
                         anchors.right: parent.right
-                        spacing: 10
-                        height: 24
+                        spacing: 8
+                        height: 26
+                        visible: root.deviceStateStuck
 
-                        Label {
-                            text: qsTr("当前设备")
-                            font.family: tokens.fontFamily
-                            font.pixelSize: 13
-                            font.weight: Font.Medium
-                            color: root.tokens ? root.tokens.heroSubText : "#D6CEE8"
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
                         StatusPill {
                             tokens: root.tokens
                             onHero: true
-                            ok: root.currentDeviceStateCode() === "paired"
+                            ok: false
                             label: root.currentDeviceStateText()
-                            dotColor: ok ? "transparent" : root.currentDeviceStateColor()
+                            dotColor: root.currentDeviceStateColor()
                             visible: label.length > 0
                             anchors.verticalCenter: parent.verticalCenter
                         }
@@ -962,7 +930,7 @@ Item {
                             : SettingsController.activeRemoteLabel)
                         font.family: tokens.fontFamilyDisplay
                         font.pixelSize: tokens.fontSizeHeroTitle + 2
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Normal
                         font.letterSpacing: 0.2
                         lineHeight: 34
                         lineHeightMode: Text.FixedHeight
@@ -1088,7 +1056,7 @@ Item {
                 id: deviceTiles
                 objectName: "deviceTiles"
                 Layout.fillWidth: true
-                Layout.preferredHeight: 119
+                Layout.preferredHeight: 108
                 Layout.topMargin: 16
                 spacing: 12
 
@@ -1099,6 +1067,11 @@ Item {
                     tokens: root.tokens
                     iconName: "keys"
                     titleText: qsTr("按键接收")
+                    alwaysShowDescription: root.buttonReceiverStateCode() === "source_authorization_cancelled"
+                        || root.buttonReceiverStateCode() === "source_authorization_failed"
+                        || root.buttonReceiverStateCode() === "restart_computer"
+                        || root.buttonReceiverStateCode() === "component_unavailable"
+                        || root.buttonReceiverStateCode() === "recovering"
                     descriptionText: root.buttonReceiverStateCode() === "source_authorization_cancelled"
                         ? qsTr("未完成管理员授权，点击“重新授权”")
                         : root.buttonReceiverStateCode() === "source_authorization_failed"
@@ -1242,7 +1215,7 @@ Item {
                 Row {
                     id: generalDualRow
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 48
+                    Layout.preferredHeight: 54
 
                     Item {
                         width: Math.floor((generalDualRow.width - 1) / 2)
@@ -1313,7 +1286,7 @@ Item {
                 Row {
                     id: generalSecondRow
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 48
+                    Layout.preferredHeight: 54
 
                     Item {
                         width: Math.floor((generalSecondRow.width - 1) / 2)
@@ -1475,12 +1448,13 @@ Item {
         property string iconName: ""
         property string titleText: ""
         property string descriptionText: ""
+        property bool alwaysShowDescription: false
         property string stateText: ""
         property color stateColor: tokens.successColor
         property bool focusTile: false
         default property alias actions: tileActions.data
 
-        implicitHeight: 119
+        implicitHeight: 108
         radius: tokens.cornerRadiusCard
         color: focusTile ? tokens.accentSoft : tokens.surface
         border.width: 1
@@ -1522,19 +1496,44 @@ Item {
                 }
             }
 
-            Label {
-                objectName: tile.objectName.length > 0
-                    ? tile.objectName + "_titleLabel" : ""
+            Item {
+                id: tileTitleArea
                 Layout.topMargin: 10
                 Layout.fillWidth: true
-                text: tile.titleText
-                font.family: tokens.fontFamily
-                font.pixelSize: tokens.fontSizeSection
-                font.weight: Font.DemiBold
-                lineHeight: 20
-                lineHeightMode: Text.FixedHeight
-                color: tokens.textPrimary
-                elide: Text.ElideRight
+                Layout.minimumWidth: 0
+                implicitHeight: 22
+
+                Row {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6
+
+                    Label {
+                        objectName: tile.objectName.length > 0
+                            ? tile.objectName + "_titleLabel" : ""
+                        width: Math.min(implicitWidth,
+                            Math.max(0, tileTitleArea.width - (tileInfoBadge.visible ? 26 : 0)))
+                        text: tile.titleText
+                        font.family: tokens.fontFamily
+                        font.pixelSize: tokens.fontSizeBody
+                        font.weight: Font.Normal
+                        lineHeight: 22
+                        lineHeightMode: Text.FixedHeight
+                        color: tokens.textPrimary
+                        elide: Text.ElideRight
+                        anchors.verticalCenter: parent.verticalCenter
+                        HoverHandler { id: tileTitleHover }
+                    }
+                    InfoBubbleBadge {
+                        id: tileInfoBadge
+                        visible: !tile.alwaysShowDescription && tile.descriptionText.length > 0
+                        tokens: tile.tokens
+                        text: tile.descriptionText
+                        externalHovered: tileTitleHover.hovered
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                }
             }
             // 稿裡瓦片不顯示狀態字，僅保留給輔助功能/測試讀取
             Label {
@@ -1547,11 +1546,13 @@ Item {
             Label {
                 objectName: tile.objectName.length > 0
                     ? tile.objectName + "_descriptionLabel" : ""
-                lineHeight: 16
+                visible: tile.alwaysShowDescription && tile.descriptionText.length > 0
+                lineHeight: 18
                 lineHeightMode: Text.FixedHeight
                 text: tile.descriptionText
                 font.family: tokens.fontFamily
-                font.pixelSize: 12
+                font.pixelSize: tokens.fontSizeSmall
+                font.weight: Font.Normal
                 color: tokens.textTertiary
                 elide: Text.ElideRight
                 Layout.fillWidth: true

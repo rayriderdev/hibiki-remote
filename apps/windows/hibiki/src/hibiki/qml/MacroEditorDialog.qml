@@ -279,7 +279,7 @@ SettingsDialog {
                                 UiLabel {
                                     tokens: root.tokens
                                     text: String(modelData.name || "")
-                                    font.weight: Font.Medium
+                                    font.weight: Font.Normal
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }

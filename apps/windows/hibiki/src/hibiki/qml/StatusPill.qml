@@ -26,8 +26,8 @@ Rectangle {
         ? (ok ? Qt.rgba(74 / 255, 222 / 255, 128 / 255, 0.14) : Qt.rgba(1, 1, 1, 0.10))
         : ok ? tokens.successSoft : tokens.surfaceMuted
 
-    implicitHeight: 22
-    implicitWidth: row.implicitWidth + 18
+    implicitHeight: 26
+    implicitWidth: row.implicitWidth + 20
     radius: height / 2
     color: quiet ? "transparent" : softColor
 
@@ -60,8 +60,8 @@ Rectangle {
         Label {
             text: root.label
             font.family: root.tokens.fontFamily
-            font.pixelSize: 12
-            font.weight: Font.Medium
+            font.pixelSize: root.tokens.fontSizeSmall
+            font.weight: Font.Normal
             color: root.textColor
             anchors.verticalCenter: parent.verticalCenter
         }

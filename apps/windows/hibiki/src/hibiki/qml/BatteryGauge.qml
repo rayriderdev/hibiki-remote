@@ -64,8 +64,8 @@ Item {
             : "—"
         font.family: root.tokens.fontFamily
         font.letterSpacing: -0.22
-        font.pixelSize: 11
-        font.weight: Font.DemiBold
+        font.pixelSize: 12
+        font.weight: Font.Normal
         color: root.available ? root.tokens.textPrimary : root.tokens.textTertiary
     }
 

@@ -99,16 +99,16 @@ QtObject {
         ? "WDXL Lubrifont TC"
         : (hasSegoeVariableDisplay ? "Segoe UI Variable Display" : fontFamily)
     property string fontFamilyMono: "Cascadia Mono"
-    property real fontSizeTiny: 11
-    property real fontSizeMapGesture: 11
-    property real fontSizeSmall: 12
-    property real fontSizeMappingKey: 13
-    property real fontSizeControl: 13
-    property int fontSizeBody: 14
-    property int fontSizeSection: 15
-    property int fontSizeTitle: 16
+    property real fontSizeTiny: 13
+    property real fontSizeMapGesture: 13
+    property real fontSizeSmall: 14
+    property real fontSizeMappingKey: 15
+    property real fontSizeControl: 15
+    property int fontSizeBody: 16
+    property int fontSizeSection: 16
+    property int fontSizeTitle: 18
     property int fontSizePageTitle: 28
-    property int fontSizeHeroTitle: 24
+    property int fontSizeHeroTitle: 26
 
     // ── 尺寸 ──────────────────────────────────────────────
     property int cornerRadiusCard: 14
@@ -138,9 +138,9 @@ QtObject {
     property int dialogCloseButtonOutset: 8
 
     property int titleBarHeight: 72
-    property int navigationWidth: 72
-    property int navigationItemHeight: 56
-    property int controlHeight: 30
+    property int navigationWidth: 76
+    property int navigationItemHeight: 60
+    property int controlHeight: 34
     property int buttonHeight: controlHeight
     property int buttonWidth2Chars: 48
     property int buttonWidth4Chars: 76

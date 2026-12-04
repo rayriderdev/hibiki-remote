@@ -2,16 +2,17 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// 設定行（語音頁用，稿裡的 .h60 .row）：
-//   行高 64；左側 .lbl 標題 13/18 600 + 說明 12/16 text3（間距 2，超長省略）；
-//   其後是 .pill 狀態（gap 12），最右 .act 編輯控件和動作（gap 4）；行尾 1px line。
+// 設定行（語音頁／首次啟動頁／彈出視窗共用）：
+//   標題放大且預設不加粗（Font.Normal）；非必要說明預設收納於懸停／觸摸氣泡（InfoBubbleBadge），
+//   若該列需常駐顯示動態摘要（如目前輪換順序、已配置數量），可設 alwaysShowDescription: true。
 Item {
     id: root
 
     property var tokens
     property string titleText: ""
-    property int titleFontWeight: Font.DemiBold
+    property int titleFontWeight: Font.Normal
     property string descriptionText: ""
+    property bool alwaysShowDescription: false
     property string descriptionObjectName: ""
     property bool descriptionNeverElide: false
     property string stateText: ""
@@ -31,7 +32,10 @@ Item {
     property alias editorData: editorRow.data
     default property alias actionData: actionRow.data
 
-    implicitHeight: 64
+    readonly property bool showInlineDescription: alwaysShowDescription && descriptionText.length > 0
+    readonly property bool showBubbleDescription: !alwaysShowDescription && descriptionText.length > 0
+
+    implicitHeight: showInlineDescription ? 68 : 54
     Layout.fillWidth: true
 
     RowLayout {
@@ -44,25 +48,41 @@ Item {
             Layout.alignment: Qt.AlignVCenter
             spacing: 2
 
-            Label {
-                id: titleLabel
-                objectName: root.objectName.length > 0
-                    ? root.objectName + "_titleLabel" : ""
-                width: Math.min(implicitWidth, parent.width)
-                text: root.titleText
-                font.family: root.tokens.fontFamily
-                font.pixelSize: 13
-                font.weight: root.titleFontWeight
-                lineHeight: 18
-                lineHeightMode: Text.FixedHeight
-                verticalAlignment: Text.AlignVCenter
-                color: root.tokens.textPrimary
-                elide: Text.ElideRight
-                HoverHandler { id: titleHover }
-                CompactToolTip {
-                    tokens: root.tokens
-                    active: titleHover.hovered && titleLabel.truncated
+            Row {
+                width: parent.width
+                spacing: 6
+
+                Label {
+                    id: titleLabel
+                    objectName: root.objectName.length > 0
+                        ? root.objectName + "_titleLabel" : ""
+                    width: Math.min(implicitWidth,
+                        Math.max(0, parent.width - (rowInfoBadge.visible ? 26 : 0)))
                     text: root.titleText
+                    font.family: root.tokens.fontFamily
+                    font.pixelSize: root.tokens.fontSizeBody
+                    font.weight: root.titleFontWeight
+                    lineHeight: 22
+                    lineHeightMode: Text.FixedHeight
+                    verticalAlignment: Text.AlignVCenter
+                    color: root.tokens.textPrimary
+                    elide: Text.ElideRight
+                    anchors.verticalCenter: parent.verticalCenter
+                    HoverHandler { id: titleHover }
+                    CompactToolTip {
+                        tokens: root.tokens
+                        active: !root.showBubbleDescription && titleHover.hovered && titleLabel.truncated
+                        text: root.titleText
+                    }
+                }
+
+                InfoBubbleBadge {
+                    id: rowInfoBadge
+                    visible: root.showBubbleDescription
+                    tokens: root.tokens
+                    text: root.descriptionText
+                    externalHovered: titleHover.hovered
+                    anchors.verticalCenter: parent.verticalCenter
                 }
             }
 
@@ -72,12 +92,13 @@ Item {
                     ? root.descriptionObjectName
                     : root.objectName.length > 0
                         ? root.objectName + "_descriptionLabel" : ""
-                visible: root.descriptionText.length > 0
+                visible: root.showInlineDescription
                 width: parent.width
                 text: root.descriptionText
                 font.family: root.tokens.fontFamily
-                font.pixelSize: 12
-                lineHeight: 16
+                font.pixelSize: root.tokens.fontSizeSmall
+                font.weight: Font.Normal
+                lineHeight: 19
                 lineHeightMode: Text.FixedHeight
                 verticalAlignment: Text.AlignVCenter
                 color: root.tokens.textTertiary

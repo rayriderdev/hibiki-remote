@@ -21,7 +21,7 @@ Item {
         color: root.color
         font.family: root.tokens ? root.tokens.fontFamilyDisplay : "WDXL Lubrifont TC"
         font.pixelSize: root.resolvedPixelSize
-        font.weight: Font.Bold
+        font.weight: Font.Normal
         font.letterSpacing: 0.8
         renderType: Text.NativeRendering
     }

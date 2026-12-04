@@ -738,17 +738,21 @@ assert controller.asrOutputCycleSummary == "繁中 → 簡中 → EN → 日本�
 assert "文字选取模式" in controller.primaryActionOptionsFor("youtube")
 assert controller.isVoiceModeCycleText("文字选取模式") is True
 
-# Verify half-remote hero image stays visible at 150% under software renderer
+# Verify horizontal hero remote & sidebar integrated status+battery widget
 root.requestPage(0)
 for _ in range(10):
     app.processEvents()
 hero_photo = root.findChild(QObject, "deviceHeroPhoto")
 hero_img = root.findChild(QObject, "deviceHeroPhotoImage")
 hero_right = root.findChild(QObject, "deviceHeroRightColumn")
+sidebar_status = root.findChild(QObject, "sidebarRemoteStatus")
+sidebar_conn_label = root.findChild(QObject, "sidebarConnectionStateLabel")
 assert hero_photo is not None and hero_img is not None and hero_right is not None
+assert sidebar_status is not None and sidebar_conn_label is not None
 assert hero_photo.property("useShaderEffects") is False
 assert hero_img.property("visible") is True
-assert float(hero_img.property("height")) >= 400.0
+assert float(hero_img.property("rotation")) == -90.0
+assert float(hero_img.property("height")) >= 340.0
 assert hero_img.property("source").toString().endswith("Chromecast-remote-photo.png")
 assert float(hero_right.property("x")) > float(hero_photo.property("x"))
 
@@ -2183,6 +2187,39 @@ class MultilingualOutputAndUiTests(unittest.TestCase):
             h._on_button_trigger("volume_mute", button_gesture.ButtonTrigger.SINGLE_CLICK)
             self.assertFalse(config.subtitle_settings(h._config)["enabled"])
             self.assertEqual(h._subtitle_overlay.hidden, 1)
+
+        # 3. Live Win32 SubtitleOverlay startup + draw regression (no lock deadlock, no 64-bit ctypes overflow)
+        import sys
+        import time
+
+        if sys.platform == "win32":
+            overlay = subtitle_overlay_windows.SubtitleOverlay()
+            try:
+                t0 = time.monotonic()
+                posted = overlay.show(
+                    "HiBiKi AI 字幕測試",
+                    {
+                        **subtitle_overlay_windows.default_subtitle_settings(),
+                        "enabled": True,
+                        "font_size": 56,
+                        "box_enabled": False,
+                        "outline_enabled": True,
+                        "shadow_enabled": True,
+                        "duration_ms": 0,
+                    },
+                )
+                elapsed = time.monotonic() - t0
+                self.assertTrue(posted)
+                self.assertLess(elapsed, 1.0)
+                deadline = time.monotonic() + 1.0
+                while not overlay._last_draw_ok and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertTrue(overlay._last_draw_ok)
+                self.assertIsNotNone(overlay._thread)
+                self.assertTrue(overlay._thread.is_alive())
+                overlay.hide()
+            finally:
+                overlay.close()
 
 
 if __name__ == "__main__":

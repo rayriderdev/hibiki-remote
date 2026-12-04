@@ -6,12 +6,12 @@ CompactButton {
     id: root
 
     flat: true
-    implicitHeight: 20
+    implicitHeight: 24
     implicitWidth: contentItem.implicitWidth + 8
     leftPadding: 4
     rightPadding: 4
-    font.pixelSize: 12
-    font.weight: Font.DemiBold
+    font.pixelSize: tokens ? tokens.fontSizeSmall : 14
+    font.weight: Font.Normal
 
     contentItem: Label {
         text: root.text

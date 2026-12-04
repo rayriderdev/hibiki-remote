@@ -177,7 +177,7 @@ SettingsDialog {
                                 UiLabel {
                                     tokens: root.tokens
                                     text: String(modelData.word || "")
-                                    font.weight: Font.Medium
+                                    font.weight: Font.Normal
                                     opacity: modelData.enabled === true ? 1.0 : 0.5
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true

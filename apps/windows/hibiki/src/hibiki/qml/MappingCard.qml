@@ -125,7 +125,7 @@ AbstractButton {
             color: block.empty ? root.tokens.textTertiary : root.tokens.textPrimary
             font.family: block.mono ? root.tokens.fontFamilyMono : root.tokens.fontFamily
             font.pixelSize: root.tokens.fontSizeMappingKey
-            font.weight: block.empty ? Font.Normal : Font.Medium
+            font.weight: Font.Normal
             lineHeight: 1.0
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter

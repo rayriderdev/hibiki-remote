@@ -4,8 +4,8 @@ import QtQuick.Layouts
 UiLabel {
     id: root
 
-    kind: bodyKind
-    font.weight: Font.Bold
+    kind: sectionTitleKind
+    font.weight: Font.Normal
     Layout.fillWidth: true
     Layout.leftMargin: tokens.spacingLarge
     Layout.topMargin: tokens.spacingSmall

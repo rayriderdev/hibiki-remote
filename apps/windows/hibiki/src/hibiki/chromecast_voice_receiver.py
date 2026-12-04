@@ -37,6 +37,7 @@ class VoiceReceiver:
         self._startup = deque()
         self._startup_bytes = 0
         self._startup_overflow = False
+        self._last_availability = None
 
     def _stage(self, name):
         if self.observation:
@@ -74,8 +75,15 @@ class VoiceReceiver:
             self.pipe_failed = True  # Metadata delivery must not interrupt closing a stream.
 
     async def open(self):
-        if self.observation:
+        first_or_changed = self._last_availability is None or self._last_availability is True
+        if self.observation and first_or_changed:
             self.observation.stage("voice_open_begin")
+        self._caps_event.clear()
+        self.capabilities = None
+        self._caps_waiting = False
+        self._startup.clear()
+        self._startup_bytes = 0
+        self._startup_overflow = False
         try:
             if self.direct_notifications:
                 await self.device.open_voice(direct=True)
@@ -86,12 +94,21 @@ class VoiceReceiver:
             self.available = True
         except Exception:
             self.available = False
-        if self.observation:
+            close_voice = getattr(self.device, "close_voice", None)
+            if callable(close_voice):
+                try:
+                    await close_voice()
+                except Exception:
+                    pass
+        availability_changed = self._last_availability != self.available
+        self._last_availability = self.available
+        if self.observation and (availability_changed or self.available):
             details = getattr(self.device, "voice_evidence", None)
             if details:
                 self.observation.gatt(details)
             self.observation.stage("voice_ready" if self.available else "voice_unavailable")
-        self.emit("available", 0, "ready" if self.available else "unavailable", time.monotonic())
+        if availability_changed:
+            self.emit("available", 0, "ready" if self.available else "unavailable", time.monotonic())
         if self.available:
             handles = {kind: handle for handle, kind in self.device.voice_attributes.items()}
             self.emit("probe", 0, f"layout/{handles['audio']:04x}/{handles['control']:04x}", time.monotonic())

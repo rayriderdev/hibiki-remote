@@ -53,7 +53,7 @@ Dialog {
                 kind: sectionTitleKind
                 text: root.title
                 font.pixelSize: root.tokens.fontSizeTitle
-                font.weight: Font.Medium
+                font.weight: Font.Normal
             }
             UiLabel {
                 id: note
@@ -94,7 +94,7 @@ Dialog {
                         ? root.tokens.textPrimary : root.tokens.textSecondary
                     font.family: root.tokens.fontFamily
                     font.pixelSize: root.tokens.fontSizeSmall
-                    font.weight: Font.Medium
+                    font.weight: Font.Normal
                 }
                 HoverHandler { id: helpHover }
                 CompactToolTip {

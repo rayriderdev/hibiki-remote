@@ -221,6 +221,19 @@ def _win32_window_class(user32, hwnd) -> str:
     return buf.value[:length].strip().lower() if length > 0 else ""
 
 
+def _bind_cursor_user32():
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.GetForegroundWindow.argtypes = []
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+    user32.GetGUIThreadInfo.argtypes = [wintypes.DWORD, ctypes.POINTER(_GUITHREADINFO)]
+    user32.GetGUIThreadInfo.restype = wintypes.BOOL
+    user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user32.GetClassNameW.restype = ctypes.c_int
+    return user32
+
+
 def _uia_focused_is_editable() -> Optional[bool]:
     """Ask Windows UI Automation whether the focused control accepts text input."""
 
@@ -278,7 +291,7 @@ def has_active_text_cursor() -> bool:
     if sys.platform != "win32":
         return True
     try:
-        user32 = ctypes.windll.user32
+        user32 = _bind_cursor_user32()
         hwnd = user32.GetForegroundWindow()
         if not hwnd:
             return False
@@ -451,6 +464,7 @@ DEFAULT_CHARSET = 1
 OUT_TT_PRECIS = 4
 CLIP_DEFAULT_PRECIS = 0
 DEFAULT_PITCH_AND_FAMILY = 0
+FW_NORMAL = 400
 FW_BOLD = 700
 DT_CENTER = 0x00000001
 DT_WORDBREAK = 0x00000010
@@ -526,6 +540,117 @@ _PRIVATE_FONT_REGISTERED = False
 _PRIVATE_FONT_LOCK = threading.Lock()
 
 
+def _bind_win32_subtitle_apis():
+    """Bind private user32/gdi32/kernel32 DLL instances with strict 64-bit safe signatures."""
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    kernel32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
+    kernel32.GetModuleHandleW.restype = wintypes.HMODULE
+    kernel32.GetCurrentThreadId.argtypes = []
+    kernel32.GetCurrentThreadId.restype = wintypes.DWORD
+
+    user32.RegisterClassExW.argtypes = [ctypes.POINTER(_WNDCLASSEXW)]
+    user32.RegisterClassExW.restype = wintypes.ATOM
+    user32.DefWindowProcW.argtypes = [
+        wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM
+    ]
+    user32.DefWindowProcW.restype = LRESULT
+    user32.CreateWindowExW.argtypes = [
+        wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD,
+        ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        wintypes.HWND, wintypes.HMENU, wintypes.HINSTANCE, wintypes.LPVOID,
+    ]
+    user32.CreateWindowExW.restype = wintypes.HWND
+    user32.DestroyWindow.argtypes = [wintypes.HWND]
+    user32.DestroyWindow.restype = wintypes.BOOL
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.ShowWindow.restype = wintypes.BOOL
+    user32.UpdateLayeredWindow.argtypes = [
+        wintypes.HWND, wintypes.HDC, ctypes.POINTER(wintypes.POINT),
+        ctypes.POINTER(wintypes.SIZE), wintypes.HDC,
+        ctypes.POINTER(wintypes.POINT), wintypes.COLORREF,
+        ctypes.POINTER(_BLENDFUNCTION), wintypes.DWORD,
+    ]
+    user32.UpdateLayeredWindow.restype = wintypes.BOOL
+    user32.SetWindowPos.argtypes = [
+        wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+        ctypes.c_int, ctypes.c_int, wintypes.UINT,
+    ]
+    user32.SetWindowPos.restype = wintypes.BOOL
+    user32.SetTimer.argtypes = [wintypes.HWND, UINT_PTR, wintypes.UINT, wintypes.LPVOID]
+    user32.SetTimer.restype = UINT_PTR
+    user32.KillTimer.argtypes = [wintypes.HWND, UINT_PTR]
+    user32.KillTimer.restype = wintypes.BOOL
+    user32.PeekMessageW.argtypes = [
+        ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT, wintypes.UINT
+    ]
+    user32.PeekMessageW.restype = wintypes.BOOL
+    user32.GetMessageW.argtypes = [
+        ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT
+    ]
+    user32.GetMessageW.restype = ctypes.c_int
+    user32.TranslateMessage.argtypes = [ctypes.POINTER(wintypes.MSG)]
+    user32.TranslateMessage.restype = wintypes.BOOL
+    user32.DispatchMessageW.argtypes = [ctypes.POINTER(wintypes.MSG)]
+    user32.DispatchMessageW.restype = LRESULT
+    user32.PostThreadMessageW.argtypes = [
+        wintypes.DWORD, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM
+    ]
+    user32.PostThreadMessageW.restype = wintypes.BOOL
+    user32.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
+    user32.GetCursorPos.restype = wintypes.BOOL
+    user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+    user32.MonitorFromPoint.restype = wintypes.HMONITOR
+    user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.POINTER(_MONITORINFOEXW)]
+    user32.GetMonitorInfoW.restype = wintypes.BOOL
+    user32.GetDC.argtypes = [wintypes.HWND]
+    user32.GetDC.restype = wintypes.HDC
+    user32.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
+    user32.ReleaseDC.restype = ctypes.c_int
+    user32.DrawTextW.argtypes = [
+        wintypes.HDC, wintypes.LPCWSTR, ctypes.c_int, ctypes.POINTER(wintypes.RECT), wintypes.UINT
+    ]
+    user32.DrawTextW.restype = ctypes.c_int
+
+    gdi32.AddFontResourceExW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.LPVOID]
+    gdi32.AddFontResourceExW.restype = ctypes.c_int
+    gdi32.CreateDIBSection.argtypes = [
+        wintypes.HDC, ctypes.POINTER(_BITMAPINFOHEADER), wintypes.UINT,
+        ctypes.POINTER(wintypes.LPVOID), wintypes.HANDLE, wintypes.DWORD,
+    ]
+    gdi32.CreateDIBSection.restype = wintypes.HBITMAP
+    gdi32.CreateFontW.argtypes = [
+        ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
+        wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
+        wintypes.LPCWSTR,
+    ]
+    gdi32.CreateFontW.restype = wintypes.HFONT
+    gdi32.SelectObject.argtypes = [wintypes.HDC, wintypes.HGDIOBJ]
+    gdi32.SelectObject.restype = wintypes.HGDIOBJ
+    gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
+    gdi32.DeleteObject.restype = wintypes.BOOL
+    gdi32.CreateCompatibleDC.argtypes = [wintypes.HDC]
+    gdi32.CreateCompatibleDC.restype = wintypes.HDC
+    gdi32.DeleteDC.argtypes = [wintypes.HDC]
+    gdi32.DeleteDC.restype = wintypes.BOOL
+    gdi32.CreateDCW.argtypes = [
+        wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.LPVOID
+    ]
+    gdi32.CreateDCW.restype = wintypes.HDC
+    gdi32.GetDeviceCaps.argtypes = [wintypes.HDC, ctypes.c_int]
+    gdi32.GetDeviceCaps.restype = ctypes.c_int
+    gdi32.SetBkMode.argtypes = [wintypes.HDC, ctypes.c_int]
+    gdi32.SetBkMode.restype = ctypes.c_int
+    gdi32.SetTextColor.argtypes = [wintypes.HDC, wintypes.COLORREF]
+    gdi32.SetTextColor.restype = wintypes.COLORREF
+
+    return user32, gdi32, kernel32
+
+
 def _ensure_private_gdi_font(gdi32) -> None:
     """Register bundled WD-XL Lubrifont TC privately in GDI so Win32 DrawTextW renders it."""
 
@@ -536,12 +661,6 @@ def _ensure_private_gdi_font(gdi32) -> None:
         font_path = resources.find_ui_font()
         if font_path is not None:
             try:
-                gdi32.AddFontResourceExW.argtypes = [
-                    wintypes.LPCWSTR,
-                    wintypes.DWORD,
-                    wintypes.LPVOID,
-                ]
-                gdi32.AddFontResourceExW.restype = ctypes.c_int
                 if gdi32.AddFontResourceExW(str(font_path), FR_PRIVATE, None) > 0:
                     _PRIVATE_FONT_REGISTERED = True
             except Exception:  # noqa: BLE001
@@ -560,23 +679,36 @@ class SubtitleOverlay:
         self._closed = False
         self._pending: Optional[Tuple[str, SubtitleStyle]] = None
         self._wndproc = None
+        self._user32 = None
+        self._last_draw_ok = False
 
-    def show(self, text: str, style: Any) -> None:
+    def show(self, text: str, style: Any) -> bool:
         cleaned = str(text or "").strip()
         if not cleaned or sys.platform != "win32":
-            return
+            return False
         resolved = style if isinstance(style, SubtitleStyle) else style_from_dict(style)
+        need_wait = False
         with self._lock:
             if self._closed:
-                return
+                return False
             self._pending = (cleaned, resolved)
-            self._ensure_thread_locked()
+            need_wait = self._start_thread_locked()
             tid = self._thread_id
+        # Wait OUTSIDE self._lock so _run_loop can acquire self._lock to store _thread_id!
+        if need_wait:
+            self._ready.wait(timeout=2.0)
+            with self._lock:
+                tid = self._thread_id
         if tid:
             try:
-                ctypes.windll.user32.PostThreadMessageW(tid, WM_SUBTITLE_SHOW, 0, 0)
-            except Exception:  # noqa: BLE001
-                pass
+                user32 = self._user32 or _bind_win32_subtitle_apis()[0]
+                return bool(user32.PostThreadMessageW(tid, WM_SUBTITLE_SHOW, 0, 0))
+            except Exception as exc:  # noqa: BLE001
+                self._logger.warning(
+                    "subtitle overlay post show failed: error_type=%s",
+                    type(exc).__name__,
+                )
+        return False
 
     def hide(self) -> None:
         if sys.platform != "win32":
@@ -586,7 +718,8 @@ class SubtitleOverlay:
             tid = self._thread_id
         if tid:
             try:
-                ctypes.windll.user32.PostThreadMessageW(tid, WM_SUBTITLE_HIDE, 0, 0)
+                user32 = self._user32 or _bind_win32_subtitle_apis()[0]
+                user32.PostThreadMessageW(tid, WM_SUBTITLE_HIDE, 0, 0)
             except Exception:  # noqa: BLE001
                 pass
 
@@ -597,123 +730,83 @@ class SubtitleOverlay:
             thread = self._thread
         if tid and sys.platform == "win32":
             try:
-                ctypes.windll.user32.PostThreadMessageW(tid, WM_QUIT, 0, 0)
+                user32 = self._user32 or _bind_win32_subtitle_apis()[0]
+                user32.PostThreadMessageW(tid, WM_QUIT, 0, 0)
             except Exception:  # noqa: BLE001
                 pass
         if thread is not None and thread.is_alive() and thread is not threading.current_thread():
             thread.join(timeout=1.0)
 
-    def _ensure_thread_locked(self) -> None:
+    def _start_thread_locked(self) -> bool:
+        """Start the Win32 overlay thread if not running. Returns True when caller must wait on _ready."""
+
         if self._thread is not None and self._thread.is_alive():
-            return
+            return not self._ready.is_set()
         self._ready.clear()
+        self._thread_id = None
         thread = threading.Thread(
             target=self._run_loop, name="hibiki-subtitle-overlay", daemon=True
         )
         self._thread = thread
         thread.start()
-        self._ready.wait(timeout=1.5)
+        return True
 
     def _run_loop(self) -> None:
-        user32 = ctypes.windll.user32
-        gdi32 = ctypes.windll.gdi32
-        kernel32 = ctypes.windll.kernel32
-        _ensure_private_gdi_font(gdi32)
+        hwnd = None
+        user32 = gdi32 = kernel32 = None
+        try:
+            user32, gdi32, kernel32 = _bind_win32_subtitle_apis()
+            self._user32 = user32
+            _ensure_private_gdi_font(gdi32)
 
-        user32.DefWindowProcW.argtypes = [
-            wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM
-        ]
-        user32.DefWindowProcW.restype = LRESULT
-        user32.CreateWindowExW.argtypes = [
-            wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD,
-            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
-            wintypes.HWND, wintypes.HMENU, wintypes.HINSTANCE, wintypes.LPVOID,
-        ]
-        user32.CreateWindowExW.restype = wintypes.HWND
-        user32.UpdateLayeredWindow.argtypes = [
-            wintypes.HWND, wintypes.HDC, ctypes.POINTER(wintypes.POINT),
-            ctypes.POINTER(wintypes.SIZE), wintypes.HDC,
-            ctypes.POINTER(wintypes.POINT), wintypes.COLORREF,
-            ctypes.POINTER(_BLENDFUNCTION), wintypes.DWORD,
-        ]
-        user32.UpdateLayeredWindow.restype = wintypes.BOOL
-        user32.SetWindowPos.argtypes = [
-            wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
-            ctypes.c_int, ctypes.c_int, wintypes.UINT,
-        ]
-        user32.SetWindowPos.restype = wintypes.BOOL
-        user32.SetTimer.argtypes = [wintypes.HWND, UINT_PTR, wintypes.UINT, wintypes.LPVOID]
-        user32.SetTimer.restype = UINT_PTR
-        user32.KillTimer.argtypes = [wintypes.HWND, UINT_PTR]
-        user32.KillTimer.restype = wintypes.BOOL
-        gdi32.CreateDIBSection.argtypes = [
-            wintypes.HDC, ctypes.POINTER(_BITMAPINFOHEADER), wintypes.UINT,
-            ctypes.POINTER(wintypes.LPVOID), wintypes.HANDLE, wintypes.DWORD,
-        ]
-        gdi32.CreateDIBSection.restype = wintypes.HBITMAP
-        gdi32.CreateFontW.argtypes = [
-            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
-            wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
-            wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
-            wintypes.LPCWSTR,
-        ]
-        gdi32.CreateFontW.restype = wintypes.HFONT
-        gdi32.SelectObject.argtypes = [wintypes.HDC, wintypes.HGDIOBJ]
-        gdi32.SelectObject.restype = wintypes.HGDIOBJ
-        gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
-        gdi32.DeleteObject.restype = wintypes.BOOL
-        gdi32.CreateCompatibleDC.argtypes = [wintypes.HDC]
-        gdi32.CreateCompatibleDC.restype = wintypes.HDC
-        gdi32.DeleteDC.argtypes = [wintypes.HDC]
-        gdi32.DeleteDC.restype = wintypes.BOOL
-        gdi32.CreateDCW.argtypes = [
-            wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.LPVOID
-        ]
-        gdi32.CreateDCW.restype = wintypes.HDC
+            def wndproc(cb_hwnd, msg_id, wparam, lparam):
+                if msg_id == WM_TIMER:
+                    if wparam == TIMER_HIDE_ID:
+                        user32.KillTimer(cb_hwnd, TIMER_HIDE_ID)
+                        user32.KillTimer(cb_hwnd, TIMER_RAISE_ID)
+                        user32.ShowWindow(cb_hwnd, SW_HIDE)
+                        return 0
+                    if wparam == TIMER_RAISE_ID:
+                        user32.SetWindowPos(
+                            cb_hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                        )
+                        return 0
+                return user32.DefWindowProcW(cb_hwnd, msg_id, wparam, lparam)
 
-        hwnd_holder = [None]
+            self._wndproc = WNDPROC(wndproc)
+            hinstance = kernel32.GetModuleHandleW(None)
+            wc = _WNDCLASSEXW()
+            wc.cbSize = ctypes.sizeof(_WNDCLASSEXW)
+            wc.lpfnWndProc = self._wndproc
+            wc.hInstance = hinstance
+            wc.lpszClassName = _SUBTITLE_CLASS_NAME
+            user32.RegisterClassExW(ctypes.byref(wc))
 
-        def wndproc(hwnd, msg, wparam, lparam):
-            if msg == WM_TIMER:
-                if wparam == TIMER_HIDE_ID:
-                    user32.KillTimer(hwnd, TIMER_HIDE_ID)
-                    user32.KillTimer(hwnd, TIMER_RAISE_ID)
-                    user32.ShowWindow(hwnd, SW_HIDE)
-                    return 0
-                if wparam == TIMER_RAISE_ID:
-                    user32.SetWindowPos(
-                        hwnd, HWND_TOPMOST, 0, 0, 0, 0,
-                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-                    )
-                    return 0
-            return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
+            ex_style = (
+                WS_EX_LAYERED
+                | WS_EX_TOOLWINDOW
+                | WS_EX_TOPMOST
+                | WS_EX_TRANSPARENT
+                | WS_EX_NOACTIVATE
+            )
+            hwnd = user32.CreateWindowExW(
+                ex_style, _SUBTITLE_CLASS_NAME, "", WS_POPUP,
+                0, 0, 1, 1, None, None, hinstance, None,
+            )
 
-        self._wndproc = WNDPROC(wndproc)
-        hinstance = kernel32.GetModuleHandleW(None)
-        wc = _WNDCLASSEXW()
-        wc.cbSize = ctypes.sizeof(_WNDCLASSEXW)
-        wc.lpfnWndProc = self._wndproc
-        wc.hInstance = hinstance
-        wc.lpszClassName = _SUBTITLE_CLASS_NAME
-        user32.RegisterClassExW(ctypes.byref(wc))
+            msg = wintypes.MSG()
+            user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, PM_NOREMOVE)
+            with self._lock:
+                self._thread_id = int(kernel32.GetCurrentThreadId())
+        except BaseException as exc:  # noqa: BLE001 - never hang caller on _ready
+            self._logger.warning(
+                "subtitle overlay thread init failed: error_type=%s",
+                type(exc).__name__,
+            )
+            self._ready.set()
+            return
 
-        ex_style = (
-            WS_EX_LAYERED
-            | WS_EX_TOOLWINDOW
-            | WS_EX_TOPMOST
-            | WS_EX_TRANSPARENT
-            | WS_EX_NOACTIVATE
-        )
-        hwnd = user32.CreateWindowExW(
-            ex_style, _SUBTITLE_CLASS_NAME, "", WS_POPUP,
-            0, 0, 1, 1, None, None, hinstance, None,
-        )
-        hwnd_holder[0] = hwnd
-
-        msg = wintypes.MSG()
-        user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, PM_NOREMOVE)
-        with self._lock:
-            self._thread_id = kernel32.GetCurrentThreadId()
         self._ready.set()
 
         try:
@@ -722,7 +815,16 @@ class SubtitleOverlay:
                     with self._lock:
                         pending = self._pending
                     if pending is not None and hwnd:
-                        self._draw_subtitle(user32, gdi32, hwnd, pending[0], pending[1])
+                        try:
+                            self._last_draw_ok = self._draw_subtitle(
+                                user32, gdi32, hwnd, pending[0], pending[1]
+                            )
+                        except BaseException as exc:  # noqa: BLE001 - keep loop alive
+                            self._last_draw_ok = False
+                            self._logger.warning(
+                                "subtitle overlay draw failed: error_type=%s",
+                                type(exc).__name__,
+                            )
                     continue
                 if msg.message == WM_SUBTITLE_HIDE:
                     if hwnd:
@@ -733,7 +835,7 @@ class SubtitleOverlay:
                 user32.TranslateMessage(ctypes.byref(msg))
                 user32.DispatchMessageW(ctypes.byref(msg))
         finally:
-            if hwnd:
+            if hwnd and user32 is not None:
                 try:
                     user32.DestroyWindow(hwnd)
                 except Exception:  # noqa: BLE001
@@ -743,14 +845,14 @@ class SubtitleOverlay:
 
     def _draw_subtitle(
         self, user32, gdi32, hwnd, text: str, style: SubtitleStyle
-    ) -> None:
+    ) -> bool:
         pt = wintypes.POINT(0, 0)
         user32.GetCursorPos(ctypes.byref(pt))
         monitor = user32.MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST)
         info = _MONITORINFOEXW()
         info.cbSize = ctypes.sizeof(_MONITORINFOEXW)
         if not monitor or not user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
-            return
+            return False
         work = info.rcWork
         work_w = max(320, int(work.right) - int(work.left))
         work_h = max(240, int(work.bottom) - int(work.top))
@@ -761,7 +863,7 @@ class SubtitleOverlay:
             monitor_dc = user32.GetDC(None)
             owns_screen_dc = True
         if not monitor_dc:
-            return
+            return False
 
         font = mask_dc = mask_bmp = mem_dc = bmp = dest_dc = None
         try:
@@ -772,8 +874,13 @@ class SubtitleOverlay:
             pad_y = max(14, int(round(16 * scale)))
             stroke_pad = max(6, int(round((style.outline_width + 4) * scale)))
 
+            font_weight = (
+                FW_NORMAL
+                if style.font_family.strip().lower() == "wdxl lubrifont tc"
+                else FW_BOLD
+            )
             font = gdi32.CreateFontW(
-                -font_px, 0, 0, 0, FW_BOLD, 0, 0, 0,
+                -font_px, 0, 0, 0, font_weight, 0, 0, 0,
                 DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
                 ANTIALIASED_QUALITY, DEFAULT_PITCH_AND_FAMILY,
                 style.font_family,
@@ -805,7 +912,7 @@ class SubtitleOverlay:
                 mask_dc, ctypes.byref(hdr), DIB_RGB_COLORS, ctypes.byref(mask_bits), None, 0
             )
             if not mask_bmp or not mask_bits.value:
-                return
+                return False
             prev_m_bmp = gdi32.SelectObject(mask_dc, mask_bmp)
             prev_m_font = gdi32.SelectObject(mask_dc, font)
             gdi32.SetBkMode(mask_dc, TRANSPARENT_BKMODE)
@@ -832,7 +939,7 @@ class SubtitleOverlay:
                 mem_dc, ctypes.byref(hdr), DIB_RGB_COLORS, ctypes.byref(bits), None, 0
             )
             if not bmp or not bits.value:
-                return
+                return False
             ctypes.memmove(bits.value, pixels, len(pixels))
             prev_bmp = gdi32.SelectObject(mem_dc, bmp)
 
@@ -851,13 +958,15 @@ class SubtitleOverlay:
             src_origin = wintypes.POINT(0, 0)
             blend = _BLENDFUNCTION(AC_SRC_OVER, 0, 255, AC_SRC_ALPHA)
             dest_dc = user32.GetDC(None)
-            ok = user32.UpdateLayeredWindow(
-                hwnd, dest_dc or None, ctypes.byref(pos), ctypes.byref(sz),
-                mem_dc, ctypes.byref(src_origin), 0, ctypes.byref(blend), ULW_ALPHA,
+            ok = bool(
+                user32.UpdateLayeredWindow(
+                    hwnd, dest_dc or None, ctypes.byref(pos), ctypes.byref(sz),
+                    mem_dc, ctypes.byref(src_origin), 0, ctypes.byref(blend), ULW_ALPHA,
+                )
             )
             gdi32.SelectObject(mem_dc, prev_bmp)
             if not ok:
-                return
+                return False
             user32.SetWindowPos(
                 hwnd, HWND_TOPMOST, 0, 0, 0, 0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
@@ -867,6 +976,7 @@ class SubtitleOverlay:
                 user32.SetTimer(hwnd, TIMER_HIDE_ID, int(style.duration_ms), None)
             else:
                 user32.KillTimer(hwnd, TIMER_HIDE_ID)
+            return True
         finally:
             if dest_dc:
                 user32.ReleaseDC(None, dest_dc)

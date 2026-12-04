@@ -68,6 +68,8 @@ class SelectedDevice:
         self._voice_tokens = []
         self._voice_subscribed = []
         self._voice_open = False
+        self._connection_token = None
+        self.voice_wake_event = threading.Event()
 
     async def _resolve_input(self):
         # The worker owns the existing 20-second startup deadline and continues
@@ -124,6 +126,21 @@ class SelectedDevice:
         self.device = await BluetoothLEDevice.from_id_async(selected[0].id)
         if self.device is None or self.device.device_id != selected[0].id:
             raise PipeError("source_unconfirmed")
+        try:
+            from winrt.windows.devices.bluetooth import BluetoothConnectionStatus
+
+            def _on_connection_changed(sender, _args):
+                try:
+                    if sender.connection_status == BluetoothConnectionStatus.CONNECTED:
+                        self.voice_wake_event.set()
+                except Exception:
+                    pass
+
+            self._connection_token = self.device.add_connection_status_changed(
+                _on_connection_changed
+            )
+        except Exception:
+            self._connection_token = None
         if self.changed.is_set():
             raise PipeError("radio_ambiguous")
 
@@ -136,9 +153,32 @@ class SelectedDevice:
             service.close()
         return int(result.status) == 0, len(services)
 
+    async def _reset_voice_state(self):
+        try:
+            await self.close_voice()
+        except Exception:
+            pass
+        self.voice_tx = None
+        self.voice_attributes = {}
+        if self.voice_service is not None:
+            try:
+                self.voice_service.close()
+            except Exception:
+                pass
+            self.voice_service = None
+
     async def open_voice(self, *, direct=False):
+        if self.voice_service is not None or self._voice_tokens or self._voice_subscribed:
+            await self._reset_voice_state()
         self.voice_evidence = dict(step="service", status=-1, tx=-1, audio=-1, control=-1,
             tx_handle=-1, audio_handle=-1, control_handle=-1, service_count=-1, characteristic_count=-1, mtu=-1)
+        try:
+            await self._open_voice_inner(direct=direct)
+        except BaseException:
+            await self._reset_voice_state()
+            raise
+
+    async def _open_voice_inner(self, *, direct=False):
         from winrt.windows.devices.bluetooth import BluetoothCacheMode
         from winrt.windows.devices.bluetooth.genericattributeprofile import GattCharacteristicProperties, GattWriteOption
         service_id = uuid.UUID("ab5e0001-5a21-4f05-bc7d-af01f617b664")
@@ -249,17 +289,27 @@ class SelectedDevice:
             except Exception:
                 failed = True
         if subscribed:
-            from winrt.windows.devices.bluetooth.genericattributeprofile import (
-                GattClientCharacteristicConfigurationDescriptorValue as CccdValue,
-            )
-            for characteristic in subscribed:
+            device_connected = True
+            if self.device is not None:
                 try:
-                    status = await asyncio.wait_for(
-                        characteristic.write_client_characteristic_configuration_descriptor_async(CccdValue.NONE), 3)
-                    if int(status) != 0:
-                        failed = True
+                    from winrt.windows.devices.bluetooth import BluetoothConnectionStatus
+                    device_connected = (
+                        self.device.connection_status == BluetoothConnectionStatus.CONNECTED
+                    )
                 except Exception:
-                    failed = True
+                    device_connected = True
+            if device_connected:
+                from winrt.windows.devices.bluetooth.genericattributeprofile import (
+                    GattClientCharacteristicConfigurationDescriptorValue as CccdValue,
+                )
+                for characteristic in subscribed:
+                    try:
+                        status = await asyncio.wait_for(
+                            characteristic.write_client_characteristic_configuration_descriptor_async(CccdValue.NONE), 3)
+                        if int(status) != 0:
+                            failed = True
+                    except Exception:
+                        failed = True
         if failed:
             raise PipeError("cleanup_failed")
 
@@ -296,4 +346,10 @@ class SelectedDevice:
             watcher.stop()
         if self.device:
             device, self.device = self.device, None
+            token, self._connection_token = self._connection_token, None
+            if token is not None:
+                try:
+                    device.remove_connection_status_changed(token)
+                except Exception:
+                    pass
             device.close()

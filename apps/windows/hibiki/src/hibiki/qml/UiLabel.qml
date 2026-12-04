@@ -18,8 +18,7 @@ Label {
         : kind === noteKind
             ? tokens.fontSizeSmall
             : tokens.fontSizeBody
-    font.weight: kind === pageTitleKind || kind === sectionTitleKind
-        ? Font.Medium : Font.Normal
+    font.weight: Font.Normal
     lineHeightMode: Text.ProportionalHeight
     lineHeight: kind === noteKind ? 1.32 : 1.2
 }

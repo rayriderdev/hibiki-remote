@@ -7,10 +7,14 @@ Rectangle {
     property var tokens
     property string titleText: ""
     property string descriptionText: ""
+    property bool alwaysShowDescription: false
     property string descriptionObjectName: ""
     property bool inlineDescription: false
     property bool showDivider: true
     default property alias actionData: actionRow.data
+
+    readonly property bool showInlineDescription: alwaysShowDescription && descriptionText.length > 0
+    readonly property bool showBubbleDescription: !alwaysShowDescription && descriptionText.length > 0
 
     color: "transparent"
     Layout.fillWidth: true
@@ -32,29 +36,43 @@ Rectangle {
             columns: root.inlineDescription ? 2 : 1
             columnSpacing: root.tokens.spacingSmall
             rowSpacing: 1
-            UiLabel {
-                id: titleLabel
-                tokens: root.tokens
-                kind: bodyKind
+            RowLayout {
                 Layout.row: 0
                 Layout.column: 0
-                Layout.fillWidth: !root.inlineDescription
+                Layout.fillWidth: !root.inlineDescription || !root.showInlineDescription
                 Layout.alignment: Qt.AlignVCenter
-                text: root.titleText
-                font.pixelSize: root.tokens.fontSizeBody
-                font.weight: Font.Medium
-                elide: Text.ElideRight
-                HoverHandler { id: titleHover }
-                CompactToolTip {
+                spacing: 6
+
+                UiLabel {
+                    id: titleLabel
                     tokens: root.tokens
-                    active: titleHover.hovered && titleLabel.truncated
+                    kind: bodyKind
+                    Layout.alignment: Qt.AlignVCenter
                     text: root.titleText
+                    font.pixelSize: root.tokens.fontSizeBody
+                    font.weight: Font.Normal
+                    elide: Text.ElideRight
+                    HoverHandler { id: titleHover }
+                    CompactToolTip {
+                        tokens: root.tokens
+                        active: !root.showBubbleDescription && titleHover.hovered && titleLabel.truncated
+                        text: root.titleText
+                    }
                 }
+                InfoBubbleBadge {
+                    visible: root.showBubbleDescription
+                    tokens: root.tokens
+                    text: root.descriptionText
+                    externalHovered: titleHover.hovered
+                    Layout.alignment: Qt.AlignVCenter
+                }
+                Item { Layout.fillWidth: true }
             }
             UiLabel {
                 id: descriptionLabel
                 objectName: root.descriptionObjectName.length > 0
                     ? root.descriptionObjectName : root.objectName + "_descriptionLabel"
+                visible: root.showInlineDescription
                 tokens: root.tokens
                 kind: noteKind
                 Layout.row: root.inlineDescription ? 0 : 1

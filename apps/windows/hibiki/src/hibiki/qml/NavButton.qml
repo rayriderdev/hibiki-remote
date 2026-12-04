@@ -10,7 +10,7 @@ AbstractButton {
 
     checkable: false
     hoverEnabled: true
-    implicitWidth: 72
+    implicitWidth: tokens ? tokens.navigationWidth : 76
     implicitHeight: tokens.navigationItemHeight
     padding: 0
     leftInset: 0
@@ -39,9 +39,9 @@ AbstractButton {
                 text: root.text
                 color: root.ink
                 font.family: root.tokens.fontFamily
-                font.pixelSize: 11
-                font.weight: root.checked ? Font.DemiBold : Font.Normal
-                lineHeight: 14
+                font.pixelSize: root.tokens.fontSizeTiny
+                font.weight: Font.Normal
+                lineHeight: 16
                 lineHeightMode: Text.FixedHeight
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter

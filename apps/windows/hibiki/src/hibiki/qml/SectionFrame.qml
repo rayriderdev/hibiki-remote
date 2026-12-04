@@ -23,19 +23,19 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        Layout.preferredHeight: 20
+        Layout.preferredHeight: 24
         spacing: 8
         visible: root.titleText.length > 0
 
         Label {
             objectName: root.titleObjectName
             text: root.titleText
-            color: root.tokens.textTertiary
+            color: root.tokens.textSecondary
             font.family: root.tokens.fontFamily
-            font.pixelSize: 12
-            font.weight: Font.DemiBold
+            font.pixelSize: root.tokens.fontSizeSection
+            font.weight: Font.Normal
             verticalAlignment: Text.AlignVCenter
-            Layout.preferredHeight: 20
+            Layout.preferredHeight: 24
         }
 
         Rectangle {

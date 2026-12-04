@@ -59,7 +59,7 @@ ComboBox {
     rightInset: 0
     displayText: decoratedText(currentIndex, currentText)
     font.family: tokens ? tokens.fontFamily : "Microsoft JhengHei UI"
-    font.pixelSize: 13
+    font.pixelSize: tokens ? tokens.fontSizeControl : 15
     font.weight: Font.Normal
 
     contentItem: Label {
@@ -81,7 +81,7 @@ ComboBox {
     }
 
     background: Rectangle {
-        implicitHeight: 30
+        implicitHeight: root.tokens ? root.tokens.controlHeight : 34
         radius: root.tokens.cornerRadiusControl
         color: root.hovered ? root.tokens.surfaceMuted : root.tokens.surface
         border.width: root.tokens.hairlineWidth
@@ -91,7 +91,7 @@ ComboBox {
     delegate: ItemDelegate {
         objectName: root.objectName + "_option_" + index
         width: ListView.view ? ListView.view.width : root.width
-        height: 28
+        height: 32
         leftPadding: 7 + (root.showEffectiveMarker ? 18 : 0)
         rightPadding: 7
         highlighted: root.highlightedIndex === index
@@ -109,8 +109,9 @@ ComboBox {
             text: root.decoratedText(index, root.textAt(index))
             textFormat: Text.PlainText
             color: root.tokens.textPrimary
+            font.family: root.tokens.fontFamily
             font.pixelSize: root.tokens.fontSizeControl
-            font.weight: index === root.effectiveIndex ? Font.DemiBold : Font.Normal
+            font.weight: Font.Normal
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }

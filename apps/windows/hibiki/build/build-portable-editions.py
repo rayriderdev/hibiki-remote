@@ -20,21 +20,22 @@ OUT_DIR = REPO_ROOT / "dist-archive"
 
 def _portable_readme(version: str, variant: str) -> str:
     if variant == "lite":
-        edition_title = "純雲端精簡版（Lite）"
+        edition_title = "純雲端精簡版（Lite · 可一鍵升級離線完整版）"
         edition_note = (
-            "- 本版本為純雲端精簡版（Lite）：體積最輕巧，保留完整遙控器操控、雲端 AI 語音打字\n"
-            "  （Groq / Gemini / OpenAI）、語音修改上一句、單手文字選取模式、可編輯鍵盤巨集與常用字字典。\n"
-            "- 不含本機離線 Whisper 引擎；如需斷網執行 Breeze-ASR-26 離線模型，請改下載 Full 完整版。\n"
+            "- 本版本為純雲端精簡版（Lite）：體積最輕巧，保留完整遙控器操控、四語介面與跨語言雲端 AI 語音打字\n"
+            "  （Groq / Gemini / OpenAI）、無游標電視字幕、語音修改上一句、單手文字選取模式、鍵盤巨集與常用字字典。\n"
+            "- 如需斷網執行 Breeze-ASR-26 離線模型，無須重裝：直接於「語音」頁開啟「離線辨識外掛（升級完整版）」\n"
+            "  開關，即可從 GitHub Releases 自動下載外掛並就地合併為完整版。\n"
         )
     else:
         edition_title = "離線完整版（Full）"
         edition_note = (
             "- 本版本為完整版（Full）：內建本機離線 Breeze-ASR-26 辨識引擎（可於語音頁一鍵下載離線模型），\n"
-            "  同時亦支援 Groq / Gemini / OpenAI 雲端 AI 語音直出與全部遙控器功能。\n"
+            "  同時亦支援 Groq / Gemini / OpenAI 四語雲端 AI 語音直出、電視字幕與全部遙控器功能。\n"
         )
 
     return (
-        f"響（Hibiki-Remote）v{version} — {edition_title}（Portable 免安裝可攜版）\n"
+        f"HiBiKi AI — 響（Hibiki-Remote）v{version} — {edition_title}（Portable 免安裝可攜版）\n"
         "========================================================================\n\n"
         "這是解壓即用的免安裝可攜版，無須安裝 Python 或其他系統元件。\n"
         "預設採用 CPU 純軟體介面渲染，不會喚醒 NVIDIA 獨立顯卡或佔用顯存（VRAM）。\n"

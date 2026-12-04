@@ -38,8 +38,8 @@ Button {
     topPadding: 0
     bottomPadding: 0
     font.family: tokens ? tokens.fontFamily : "Segoe UI"
-    font.pixelSize: tokens ? tokens.fontSizeBody : 13
-    font.weight: highlighted ? Font.DemiBold : flat ? Font.Normal : Font.Medium
+    font.pixelSize: tokens ? tokens.fontSizeControl : 15
+    font.weight: Font.Normal
 
     contentItem: Item {
         implicitWidth: buttonLabel.implicitWidth

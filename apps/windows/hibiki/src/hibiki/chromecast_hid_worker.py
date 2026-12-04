@@ -22,10 +22,16 @@ def _selected(entity):
             and remote_selection.active_profile(settings) == remote_selection.CHROMECAST_PROFILE)
 
 
+_VOICE_RETRY_DELAYS = (3.0, 5.0, 8.0, 12.0)
+
+
 async def receive(identity, parent, pipe):
     commands, events = Channel(identity, commands=True), Channel(identity, commands=False)
     lease = ParentLease(time.monotonic())
     device = tap = receiver = voice = voice_open = initialize = tap_start = None
+    voice_retry_at = None
+    voice_retry_attempt = 0
+    voice_wake_pending = False
     announced = False
     cleanup_ok = True
     reason, stage = "stopped", "start"
@@ -144,6 +150,9 @@ async def receive(identity, parent, pipe):
                     raise PipeError("capture_lost")
                 for edge in receiver.feed(value, stamp):
                     pipe.write(events.encode_edge(edge))
+                if voice is not None and not voice.available:
+                    # Remote just sent a live HID report, so BLE is awake right now.
+                    voice_wake_pending = True
                 if receiver.stopped:
                     diagnostic("failed", receiver.reason, receiver.stop_details)
                     raise PipeError(receiver.reason)
@@ -157,11 +166,34 @@ async def receive(identity, parent, pipe):
                     direct_notifications=True)
                 voice_open = asyncio.create_task(voice.open())
             if voice is not None:
+                wake_event = getattr(device, "voice_wake_event", None)
+                if wake_event is not None and wake_event.is_set():
+                    wake_event.clear()
+                    if not voice.available:
+                        voice_wake_pending = True
                 for attribute, value, stamp in device.poll_voice():
                     voice.notification(attribute, value, stamp)
                 if voice_open.done():
                     await voice_open
-                    await voice.tick()
+                    if voice.available:
+                        voice_retry_at = None
+                        voice_retry_attempt = 0
+                        voice_wake_pending = False
+                        await voice.tick()
+                    elif voice_wake_pending:
+                        voice_wake_pending = False
+                        voice_retry_attempt = 0
+                        voice_retry_at = None
+                        voice_open = asyncio.create_task(voice.open())
+                    elif voice_retry_at is None:
+                        delay = _VOICE_RETRY_DELAYS[
+                            min(voice_retry_attempt, len(_VOICE_RETRY_DELAYS) - 1)
+                        ]
+                        voice_retry_at = now + delay
+                    elif now >= voice_retry_at:
+                        voice_retry_attempt += 1
+                        voice_retry_at = None
+                        voice_open = asyncio.create_task(voice.open())
             observation.flush()
             await asyncio.sleep(.05)
         cleanup_ok = True

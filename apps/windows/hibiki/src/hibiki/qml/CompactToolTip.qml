@@ -8,7 +8,7 @@ ToolTip {
     property bool active: false
     // 說明類提示：立刻出現，且只要指針還在上面就一直顯示，不會超時消失。
     property bool persistent: false
-    property real maximumTextWidth: 260
+    property real maximumTextWidth: 320
 
     visible: active && text.length > 0
     delay: root.persistent ? 0 : 450
@@ -23,10 +23,10 @@ ToolTip {
     rightMargin: tokens.spacingSmall
     topMargin: tokens.spacingSmall
     bottomMargin: tokens.spacingSmall
-    leftPadding: 7
-    rightPadding: 7
-    topPadding: 4
-    bottomPadding: 4
+    leftPadding: 10
+    rightPadding: 10
+    topPadding: 6
+    bottomPadding: 6
     implicitWidth: Math.min(tipMetrics.advanceWidth, maximumTextWidth)
         + leftPadding + rightPadding
 
@@ -40,12 +40,12 @@ ToolTip {
     contentItem: Text {
         text: root.text
         width: Math.min(tipMetrics.advanceWidth, root.maximumTextWidth)
-        color: root.tokens.textSecondary
+        color: root.tokens.textPrimary
         font.family: root.tokens.fontFamily
         font.pixelSize: root.tokens.fontSizeSmall
         font.weight: Font.Normal
         wrapMode: Text.Wrap
-        lineHeight: 1.15
+        lineHeight: 1.3
         lineHeightMode: Text.ProportionalHeight
     }
 
@@ -55,6 +55,6 @@ ToolTip {
         radius: root.tokens.cornerRadiusControl
         color: root.tokens.surface
         border.width: root.tokens.hairlineWidth
-        border.color: root.tokens.border
+        border.color: root.tokens.borderStrong
     }
 }

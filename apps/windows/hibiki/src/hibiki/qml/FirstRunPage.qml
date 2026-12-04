@@ -49,24 +49,30 @@ Item {
                 Layout.fillWidth: true
                 spacing: 12
 
-                ColumnLayout {
+                RowLayout {
                     Layout.fillWidth: true
-                    spacing: 4
+                    spacing: 8
 
                     UiLabel {
                         objectName: "firstRunPageTitle"
                         tokens: root.tokens
                         kind: pageTitleKind
+                        font.pixelSize: root.tokens.fontSizePageTitle
+                        font.family: root.tokens.fontFamilyDisplay
+                        font.weight: Font.Normal
                         text: qsTr("首次启动")
+                        HoverHandler { id: firstRunTitleHover }
                     }
 
-                    UiLabel {
+                    InfoBubbleBadge {
+                        objectName: "firstRunPageSubtitleBubble"
                         tokens: root.tokens
-                        kind: noteKind
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
                         text: qsTr("依序完成以下必要设定，即可使用蓝牙遥控器操控电脑与 AI 语音打字")
+                        externalHovered: firstRunTitleHover.hovered
+                        Layout.alignment: Qt.AlignVCenter
                     }
+
+                    Item { Layout.fillWidth: true }
                 }
 
                 Rectangle {
@@ -83,7 +89,7 @@ Item {
                         anchors.centerIn: parent
                         tokens: root.tokens
                         kind: bodyKind
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Normal
                         color: root.completedCount >= 5 ? root.tokens.successText : root.tokens.accent
                         text: qsTr("已完成 %1 / 5 项").arg(root.completedCount)
                     }
@@ -319,7 +325,7 @@ Item {
                             UiLabel {
                                 tokens: root.tokens
                                 kind: bodyKind
-                                font.weight: Font.DemiBold
+                                font.weight: Font.Normal
                                 text: qsTr("免费 API 密钥申请教学")
                             }
 

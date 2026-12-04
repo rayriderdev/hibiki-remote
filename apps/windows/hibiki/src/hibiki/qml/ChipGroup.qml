@@ -12,7 +12,7 @@ Rectangle {
     signal activated(int index)
 
     implicitWidth: chipRow.implicitWidth + 6
-    implicitHeight: 32
+    implicitHeight: 34
     radius: 11
     color: tokens.surfaceMuted
     border.width: tokens.hairlineWidth
@@ -33,7 +33,7 @@ Rectangle {
                 readonly property bool on: index === root.currentIndex
 
                 implicitWidth: chipLabel.implicitWidth + 24
-                implicitHeight: 26
+                implicitHeight: 28
                 focusPolicy: Qt.StrongFocus
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: modelData
@@ -73,8 +73,8 @@ Rectangle {
                     id: chipLabel
                     text: chip.modelData
                     font.family: root.tokens.fontFamily
-                    font.pixelSize: 12
-                    font.weight: Font.Medium
+                    font.pixelSize: root.tokens.fontSizeControl
+                    font.weight: Font.Normal
                     color: chip.on ? root.tokens.textPrimary : root.tokens.textSecondary
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter

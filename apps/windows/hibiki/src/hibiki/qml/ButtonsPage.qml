@@ -1067,7 +1067,7 @@ Item {
                         kind: bodyKind
                         Layout.alignment: Qt.AlignTop
                         text: qsTr("WinUHid 虚拟键盘")
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Normal
                     }
                     Rectangle {
                         id: recommendedBadge
@@ -1179,7 +1179,7 @@ Item {
                         tokens: root.tokens
                         kind: bodyKind
                         text: qsTr("Interception 键盘过滤驱动")
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Normal
                     }
                     UiLabel {
                         objectName: "driverManagerInterceptionState"
@@ -1356,8 +1356,7 @@ Item {
                 color: tokens.textPrimary
                 font.family: tokens.fontFamily
                 font.pixelSize: tokens.fontSizeControl
-                font.weight: index === editorCombo.currentIndex
-                    ? Font.DemiBold : Font.Normal
+                font.weight: Font.Normal
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
             }
@@ -1390,7 +1389,7 @@ Item {
                     color: tokens.textSecondary
                     font.family: tokens.fontFamily
                     font.pixelSize: tokens.fontSizeTiny
-                    font.weight: Font.Medium
+                    font.weight: Font.Normal
                     verticalAlignment: Text.AlignVCenter
                     elide: Text.ElideRight
                 }
@@ -1492,8 +1491,7 @@ Item {
                     ? tokens.disabledText : tokens.textPrimary
                 font.family: tokens.fontFamily
                 font.pixelSize: tokens.fontSizeControl
-                font.weight: index === injectCombo.currentIndex
-                    ? Font.DemiBold : Font.Normal
+                font.weight: Font.Normal
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
             }
@@ -1592,7 +1590,7 @@ Item {
                 kind: sectionTitleKind
                 text: actionEditor.headerText
                 font.pixelSize: tokens.fontSizeTitle
-                font.weight: Font.Medium
+                font.weight: Font.Normal
             }
 
             DialogCloseButton {
@@ -2331,7 +2329,7 @@ Item {
                                     kind: bodyKind
                                     Layout.fillWidth: true
                                     text: qsTr(actionSection.sectionTitle)
-                                    font.weight: Font.Medium
+                                    font.weight: Font.Normal
                                 }
                                 DropDownIndicator {
                                     Layout.alignment: Qt.AlignVCenter
@@ -2382,7 +2380,7 @@ Item {
                                         readonly property bool current:
                                             actionEditor.isCurrentOption(modelData)
                                         Layout.fillWidth: true
-                                        Layout.preferredHeight: 28
+                                        Layout.preferredHeight: 32
                                         hoverEnabled: true
                                         Accessible.name: qsTr(SettingsController.formatActionText(modelData))
                                         onClicked: actionEditor.applyOptionToActiveTrigger(
@@ -2396,13 +2394,14 @@ Item {
                                             elide: Text.ElideRight
                                             verticalAlignment: Text.AlignVCenter
                                             text: qsTr(SettingsController.formatActionText(modelData))
-                                            font.weight: parent.current
-                                                ? Font.DemiBold : Font.Normal
+                                            color: parent.current ? root.tokens.accent : root.tokens.textPrimary
+                                            font.weight: Font.Normal
                                         }
                                         background: Rectangle {
                                             radius: 6
-                                            color: parent.hovered
-                                                ? root.tokens.buttonHover : "transparent"
+                                            color: parent.current
+                                                ? root.tokens.accentSoft
+                                                : (parent.hovered ? root.tokens.buttonHover : "transparent")
                                         }
                                     }
                                 }
@@ -2455,7 +2454,7 @@ Item {
                     kind: bodyKind
                     text: qsTr("注入方式")
                     font.pixelSize: tokens.fontSizeControl
-                    font.weight: Font.Medium
+                    font.weight: Font.Normal
                     verticalAlignment: Text.AlignVCenter
                 }
                 InjectModeCombo {
@@ -2616,19 +2615,24 @@ Item {
                         text: qsTr("按键映射")
                         font.family: tokens.fontFamilyDisplay
                         font.pixelSize: tokens.fontSizePageTitle
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Normal
                         color: tokens.textPrimary
-                        Layout.alignment: Qt.AlignBaseline
+                        Layout.alignment: Qt.AlignVCenter
+                        HoverHandler { id: mappingTitleHover }
+                    }
+                    InfoBubbleBadge {
+                        objectName: "mappingPageSubtitleBubble"
+                        tokens: root.tokens
+                        text: qsTr("为每个按键设置动作")
+                        externalHovered: mappingTitleHover.hovered
+                        Layout.alignment: Qt.AlignVCenter
                     }
                     Label {
                         objectName: "mappingPageSubtitle"
+                        visible: false
                         text: qsTr("为每个按键设置动作")
-                        font.family: tokens.fontFamily
-                        font.pixelSize: tokens.fontSizeBody
-                        color: tokens.textTertiary
-                        Layout.alignment: Qt.AlignBaseline
-                        Layout.fillWidth: true
                     }
+                    Item { Layout.fillWidth: true }
 
                     MappingAppsBar {
                         id: mappingAppsBar
@@ -3358,7 +3362,7 @@ Item {
                             || SettingsController.interceptionDriverInstalled
                             ? qsTr("已安装") : qsTr("未安装")
                         font.pixelSize: tokens.fontSizeControl
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Normal
                         color: tokens.textSecondary
                         verticalAlignment: Text.AlignVCenter
                     }
