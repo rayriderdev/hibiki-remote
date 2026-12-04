@@ -583,6 +583,24 @@ def default_config() -> Dict[str, Any]:
         "voice_edit_last_enabled": True,
         # 離線語音引擎外掛開關（Lite 可攜版下載外掛升級為完整版時使用）。
         "offline_asr_addon_enabled": True,
+        # 電視字幕模式設定（無游標或總是顯示時，在螢幕底部／中央／頂部顯示大字字幕）。
+        "subtitle_settings": {
+            "enabled": False,
+            "trigger_mode": "auto_no_cursor",
+            "position": "bottom",
+            "margin_px": 56,
+            "font_size": 42,
+            "font_family": "WDXL Lubrifont TC",
+            "text_color": "#FFFFFF",
+            "box_enabled": True,
+            "box_color": "#000000",
+            "box_opacity": 72,
+            "shadow_enabled": True,
+            "outline_enabled": True,
+            "outline_color": "#000000",
+            "outline_width": 3,
+            "duration_ms": 6000,
+        },
         # 雲端 AI 語音打字設定（API 金鑰另存於本機加密密鑰檔，不寫入 config.json）。
         "cloud_asr_provider": "gemini",
         "cloud_asr_model": "",
@@ -1821,7 +1839,7 @@ def _normalize_desktop_behavior(config: Dict[str, Any]) -> None:
         close_behavior = CLOSE_BEHAVIOR_HIDE_TO_TRAY
     config["close_behavior"] = close_behavior
 
-    from . import cloud_asr, i18n, text_injector_windows
+    from . import cloud_asr, i18n, subtitle_overlay_windows, text_injector_windows
 
     config["ui_language"] = i18n.normalize_locale(config.get("ui_language"))
     config["asr_output_script"] = cloud_asr.normalize_output_script(
@@ -1838,6 +1856,9 @@ def _normalize_desktop_behavior(config: Dict[str, Any]) -> None:
     )
     config["offline_asr_addon_enabled"] = bool(
         config.get("offline_asr_addon_enabled", True)
+    )
+    config["subtitle_settings"] = subtitle_overlay_windows.normalize_subtitle_settings(
+        config.get("subtitle_settings")
     )
     config["cloud_asr_provider"] = cloud_asr.normalize_provider(
         config.get("cloud_asr_provider")
@@ -1891,6 +1912,14 @@ def voice_edit_last_enabled(config_data: Dict[str, Any]) -> bool:
 
 def offline_asr_addon_enabled(config_data: Dict[str, Any]) -> bool:
     return bool(config_data.get("offline_asr_addon_enabled", True))
+
+
+def subtitle_settings(config_data: Dict[str, Any]) -> Dict[str, Any]:
+    from . import subtitle_overlay_windows
+
+    return subtitle_overlay_windows.normalize_subtitle_settings(
+        config_data.get("subtitle_settings")
+    )
 
 
 def cloud_asr_provider(config_data: Dict[str, Any]) -> str:

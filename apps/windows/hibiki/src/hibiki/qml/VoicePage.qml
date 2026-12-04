@@ -1444,6 +1444,425 @@ Item {
         }
     }
 
+    // 電視風格語音字幕設定彈窗：支援位置、大小、字型、黑框、陰影、邊線、文字與邊線顏色，以及即時預覽。
+    SettingsDialog {
+        id: subtitleSettingsDialog
+        objectName: "subtitleSettingsDialog"
+        tokens: root.tokens
+        preferredWidth: 560
+        title: qsTr("字幕设置")
+        titleNote: qsTr("自定义电视风格大字字幕的位置、字型、颜色、黑框、阴影与边线")
+        closeButtonObjectName: "closeSubtitleSettingsButton"
+
+        onClosed: SettingsController.hideSubtitlePreview()
+
+        contentItem: ColumnLayout {
+            spacing: root.tokens.spacingMedium
+
+            // ── 即時模擬預覽畫布 ──
+            Rectangle {
+                objectName: "subtitleLivePreviewCanvas"
+                Layout.fillWidth: true
+                implicitHeight: 92
+                radius: root.tokens.cornerRadiusControl
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: "#141024" }
+                    GradientStop { position: 1.0; color: "#271B4A" }
+                }
+                border.width: 1
+                border.color: root.tokens.borderStrong
+                clip: true
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width - 24, previewText.implicitWidth + 28)
+                    height: Math.min(parent.height - 16, previewText.implicitHeight + 16)
+                    radius: 10
+                    color: SettingsController.subtitleBoxEnabled
+                        ? Qt.rgba(0, 0, 0, SettingsController.subtitleBoxOpacity / 100.0)
+                        : "transparent"
+
+                    // 模擬陰影層
+                    Text {
+                        visible: SettingsController.subtitleShadowEnabled
+                        anchors.centerIn: parent
+                        anchors.horizontalCenterOffset: 2
+                        anchors.verticalCenterOffset: 3
+                        text: previewText.text
+                        font.family: previewText.font.family
+                        font.pixelSize: previewText.font.pixelSize
+                        font.weight: Font.Bold
+                        color: "#AA000000"
+                    }
+
+                    Text {
+                        id: previewText
+                        objectName: "subtitlePreviewSampleText"
+                        anchors.centerIn: parent
+                        text: qsTr("HiBiKi AI 电视字幕样式预览")
+                        font.family: SettingsController.subtitleFontFamily
+                        font.pixelSize: Math.max(16, Math.min(34, Math.round(SettingsController.subtitleFontSize * 0.62)))
+                        font.weight: Font.Bold
+                        color: SettingsController.subtitleTextColor
+                        style: SettingsController.subtitleOutlineEnabled ? Text.Outline : Text.Normal
+                        styleColor: SettingsController.subtitleOutlineColor
+                    }
+                }
+            }
+
+            // ── 可捲動偏好設定列表 ──
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 280
+                clip: true
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+                ColumnLayout {
+                    id: subtitlePrefsCol
+                    width: parent.width - 8
+                    spacing: 8
+
+                    InlineSettingsRow {
+                        tokens: root.tokens
+                        Layout.fillWidth: true
+                        titleText: qsTr("触发时机")
+                        descriptionText: qsTr("无游标时自动转为屏幕字幕，或任何时候都同步显示字幕")
+                        showDivider: true
+
+                        ChipGroup {
+                            objectName: "subtitleTriggerModeChips"
+                            tokens: root.tokens
+                            model: [qsTr("无游标时显示"), qsTr("总是显示")]
+                            currentIndex: SettingsController.subtitleTriggerModeIndex
+                            onActivated: function(index) {
+                                SettingsController.setSubtitleTriggerModeIndex(index)
+                            }
+                        }
+                    }
+
+                    InlineSettingsRow {
+                        tokens: root.tokens
+                        Layout.fillWidth: true
+                        titleText: qsTr("字幕位置")
+                        descriptionText: qsTr("距边缘高度：%1 px").arg(SettingsController.subtitleMarginPx)
+                        showDivider: false
+
+                        ChipGroup {
+                            objectName: "subtitlePositionChips"
+                            tokens: root.tokens
+                            model: [qsTr("底部"), qsTr("中央"), qsTr("顶部")]
+                            currentIndex: SettingsController.subtitlePositionIndex
+                            onActivated: function(index) {
+                                SettingsController.setSubtitlePositionIndex(index)
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+                        UiLabel {
+                            tokens: root.tokens
+                            kind: noteKind
+                            text: qsTr("距边缘高度")
+                        }
+                        Slider {
+                            objectName: "subtitleMarginSlider"
+                            Layout.fillWidth: true
+                            from: 0
+                            to: 300
+                            stepSize: 4
+                            value: SettingsController.subtitleMarginPx
+                            onMoved: SettingsController.setSubtitleMarginPx(Math.round(value))
+                        }
+                        UiLabel {
+                            tokens: root.tokens
+                            kind: noteKind
+                            text: SettingsController.subtitleMarginPx + " px"
+                        }
+                    }
+
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.tokens.border }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+                        UiLabel {
+                            tokens: root.tokens
+                            kind: bodyKind
+                            text: qsTr("字体大小")
+                        }
+                        Slider {
+                            objectName: "subtitleFontSizeSlider"
+                            Layout.fillWidth: true
+                            from: 22
+                            to: 76
+                            stepSize: 2
+                            value: SettingsController.subtitleFontSize
+                            onMoved: SettingsController.setSubtitleFontSize(Math.round(value))
+                        }
+                        UiLabel {
+                            tokens: root.tokens
+                            kind: noteKind
+                            text: SettingsController.subtitleFontSize + " px"
+                        }
+                    }
+
+                    InlineSettingsRow {
+                        tokens: root.tokens
+                        Layout.fillWidth: true
+                        titleText: qsTr("字幕字型")
+                        descriptionText: SettingsController.subtitleFontFamily
+                        showDivider: true
+
+                        SelectionComboBox {
+                            objectName: "subtitleFontCombo"
+                            tokens: root.tokens
+                            Layout.preferredWidth: 210
+                            model: SettingsController.subtitleFontOptions
+                            currentIndex: SettingsController.subtitleFontIndex
+                            onActivated: function(index) {
+                                SettingsController.setSubtitleFontIndex(index)
+                            }
+                        }
+                    }
+
+                    InlineSettingsRow {
+                        tokens: root.tokens
+                        Layout.fillWidth: true
+                        titleText: qsTr("黑框背景")
+                        descriptionText: qsTr("透明度：%1%").arg(SettingsController.subtitleBoxOpacity)
+                        showDivider: false
+
+                        CompactSwitch {
+                            id: subtitleBoxSwitch
+                            objectName: "subtitleBoxSwitch"
+                            tokens: root.tokens
+                            Binding {
+                                target: subtitleBoxSwitch
+                                property: "checked"
+                                value: SettingsController.subtitleBoxEnabled
+                                restoreMode: Binding.RestoreNone
+                            }
+                            onToggled: SettingsController.setSubtitleBoxEnabled(checked)
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: SettingsController.subtitleBoxEnabled
+                        spacing: 10
+                        UiLabel {
+                            tokens: root.tokens
+                            kind: noteKind
+                            text: qsTr("黑框不透明度")
+                        }
+                        Slider {
+                            objectName: "subtitleBoxOpacitySlider"
+                            Layout.fillWidth: true
+                            from: 10
+                            to: 95
+                            stepSize: 5
+                            value: SettingsController.subtitleBoxOpacity
+                            onMoved: SettingsController.setSubtitleBoxOpacity(Math.round(value))
+                        }
+                        UiLabel {
+                            tokens: root.tokens
+                            kind: noteKind
+                            text: SettingsController.subtitleBoxOpacity + "%"
+                        }
+                    }
+
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.tokens.border }
+
+                    InlineSettingsRow {
+                        tokens: root.tokens
+                        Layout.fillWidth: true
+                        titleText: qsTr("文字阴影")
+                        descriptionText: qsTr("在字幕下方加入柔和立体阴影")
+                        showDivider: true
+
+                        CompactSwitch {
+                            id: subtitleShadowSwitch
+                            objectName: "subtitleShadowSwitch"
+                            tokens: root.tokens
+                            Binding {
+                                target: subtitleShadowSwitch
+                                property: "checked"
+                                value: SettingsController.subtitleShadowEnabled
+                                restoreMode: Binding.RestoreNone
+                            }
+                            onToggled: SettingsController.setSubtitleShadowEnabled(checked)
+                        }
+                    }
+
+                    InlineSettingsRow {
+                        tokens: root.tokens
+                        Layout.fillWidth: true
+                        titleText: qsTr("文字边线（描边）")
+                        descriptionText: qsTr("粗细：%1 px").arg(SettingsController.subtitleOutlineWidth)
+                        showDivider: false
+
+                        CompactSwitch {
+                            id: subtitleOutlineSwitch
+                            objectName: "subtitleOutlineSwitch"
+                            tokens: root.tokens
+                            Binding {
+                                target: subtitleOutlineSwitch
+                                property: "checked"
+                                value: SettingsController.subtitleOutlineEnabled
+                                restoreMode: Binding.RestoreNone
+                            }
+                            onToggled: SettingsController.setSubtitleOutlineEnabled(checked)
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: SettingsController.subtitleOutlineEnabled
+                        spacing: 10
+                        UiLabel {
+                            tokens: root.tokens
+                            kind: noteKind
+                            text: qsTr("边线粗细")
+                        }
+                        Slider {
+                            objectName: "subtitleOutlineWidthSlider"
+                            Layout.fillWidth: true
+                            from: 1
+                            to: 6
+                            stepSize: 1
+                            value: SettingsController.subtitleOutlineWidth
+                            onMoved: SettingsController.setSubtitleOutlineWidth(Math.round(value))
+                        }
+                        UiLabel {
+                            tokens: root.tokens
+                            kind: noteKind
+                            text: SettingsController.subtitleOutlineWidth + " px"
+                        }
+                    }
+
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.tokens.border }
+
+                    // 字幕文字顏色色票
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        UiLabel {
+                            tokens: root.tokens
+                            kind: bodyKind
+                            text: qsTr("字幕颜色")
+                        }
+                        Item { Layout.fillWidth: true }
+                        Repeater {
+                            model: ["#FFFFFF", "#FDE047", "#38BDF8", "#4ADE80", "#F472B6", "#E9D5FF"]
+                            delegate: Rectangle {
+                                required property string modelData
+                                width: 24
+                                height: 24
+                                radius: 12
+                                color: modelData
+                                border.width: SettingsController.subtitleTextColor.toUpperCase() === modelData ? 3 : 1
+                                border.color: SettingsController.subtitleTextColor.toUpperCase() === modelData
+                                    ? root.tokens.accent : root.tokens.borderStrong
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: SettingsController.setSubtitleTextColor(modelData)
+                                }
+                            }
+                        }
+                    }
+
+                    // 邊線顏色色票
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: SettingsController.subtitleOutlineEnabled
+                        spacing: 8
+                        UiLabel {
+                            tokens: root.tokens
+                            kind: bodyKind
+                            text: qsTr("边线颜色")
+                        }
+                        Item { Layout.fillWidth: true }
+                        Repeater {
+                            model: ["#000000", "#1E1B4B", "#581C87", "#7F1D1D", "#0F172A", "#FFFFFF"]
+                            delegate: Rectangle {
+                                required property string modelData
+                                width: 24
+                                height: 24
+                                radius: 12
+                                color: modelData
+                                border.width: SettingsController.subtitleOutlineColor.toUpperCase() === modelData ? 3 : 1
+                                border.color: SettingsController.subtitleOutlineColor.toUpperCase() === modelData
+                                    ? root.tokens.accent : root.tokens.borderStrong
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: SettingsController.setSubtitleOutlineColor(modelData)
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.tokens.border }
+
+                    InlineSettingsRow {
+                        tokens: root.tokens
+                        Layout.fillWidth: true
+                        titleText: qsTr("显示时长")
+                        descriptionText: qsTr("字幕在屏幕上保留的时间")
+                        showDivider: false
+
+                        ChipGroup {
+                            objectName: "subtitleDurationChips"
+                            tokens: root.tokens
+                            readonly property var values: [4000, 6000, 10000, 0]
+                            model: ["4s", "6s", "10s", qsTr("常驻")]
+                            currentIndex: {
+                                const idx = values.indexOf(SettingsController.subtitleDurationMs)
+                                return idx >= 0 ? idx : 1
+                            }
+                            onActivated: function(index) {
+                                if (index >= 0 && index < values.length)
+                                    SettingsController.setSubtitleDurationMs(values[index])
+                            }
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: root.tokens.spacingSmall
+
+                CompactButton {
+                    objectName: "previewSubtitleScreenButton"
+                    tokens: root.tokens
+                    text: qsTr("屏幕实景预览")
+                    onClicked: SettingsController.previewSubtitleOnScreen()
+                }
+
+                CompactButton {
+                    objectName: "resetSubtitleSettingsButton"
+                    tokens: root.tokens
+                    flat: true
+                    text: qsTr("恢复默认")
+                    onClicked: SettingsController.resetSubtitleSettings()
+                }
+
+                Item { Layout.fillWidth: true }
+
+                CompactButton {
+                    objectName: "doneSubtitleSettingsButton"
+                    tokens: root.tokens
+                    text: qsTr("完成")
+                    onClicked: subtitleSettingsDialog.close()
+                }
+            }
+        }
+    }
+
     // 語種輸出切換順序與啟用清單設定彈窗
     SettingsDialog {
         id: asrOutputCycleDialog
@@ -2794,7 +3213,7 @@ Item {
                     tokens: root.tokens
                     titleText: qsTr("连按语音键修改上一句")
                     descriptionText: qsTr("短按后长按或连按两下语音键进入修正；也可在「按键」页将静音键等任意键设为「语音修改上一句」")
-                    showDivider: false
+                    showDivider: true
 
                     CompactSwitch {
                         id: voiceEditLastSwitch
@@ -2809,6 +3228,42 @@ Item {
                         enabled: !root.configurationWriteBusy
                         Accessible.name: qsTr("连按语音键修改上一句")
                         onToggled: SettingsController.setVoiceEditLastEnabled(checked)
+                    }
+                }
+
+                InlineSettingsRow {
+                    objectName: "subtitleSummaryRow"
+                    tokens: root.tokens
+                    titleText: qsTr("打开字幕")
+                    descriptionText: qsTr("无游标输入时在屏幕底部以电视大字显示刚说出的语音内容（可于「按键」页绑定快捷键开关）")
+                    showDivider: false
+
+                    RowLayout {
+                        spacing: root.tokens.spacingSmall
+
+                        CompactButton {
+                            objectName: "openSubtitleSettingsButton"
+                            tokens: root.tokens
+                            flat: true
+                            text: qsTr("字幕设置…")
+                            enabled: !root.configurationWriteBusy
+                            onClicked: subtitleSettingsDialog.open()
+                        }
+
+                        CompactSwitch {
+                            id: subtitleEnabledSwitch
+                            objectName: "subtitleEnabledSwitch"
+                            tokens: root.tokens
+                            Binding {
+                                target: subtitleEnabledSwitch
+                                property: "checked"
+                                value: SettingsController.subtitleEnabled
+                                restoreMode: Binding.RestoreNone
+                            }
+                            enabled: !root.configurationWriteBusy
+                            Accessible.name: qsTr("打开字幕")
+                            onToggled: SettingsController.setSubtitleEnabled(checked)
+                        }
                     }
                 }
             }

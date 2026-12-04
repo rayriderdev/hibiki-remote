@@ -205,6 +205,9 @@ _VOICE_EDIT_LAST_LABEL = settings_ui._REFERENCE_ACTION_LABELS[
 _VOICE_OUTPUT_LANGUAGE_CYCLE_LABEL = settings_ui._REFERENCE_ACTION_LABELS[
     key_mapping.ActionKind.VOICE_OUTPUT_LANGUAGE_CYCLE
 ]
+_VOICE_SUBTITLE_TOGGLE_LABEL = settings_ui._REFERENCE_ACTION_LABELS[
+    key_mapping.ActionKind.VOICE_SUBTITLE_TOGGLE
+]
 
 
 def _with_openmexia_options(options: List[str]) -> List[str]:
@@ -941,6 +944,14 @@ def run_settings_window(
     # fallback, not native WinUI3) on non-Windows hosts too, which is what
     # this candidate's offscreen render/screenshot step below relies on.
     QQuickStyle.setStyle("FluentWinUI3")
+
+    if (
+        sys.platform == "win32"
+        and os.environ.get("QT_QPA_PLATFORM", "").strip().lower() != "offscreen"
+        and not os.environ.get("QT_SCALE_FACTOR", "").strip()
+    ):
+        # 預設整體介面等比放大至 133%，讓 WD-XL Lubrifont 與各頁面文字、控制項更清晰易讀。
+        os.environ["QT_SCALE_FACTOR"] = "1.33"
 
     if (
         sys.platform == "win32"

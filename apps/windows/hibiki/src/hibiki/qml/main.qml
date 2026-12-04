@@ -1180,7 +1180,7 @@ ApplicationWindow {
                 width: parent.width
                 height: window.titleBarHeight
 
-                // 品牌字標（Hibiki AI輸入外掛）
+                // 品牌字標（HiBiKi AI）
                 HibikiWordmark {
                     objectName: "titleWordmark"
                     tokens: window.tokens
@@ -1189,7 +1189,7 @@ ApplicationWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     markHeight: 11.5
                     color: window.tokens.textPrimary
-                    Accessible.name: qsTr("Hibiki AI输入外挂")
+                    Accessible.name: "HiBiKi AI"
                 }
 
                 MouseArea {

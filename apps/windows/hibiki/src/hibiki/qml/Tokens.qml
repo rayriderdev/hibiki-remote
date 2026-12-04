@@ -99,14 +99,14 @@ QtObject {
         ? "WDXL Lubrifont TC"
         : (hasSegoeVariableDisplay ? "Segoe UI Variable Display" : fontFamily)
     property string fontFamilyMono: "Cascadia Mono"
-    property real fontSizeTiny: 10
-    property real fontSizeMapGesture: 10
-    property real fontSizeSmall: 11
-    property real fontSizeMappingKey: 12
-    property real fontSizeControl: 12
-    property int fontSizeBody: 13
-    property int fontSizeSection: 14
-    property int fontSizeTitle: 15
+    property real fontSizeTiny: 11
+    property real fontSizeMapGesture: 11
+    property real fontSizeSmall: 12
+    property real fontSizeMappingKey: 13
+    property real fontSizeControl: 13
+    property int fontSizeBody: 14
+    property int fontSizeSection: 15
+    property int fontSizeTitle: 16
     property int fontSizePageTitle: 28
     property int fontSizeHeroTitle: 24
 

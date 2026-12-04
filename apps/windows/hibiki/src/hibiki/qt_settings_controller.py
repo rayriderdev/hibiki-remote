@@ -29,6 +29,7 @@ from . import key_mapping
 from . import keyboard_macro
 from . import local_asr
 from . import offline_asr_addon
+from . import subtitle_overlay_windows
 from . import local_microphone_windows
 from . import log_export
 from . import logging_setup
@@ -108,6 +109,7 @@ from .qt_settings_app import (
     _VOICE_EDIT_LAST_LABEL,
     _VOICE_MODE_CYCLE_LABEL,
     _VOICE_OUTPUT_LANGUAGE_CYCLE_LABEL,
+    _VOICE_SUBTITLE_TOGGLE_LABEL,
     _driver_action_active_event,
     _vb_cable_test_active_event,
     _with_openmexia_options,
@@ -283,6 +285,7 @@ class SettingsController(QObject):
     offlineAsrAddonChanged = Signal()
     _offlineAsrAddonProgressReady = Signal(object)
     _offlineAsrAddonInstallReady = Signal(object)
+    subtitleSettingsChanged = Signal()
     uiLanguageChanged = Signal()
     directAsrSettingsChanged = Signal()
     keyboardMacrosChanged = Signal()
@@ -613,6 +616,7 @@ class SettingsController(QObject):
         self._offlineAsrAddonInstallReady.connect(
             self._on_offline_asr_addon_install_ready
         )
+        self._subtitle_preview_overlay = None
         self._settings_dirty = bool(self._removed_voice_bindings) and not self.configurationReadOnly
         self._mapping_dirty = bool(self._removed_voice_bindings) and not self.configurationReadOnly
         self._settings_revision = 0
@@ -3850,6 +3854,7 @@ class SettingsController(QObject):
             settings_ui.is_voice_mode_cycle_display(text)
             or settings_ui.is_voice_edit_last_display(text)
             or settings_ui.is_voice_output_language_cycle_display(text)
+            or settings_ui.is_voice_subtitle_toggle_display(text)
             or settings_ui.is_text_selection_toggle_display(text)
         )
 
@@ -4805,6 +4810,190 @@ class SettingsController(QObject):
         self._set_status_message(
             i18n.t("已卸载离线语音引擎插件。"), self._VOICE_PAGE_INDEX
         )
+
+    # -- TV Subtitle Overlay Preferences ----------------------------------
+
+    def _subtitle_cfg(self) -> Dict[str, Any]:
+        return config.subtitle_settings(self._config)
+
+    def _save_subtitle_fields(self, updates: Dict[str, Any]) -> bool:
+        merged = dict(self._subtitle_cfg())
+        merged.update(updates)
+        normalized = subtitle_overlay_windows.normalize_subtitle_settings(merged)
+        if self._persist_voice_config_fields({"subtitle_settings": normalized}):
+            self.subtitleSettingsChanged.emit()
+            return True
+        return False
+
+    subtitleEnabled = Property(
+        bool, lambda self: bool(self._subtitle_cfg()["enabled"]), notify=subtitleSettingsChanged
+    )
+    subtitleTriggerModeIndex = Property(
+        int,
+        lambda self: (
+            1
+            if self._subtitle_cfg()["trigger_mode"]
+            == subtitle_overlay_windows.SUBTITLE_TRIGGER_ALWAYS
+            else 0
+        ),
+        notify=subtitleSettingsChanged,
+    )
+    subtitlePositionIndex = Property(
+        int,
+        lambda self: (
+            subtitle_overlay_windows.VALID_SUBTITLE_POSITIONS.index(
+                self._subtitle_cfg()["position"]
+            )
+            if self._subtitle_cfg()["position"]
+            in subtitle_overlay_windows.VALID_SUBTITLE_POSITIONS
+            else 0
+        ),
+        notify=subtitleSettingsChanged,
+    )
+    subtitleMarginPx = Property(
+        int, lambda self: int(self._subtitle_cfg()["margin_px"]), notify=subtitleSettingsChanged
+    )
+    subtitleFontSize = Property(
+        int, lambda self: int(self._subtitle_cfg()["font_size"]), notify=subtitleSettingsChanged
+    )
+    subtitleFontFamily = Property(
+        str, lambda self: str(self._subtitle_cfg()["font_family"]), notify=subtitleSettingsChanged
+    )
+    subtitleFontOptions = Property(
+        list, lambda self: list(subtitle_overlay_windows.SUBTITLE_FONT_OPTIONS), constant=True
+    )
+    subtitleFontIndex = Property(
+        int,
+        lambda self: (
+            subtitle_overlay_windows.SUBTITLE_FONT_OPTIONS.index(
+                self._subtitle_cfg()["font_family"]
+            )
+            if self._subtitle_cfg()["font_family"]
+            in subtitle_overlay_windows.SUBTITLE_FONT_OPTIONS
+            else 0
+        ),
+        notify=subtitleSettingsChanged,
+    )
+    subtitleTextColor = Property(
+        str, lambda self: str(self._subtitle_cfg()["text_color"]), notify=subtitleSettingsChanged
+    )
+    subtitleBoxEnabled = Property(
+        bool, lambda self: bool(self._subtitle_cfg()["box_enabled"]), notify=subtitleSettingsChanged
+    )
+    subtitleBoxOpacity = Property(
+        int, lambda self: int(self._subtitle_cfg()["box_opacity"]), notify=subtitleSettingsChanged
+    )
+    subtitleShadowEnabled = Property(
+        bool,
+        lambda self: bool(self._subtitle_cfg()["shadow_enabled"]),
+        notify=subtitleSettingsChanged,
+    )
+    subtitleOutlineEnabled = Property(
+        bool,
+        lambda self: bool(self._subtitle_cfg()["outline_enabled"]),
+        notify=subtitleSettingsChanged,
+    )
+    subtitleOutlineColor = Property(
+        str,
+        lambda self: str(self._subtitle_cfg()["outline_color"]),
+        notify=subtitleSettingsChanged,
+    )
+    subtitleOutlineWidth = Property(
+        int,
+        lambda self: int(self._subtitle_cfg()["outline_width"]),
+        notify=subtitleSettingsChanged,
+    )
+    subtitleDurationMs = Property(
+        int,
+        lambda self: int(self._subtitle_cfg()["duration_ms"]),
+        notify=subtitleSettingsChanged,
+    )
+
+    @Slot(bool)
+    def setSubtitleEnabled(self, enabled: bool) -> None:
+        self._save_subtitle_fields({"enabled": bool(enabled)})
+
+    @Slot(int)
+    def setSubtitleTriggerModeIndex(self, index: int) -> None:
+        modes = subtitle_overlay_windows.VALID_SUBTITLE_TRIGGER_MODES
+        idx = int(index)
+        if 0 <= idx < len(modes):
+            self._save_subtitle_fields({"trigger_mode": modes[idx]})
+
+    @Slot(int)
+    def setSubtitlePositionIndex(self, index: int) -> None:
+        positions = subtitle_overlay_windows.VALID_SUBTITLE_POSITIONS
+        idx = int(index)
+        if 0 <= idx < len(positions):
+            self._save_subtitle_fields({"position": positions[idx]})
+
+    @Slot(int)
+    def setSubtitleMarginPx(self, px: int) -> None:
+        self._save_subtitle_fields({"margin_px": int(px)})
+
+    @Slot(int)
+    def setSubtitleFontSize(self, size: int) -> None:
+        self._save_subtitle_fields({"font_size": int(size)})
+
+    @Slot(int)
+    def setSubtitleFontIndex(self, index: int) -> None:
+        fonts = subtitle_overlay_windows.SUBTITLE_FONT_OPTIONS
+        idx = int(index)
+        if 0 <= idx < len(fonts):
+            self._save_subtitle_fields({"font_family": fonts[idx]})
+
+    @Slot(str)
+    def setSubtitleTextColor(self, color: str) -> None:
+        self._save_subtitle_fields({"text_color": str(color)})
+
+    @Slot(bool)
+    def setSubtitleBoxEnabled(self, enabled: bool) -> None:
+        self._save_subtitle_fields({"box_enabled": bool(enabled)})
+
+    @Slot(int)
+    def setSubtitleBoxOpacity(self, opacity: int) -> None:
+        self._save_subtitle_fields({"box_opacity": int(opacity)})
+
+    @Slot(bool)
+    def setSubtitleShadowEnabled(self, enabled: bool) -> None:
+        self._save_subtitle_fields({"shadow_enabled": bool(enabled)})
+
+    @Slot(bool)
+    def setSubtitleOutlineEnabled(self, enabled: bool) -> None:
+        self._save_subtitle_fields({"outline_enabled": bool(enabled)})
+
+    @Slot(str)
+    def setSubtitleOutlineColor(self, color: str) -> None:
+        self._save_subtitle_fields({"outline_color": str(color)})
+
+    @Slot(int)
+    def setSubtitleOutlineWidth(self, width: int) -> None:
+        self._save_subtitle_fields({"outline_width": int(width)})
+
+    @Slot(int)
+    def setSubtitleDurationMs(self, duration_ms: int) -> None:
+        self._save_subtitle_fields({"duration_ms": int(duration_ms)})
+
+    @Slot()
+    def resetSubtitleSettings(self) -> None:
+        defaults = subtitle_overlay_windows.default_subtitle_settings()
+        defaults["enabled"] = bool(self._subtitle_cfg().get("enabled", False))
+        if self._persist_voice_config_fields({"subtitle_settings": defaults}):
+            self.subtitleSettingsChanged.emit()
+
+    @Slot()
+    def previewSubtitleOnScreen(self) -> None:
+        if self._subtitle_preview_overlay is None:
+            self._subtitle_preview_overlay = subtitle_overlay_windows.SubtitleOverlay()
+        sample = i18n.t("HiBiKi AI 字幕预览：没有游标输入时，语音内容会像电视字幕一样显示在这里！")
+        preview_cfg = dict(self._subtitle_cfg())
+        preview_cfg["duration_ms"] = max(3500, int(preview_cfg.get("duration_ms") or 5000))
+        self._subtitle_preview_overlay.show(sample, preview_cfg)
+
+    @Slot()
+    def hideSubtitlePreview(self) -> None:
+        if self._subtitle_preview_overlay is not None:
+            self._subtitle_preview_overlay.hide()
 
     # -- 直出語音打字（本機離線／雲端 AI 繁體中文） ----------------------
 
@@ -6987,6 +7176,7 @@ class SettingsController(QObject):
                     _VOICE_MODE_CYCLE_LABEL,
                     _VOICE_EDIT_LAST_LABEL,
                     _VOICE_OUTPUT_LANGUAGE_CYCLE_LABEL,
+                    _VOICE_SUBTITLE_TOGGLE_LABEL,
                 }
             ]
         voice_options = self._voice_action_displays(button_id == "mic")

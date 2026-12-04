@@ -797,10 +797,26 @@ class VoiceCaptureMixin:
             return i18n.t(f"修正待命｜请按住语音键说修改指令（原句：{preview}）")
         return i18n.t("修正待命｜请按住语音键说修改指令")
 
+    def _show_subtitle(self, text: str) -> None:
+        """Display ``text`` on the TV-style floating subtitle overlay."""
+
+        overlay = getattr(self, "_subtitle_overlay", None)
+        if overlay is None:
+            return
+        try:
+            overlay.show(text, config.subtitle_settings(self._config))
+        except BaseException as exc:  # noqa: BLE001 - subtitle is best effort
+            self._logger.warning(
+                "subtitle overlay show failed: error_type=%s",
+                type(exc).__name__,
+            )
+
     def _on_direct_asr_result(
         self, text: str, error: Optional[str], *, slot: Optional[int] = None
     ) -> None:
-        """直出語音辨識回呼：將辨識結果直接輸入到目前前景視窗。"""
+        """直出語音辨識回呼：依設定輸入前景視窗，或在開啟字幕／無游標時顯示電視風格大字字幕。"""
+
+        from . import subtitle_overlay_windows
 
         if error:
             self._logger.warning("direct asr failed: %s", error)
@@ -810,6 +826,34 @@ class VoiceCaptureMixin:
         if not value:
             self._logger.info("direct asr returned no text")
             return
+
+        sub_cfg = config.subtitle_settings(self._config)
+        sub_enabled = bool(sub_cfg.get("enabled", False))
+        sub_trigger = str(
+            sub_cfg.get("trigger_mode", subtitle_overlay_windows.SUBTITLE_TRIGGER_AUTO_NO_CURSOR)
+        )
+        has_cursor = True
+        if sub_enabled:
+            has_cursor = subtitle_overlay_windows.has_active_text_cursor()
+
+        # 1. 無游標且開啟字幕 → 不對非編輯視窗亂送按鍵，直接於螢幕顯示電視大字字幕！
+        if sub_enabled and not has_cursor:
+            self._show_subtitle(value)
+            with self._voice_shortcut.lock:
+                self._last_direct_asr_text = value
+                self._last_direct_asr_at = time.monotonic()
+                if slot is not None:
+                    self._last_direct_asr_slot = int(slot)
+            self._logger.info(
+                "direct asr shown as TV subtitle (no active cursor): chars=%s",
+                len(value),
+            )
+            return
+
+        # 2. 有游標且設定「總是顯示字幕」→ 同時顯示電視字幕並正常打字。
+        if sub_enabled and sub_trigger == subtitle_overlay_windows.SUBTITLE_TRIGGER_ALWAYS:
+            self._show_subtitle(value)
+
         mode = config.direct_text_input_mode(self._config)
         try:
             delivered = text_injector_windows.inject_text(value, mode=mode)
@@ -825,6 +869,14 @@ class VoiceCaptureMixin:
                     self._last_direct_asr_at = time.monotonic()
                     if slot is not None:
                         self._last_direct_asr_slot = int(slot)
+            elif sub_enabled:
+                # 游標實際無法送字時優雅回退為螢幕字幕，不漏掉剛才說的話。
+                self._show_subtitle(value)
+                with self._voice_shortcut.lock:
+                    self._last_direct_asr_text = value
+                    self._last_direct_asr_at = time.monotonic()
+                    if slot is not None:
+                        self._last_direct_asr_slot = int(slot)
             else:
                 self._show_direct_asr_notice(
                     i18n.t("语音已识别，但无法输入到当前窗口（请确认游标位置或切换为剪贴板粘贴）")
@@ -835,7 +887,10 @@ class VoiceCaptureMixin:
                 mode,
                 type(exc).__name__,
             )
-            self._show_direct_asr_notice(i18n.t("语音已识别，但文字输出失败"))
+            if sub_enabled:
+                self._show_subtitle(value)
+            else:
+                self._show_direct_asr_notice(i18n.t("语音已识别，但文字输出失败"))
 
     def _on_direct_asr_edit_result(
         self,

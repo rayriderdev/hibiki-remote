@@ -766,6 +766,23 @@ assert first_run_loader is not None and first_run_loader.property("item") is not
 first_run_page = first_run_loader.property("item")
 assert first_run_page.findChild(QObject, "firstRunApiGuideCard") is not None
 
+# Verify subtitle controller API & VoicePage subtitle controls
+assert controller.subtitleEnabled is False
+controller.setSubtitleEnabled(True)
+assert controller.subtitleEnabled is True
+controller.setSubtitleFontSize(54)
+assert controller.subtitleFontSize == 54
+controller.setSubtitlePositionIndex(2)
+assert controller.subtitlePositionIndex == 2
+controller.setSubtitleOutlineColor("#581C87")
+assert controller.subtitleOutlineColor == "#581C87"
+controller.resetSubtitleSettings()
+assert controller.subtitleFontSize == 42
+controller.setSubtitleEnabled(False)
+assert "开启/关闭字幕" in controller.primaryActionOptionsFor("volume_mute")
+assert "开启/关闭字幕" not in controller.primaryActionOptionsFor("mic")
+assert controller.isVoiceModeCycleText("开启/关闭字幕") is True
+
 for page_name in (
     "DevicePage.qml",
     "ButtonsPage.qml",
@@ -2039,6 +2056,133 @@ class MultilingualOutputAndUiTests(unittest.TestCase):
         self.assertEqual(i18n.t("SendInput（默认）", locale=i18n.LOCALE_JA), "SendInput（既定）")
         self.assertEqual(i18n.t("26-1012 自动保存", locale=i18n.LOCALE_EN), "26-1012 Auto-Save")
         self.assertEqual(i18n.t("26-1012 自动保存", locale=i18n.LOCALE_JA), "26-1012 自動保存")
+
+    def test_tv_subtitle_compositor_and_no_cursor_routing(self) -> None:
+        import threading
+        from unittest import mock
+        from hibiki import (
+            app_button_routing,
+            app_voice_capture,
+            app_voice_config,
+            button_gesture,
+            key_mapping,
+            subtitle_overlay_windows,
+            text_injector_windows,
+        )
+
+        # 1. Compositor renders box + shadow + purple outline + yellow text
+        width, height = 80, 48
+        mask = bytearray(width * height * 4)
+        # Paint a 6x6 text glyph in center (visual rows 21..26, cols 37..42)
+        for row in range(21, 27):
+            base = (height - 1 - row) * width * 4
+            for col in range(37, 43):
+                mask[base + col * 4] = 255
+        style = subtitle_overlay_windows.SubtitleStyle(
+            enabled=True,
+            text_color="#FDE047",
+            box_enabled=True,
+            box_color="#000000",
+            box_opacity=70,
+            shadow_enabled=True,
+            outline_enabled=True,
+            outline_color="#581C87",
+            outline_width=3,
+        )
+        pixels = subtitle_overlay_windows.compose_subtitle_pixels(
+            width, height, bytes(mask), style, scale=1.0
+        )
+        self.assertEqual(len(pixels), width * height * 4)
+        # Center text pixel (row=23, col=39) should be yellow (#FDE047 -> R=253, G=224, B=71)
+        idx_text = ((height - 1 - 23) * width + 39) * 4
+        self.assertEqual(pixels[idx_text + 2], 0xFD)
+        self.assertEqual(pixels[idx_text + 1], 0xE0)
+        self.assertEqual(pixels[idx_text], 0x47)
+        # Outline pixel 2px left of glyph (row=23, col=35) should be purple (#581C87)
+        idx_out = ((height - 1 - 23) * width + 35) * 4
+        self.assertEqual(pixels[idx_out + 2], 0x58)
+        self.assertEqual(pixels[idx_out + 1], 0x1C)
+        self.assertEqual(pixels[idx_out], 0x87)
+        # Corner box pixel (row=10, col=10) should be translucent black (~70% alpha)
+        idx_box = ((height - 1 - 10) * width + 10) * 4
+        self.assertGreater(pixels[idx_box + 3], 150)
+
+        # 2. No-cursor routing shows TV subtitle without injecting keystrokes,
+        # and remote button toggle flips subtitle mode cleanly.
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "config.json"
+            cfg = config.default_config()
+            config.save_config(cfg_path, cfg)
+
+            class _DummyShortcut:
+                def __init__(self) -> None:
+                    self.lock = threading.RLock()
+
+            class _OverlaySpy:
+                def __init__(self) -> None:
+                    self.shown = []
+                    self.hidden = 0
+
+                def show(self, text, style_cfg) -> None:
+                    self.shown.append((text, dict(style_cfg)))
+
+                def hide(self) -> None:
+                    self.hidden += 1
+
+            class _SubHarness(
+                app_button_routing.ButtonRoutingMixin,
+                app_voice_config.VoiceConfigMixin,
+                app_voice_capture.VoiceCaptureMixin,
+            ):
+                def __init__(self) -> None:
+                    self._diagnostic_trace = _DummyTrace()
+                    self._config = config.load_config(cfg_path)
+                    self._config_path = cfg_path
+                    self._config_mtime_ns = 0
+                    self._voice_shortcut = _DummyShortcut()
+                    self._logger = logging.getLogger("test.subtitle")
+                    self._removed_voice_bindings = set()
+                    self._subtitle_overlay = _OverlaySpy()
+                    self._bindings = {
+                        "bindings": {
+                            "volume_mute": key_mapping.ButtonAction(
+                                kind=key_mapping.ActionKind.VOICE_SUBTITLE_TOGGLE
+                            ).to_dict(),
+                        },
+                        "secondary_bindings": {},
+                    }
+                    self.notices = []
+
+                def _release_pending_button_inputs(self) -> bool:
+                    return True
+
+                def _show_direct_asr_notice(self, message: str, **_kwargs) -> None:
+                    self.notices.append(message)
+
+                def _settings_file_mtime_ns(self, path):
+                    return path.stat().st_mtime_ns
+
+            h = _SubHarness()
+            # Toggle subtitle ON via remote button
+            h._on_button_trigger("volume_mute", button_gesture.ButtonTrigger.SINGLE_CLICK)
+            self.assertTrue(config.subtitle_settings(h._config)["enabled"])
+            self.assertIn("已開啟字幕", h.notices[-1])
+
+            injected = []
+            with mock.patch.object(
+                subtitle_overlay_windows, "has_active_text_cursor", return_value=False
+            ), mock.patch.object(
+                text_injector_windows, "inject_text", side_effect=lambda t, **kw: (injected.append(t), True)[1]
+            ):
+                h._on_direct_asr_result("這是一句電視風格語音字幕", None, slot=1)
+            self.assertEqual(injected, [])
+            self.assertEqual(len(h._subtitle_overlay.shown), 1)
+            self.assertEqual(h._subtitle_overlay.shown[0][0], "這是一句電視風格語音字幕")
+
+            # Toggle OFF hides active subtitle
+            h._on_button_trigger("volume_mute", button_gesture.ButtonTrigger.SINGLE_CLICK)
+            self.assertFalse(config.subtitle_settings(h._config)["enabled"])
+            self.assertEqual(h._subtitle_overlay.hidden, 1)
 
 
 if __name__ == "__main__":

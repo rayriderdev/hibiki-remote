@@ -390,6 +390,7 @@ hiddenimports = [
     "hibiki.i18n",
     "hibiki.i18n_catalogs",
     "hibiki.offline_asr_addon",
+    "hibiki.subtitle_overlay_windows",
     "hibiki.zh_tw_converter",
     "hibiki.cloud_asr",
     "hibiki.keyboard_macro",

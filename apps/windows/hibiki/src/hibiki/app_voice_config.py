@@ -659,6 +659,58 @@ class VoiceConfigMixin:
             )
             return next_script
 
+    def _toggle_subtitle_mode_by_button(
+        self, button_id: str, trigger: button_gesture.ButtonTrigger
+    ) -> bool:
+        """Ordinary button mapped to 「開啟／關閉字幕」: toggle TV subtitle overlay."""
+
+        with self._voice_shortcut.lock:
+            current = config.subtitle_settings(self._config)
+            new_enabled = not bool(current.get("enabled", False))
+            updated = dict(current)
+            updated["enabled"] = new_enabled
+            self._config["subtitle_settings"] = updated
+
+            config_path = getattr(self, "_config_path", None)
+            if config_path is not None:
+                try:
+                    disk_cfg = (
+                        config.load_config(config_path)
+                        if config_path.exists()
+                        else dict(self._config)
+                    )
+                    disk_cfg["subtitle_settings"] = updated
+                    config.save_config(config_path, disk_cfg)
+                    mtime_getter = getattr(self, "_settings_file_mtime_ns", None)
+                    if callable(mtime_getter):
+                        self._config_mtime_ns = mtime_getter(config_path)
+                except Exception as exc:  # noqa: BLE001 - best-effort persistence
+                    self._logger.warning(
+                        "failed to persist subtitle toggle: %s", exc
+                    )
+
+            if not new_enabled:
+                overlay = getattr(self, "_subtitle_overlay", None)
+                if overlay is not None:
+                    try:
+                        overlay.hide()
+                    except Exception:  # noqa: BLE001
+                        pass
+
+            self._show_direct_asr_notice(
+                i18n.t("已开启字幕") if new_enabled else i18n.t("已关闭字幕"),
+                duration_ms=1800,
+                theme=config.VOICE_CYCLE_TOAST_DARK,
+                text_color="#FDE047" if new_enabled else "#E5E7EB",
+            )
+            self._logger.info(
+                "subtitle mode toggled by button: enabled=%s button=%s trigger=%s",
+                new_enabled,
+                button_id,
+                trigger.value,
+            )
+            return new_enabled
+
     def _arm_voice_edit_by_button(
         self, button_id: str, trigger: button_gesture.ButtonTrigger
     ) -> None:

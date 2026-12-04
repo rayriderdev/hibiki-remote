@@ -107,6 +107,7 @@ from . import (
     voice_controller,
     voice_gesture,
     voice_interaction_diagnostics_windows,
+    subtitle_overlay_windows,
     voice_mode_toast_windows,
     voice_playback_session_windows,
     vokie_bridge,
@@ -410,6 +411,9 @@ class RC003App(
         # 短按切換模式：目前生效的語音鍵 id，None 表示還沒按過、用第一條。
         self._voice_cycle_slot: Optional[int] = None
         self._voice_mode_toast = voice_mode_toast_windows.VoiceModeToast(
+            logger=self._logger
+        )
+        self._subtitle_overlay = subtitle_overlay_windows.SubtitleOverlay(
             logger=self._logger
         )
         # 其他輸入法沒有回呼，只能盯着頂層視窗：提示氣泡顯示後冒出新視窗就收掉。

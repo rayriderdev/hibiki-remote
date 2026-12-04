@@ -116,6 +116,8 @@ class ActionKind(str, Enum):
     # 觸發「語種輸出切換」：每按一次依使用者設定的語種順序輪流切換輸出語種
     # （預設：繁中 → 簡中 → 英文 → 日文），並即時顯示螢幕氣泡回饋。
     VOICE_OUTPUT_LANGUAGE_CYCLE = "voice_output_language_cycle"
+    # 觸發「開啟／關閉字幕」：快速切換電視風格大字語音字幕開關。
+    VOICE_SUBTITLE_TOGGLE = "voice_subtitle_toggle"
     # 文字選取模式（Shift 鎖定）：單手遙控器按一下開啟，方向鍵自動加上 Shift
     # 並支援按住連續圈選文字，按刪除/Esc/巨集或再按一次自動解除。
     TEXT_SELECTION_TOGGLE = "text_selection_toggle"
