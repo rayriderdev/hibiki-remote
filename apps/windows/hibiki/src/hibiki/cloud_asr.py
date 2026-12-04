@@ -73,13 +73,25 @@ DEFAULT_PROVIDER = PROVIDER_GEMINI
 
 OUTPUT_SCRIPT_ZH_TW = "zh-TW"
 OUTPUT_SCRIPT_ZH_CN = "zh-CN"
+OUTPUT_SCRIPT_EN = "en"
+OUTPUT_SCRIPT_JA = "ja"
 OUTPUT_SCRIPT_RAW = "raw"
 VALID_OUTPUT_SCRIPTS: Tuple[str, ...] = (
     OUTPUT_SCRIPT_ZH_TW,
     OUTPUT_SCRIPT_ZH_CN,
+    OUTPUT_SCRIPT_EN,
+    OUTPUT_SCRIPT_JA,
     OUTPUT_SCRIPT_RAW,
 )
 DEFAULT_OUTPUT_SCRIPT = OUTPUT_SCRIPT_ZH_TW
+
+OUTPUT_SCRIPT_BADGES: Dict[str, str] = {
+    OUTPUT_SCRIPT_ZH_TW: "繁中",
+    OUTPUT_SCRIPT_ZH_CN: "简中",
+    OUTPUT_SCRIPT_EN: "EN",
+    OUTPUT_SCRIPT_JA: "日本語",
+    OUTPUT_SCRIPT_RAW: "原文",
+}
 
 DEFAULT_MODELS: Dict[str, str] = {
     PROVIDER_GEMINI: "gemini-2.5-flash",
@@ -121,13 +133,25 @@ _THINK_BLOCK_RE = re.compile(r"<think>.*?</think>\s*", re.DOTALL | re.IGNORECASE
 _EDIT_EMPTY_MARKER = "<EMPTY>"
 
 _GEMINI_ZH_TW_PROMPT = (
-    "請將這段語音精準轉錄為台灣繁體中文。"
-    "請使用台灣常用詞彙與全形標點符號，保留英文專有名詞與數字，"
-    "只輸出轉錄文字本身，不要加上任何解釋、引號或前綴。"
+    "請聆聽這段語音（不論講的是中文、台語、日文或英文），精準轉錄並直接以自然流暢的台灣繁體中文輸出"
+    "（若語音為外語請直接翻譯為台灣繁體中文）。請使用台灣常用詞彙與全形標點符號，保留專有名詞與數字，"
+    "只輸出最終文字本身，不要加上任何解釋、引號或前綴。"
 )
 _GEMINI_ZH_CN_PROMPT = (
-    "请将这段语音精准转录为简体中文，保留英文专有名词与数字，"
-    "只输出转录文字本身，不要加任何解释、引号或前缀。"
+    "请聆听这段语音（不论讲的是中文、日文或英文），精准转录并直接以自然流畅的简体中文输出"
+    "（若语音为外语请直接翻译为简体中文）。保留专有名词与数字，"
+    "只输出最终文字本身，不要加任何解释、引号或前缀。"
+)
+_GEMINI_EN_PROMPT = (
+    "Listen to this audio (whether spoken in Chinese, Japanese, English, or another language). "
+    "If it is already in English, transcribe it accurately; otherwise translate it directly into "
+    "natural, fluent English with proper punctuation. Output ONLY the final English text without "
+    "any quotes, labels, or commentary."
+)
+_GEMINI_JA_PROMPT = (
+    "この音声を聞き取り（中国語・英語・日本語などどの言語であっても）、"
+    "日本語であれば正確に文字起こしし、他の言語であれば自然で丁寧な日本語に翻訳して出力してください。"
+    "句読点を適切に付け、最終的な日本語テキストのみを出力し、説明・引用符・前置きは一切含めないでください。"
 )
 _GEMINI_RAW_PROMPT = (
     "Transcribe the audio accurately in its original language. "
@@ -138,6 +162,10 @@ _WHISPER_ZH_TW_PROMPT = (
     "以下是台灣繁體中文的語音輸入，請使用繁體中文、台灣常用詞彙與標點符號。"
 )
 _WHISPER_ZH_CN_PROMPT = "以下是简体中文的语音输入，请使用简体中文与常见标点符号。"
+
+_KANA_RE = re.compile(r"[\u3040-\u30ff]")
+_HAN_RE = re.compile(r"[\u4e00-\u9fff]")
+_LATIN_RE = re.compile(r"[A-Za-z]")
 
 
 class CloudAsrError(RuntimeError):
@@ -181,14 +209,51 @@ def normalize_provider(value: object) -> str:
 def normalize_output_script(value: object) -> str:
     if isinstance(value, str):
         cleaned = value.strip()
-        lowered = cleaned.casefold()
-        if lowered in {"zh-tw", "zh_tw", "tw", "hant"}:
+        lowered = cleaned.casefold().replace("_", "-")
+        if lowered in {"zh-tw", "tw", "hant"}:
             return OUTPUT_SCRIPT_ZH_TW
-        if lowered in {"zh-cn", "zh_cn", "cn", "hans"}:
+        if lowered in {"zh-cn", "cn", "hans"}:
             return OUTPUT_SCRIPT_ZH_CN
+        if lowered in {"en", "en-us", "en-gb", "english"}:
+            return OUTPUT_SCRIPT_EN
+        if lowered in {"ja", "ja-jp", "jp", "japanese"}:
+            return OUTPUT_SCRIPT_JA
         if lowered == "raw":
             return OUTPUT_SCRIPT_RAW
     return DEFAULT_OUTPUT_SCRIPT
+
+
+def output_script_badge(value: object) -> str:
+    """Return a short visual badge label for the active voice output language."""
+
+    script = normalize_output_script(value)
+    return OUTPUT_SCRIPT_BADGES.get(script, OUTPUT_SCRIPT_BADGES[DEFAULT_OUTPUT_SCRIPT])
+
+
+def needs_translation(text: str, output_script: str) -> bool:
+    """Return True when ``text`` appears to be in a different language than ``output_script``."""
+
+    cleaned = str(text or "").strip()
+    if not cleaned:
+        return False
+    script = normalize_output_script(output_script)
+    if script == OUTPUT_SCRIPT_RAW:
+        return False
+    has_kana = bool(_KANA_RE.search(cleaned))
+    has_han = bool(_HAN_RE.search(cleaned))
+    has_latin = bool(_LATIN_RE.search(cleaned))
+    if script == OUTPUT_SCRIPT_EN:
+        return has_kana or has_han
+    if script == OUTPUT_SCRIPT_JA:
+        # Japanese speech almost always contains kana; pure Chinese or English needs translation.
+        return not has_kana
+    if script in {OUTPUT_SCRIPT_ZH_TW, OUTPUT_SCRIPT_ZH_CN}:
+        if has_kana:
+            return True
+        if has_latin and not has_han:
+            return True
+        return False
+    return False
 
 
 def pcm_to_wav_bytes(pcm: bytes, *, sample_rate: int = SAMPLE_RATE) -> bytes:
@@ -373,13 +438,14 @@ def _build_multipart_whisper_request(
     script = normalize_output_script(output_script)
     hint_suffix = f" 常用詞彙：{prompt_terms}" if prompt_terms else ""
     if script == OUTPUT_SCRIPT_ZH_TW:
-        _add_field("language", "zh")
+        # Leave ``language`` unset so Whisper auto-detects spoken Chinese,
+        # Japanese, or English; cross-language translation runs afterward when
+        # the transcribed text is not already Chinese.
         _add_field("prompt", _WHISPER_ZH_TW_PROMPT + hint_suffix)
     elif script == OUTPUT_SCRIPT_ZH_CN:
-        _add_field("language", "zh")
         _add_field("prompt", _WHISPER_ZH_CN_PROMPT + hint_suffix)
     elif prompt_terms:
-        _add_field("prompt", f"常用詞彙：{prompt_terms}")
+        _add_field("prompt", f"Vocabulary hints: {prompt_terms}")
 
     parts.append(
         f"--{boundary}\r\n"
@@ -399,10 +465,14 @@ def _build_gemini_payload(
         prompt = _GEMINI_ZH_TW_PROMPT
     elif script == OUTPUT_SCRIPT_ZH_CN:
         prompt = _GEMINI_ZH_CN_PROMPT
+    elif script == OUTPUT_SCRIPT_EN:
+        prompt = _GEMINI_EN_PROMPT
+    elif script == OUTPUT_SCRIPT_JA:
+        prompt = _GEMINI_JA_PROMPT
     else:
         prompt = _GEMINI_RAW_PROMPT
     if prompt_terms:
-        prompt = f"{prompt}\n請特別優先正確拼寫以下常用詞彙與專有名詞：{prompt_terms}。"
+        prompt = f"{prompt}\nPreferred terminology / proper nouns: {prompt_terms}."
     payload = {
         "contents": [
             {
@@ -557,6 +627,19 @@ def transcribe_pcm(
         if provider == PROVIDER_GEMINI
         else str(doc.get("text", "")).strip()
     )
+    if (
+        raw_text
+        and provider != PROVIDER_GEMINI
+        and needs_translation(raw_text, settings.output_script)
+    ):
+        translated = _translate_text_via_chat_api(
+            raw_text,
+            settings,
+            timeout=timeout,
+            _opener=_opener,
+        )
+        if translated:
+            raw_text = translated
     text = postprocess_text(raw_text, settings.output_script)
     if settings.dictionary_entries:
         text = voice_dictionary.apply_replacements(text, settings.dictionary_entries)
@@ -581,6 +664,10 @@ def _build_gemini_edit_payload(
     script = normalize_output_script(output_script)
     if script == OUTPUT_SCRIPT_ZH_CN:
         script_rule = "请使用简体中文输出修改后的完整句子。"
+    elif script == OUTPUT_SCRIPT_EN:
+        script_rule = "Output the revised complete sentence in natural English."
+    elif script == OUTPUT_SCRIPT_JA:
+        script_rule = "修正後の全文を自然な日本語で出力してください。"
     elif script == OUTPUT_SCRIPT_RAW:
         script_rule = "Preserve the original language and script of the sentence."
     else:
@@ -703,6 +790,125 @@ def _discover_chat_model(
     return candidates[0]
 
 
+def _translate_text_via_chat_api(
+    source_text: str,
+    settings: CloudAsrSettings,
+    *,
+    timeout: float = REQUEST_TIMEOUT_SECONDS,
+    _opener: Optional[Callable[[urllib.request.Request, float], bytes]] = None,
+) -> str:
+    """Translate transcribed text into ``settings.output_script`` via chat API."""
+
+    provider = normalize_provider(settings.provider)
+    endpoint = DEFAULT_CHAT_ENDPOINTS.get(provider, "")
+    candidates = list(DEFAULT_CHAT_MODEL_CANDIDATES.get(provider, ()))
+    if not candidates:
+        default_model = DEFAULT_CHAT_MODELS.get(provider, "")
+        if default_model:
+            candidates = [default_model]
+    api_key = settings.api_key.strip()
+    if not endpoint or not candidates or not api_key:
+        return source_text
+
+    script = normalize_output_script(settings.output_script)
+    target_instruction = {
+        OUTPUT_SCRIPT_ZH_TW: (
+            "請將使用者的語音轉錄文字翻譯成自然流暢的台灣繁體中文（使用台灣慣用語與全形標點）。"
+        ),
+        OUTPUT_SCRIPT_ZH_CN: "请将用户的语音转录文字翻译成自然流畅的简体中文。",
+        OUTPUT_SCRIPT_EN: "Translate the user's speech transcript into natural, fluent English with proper punctuation.",
+        OUTPUT_SCRIPT_JA: "ユーザーの音声文字起こしを自然で丁寧な日本語に翻訳してください。",
+    }.get(script)
+    if not target_instruction:
+        return source_text
+
+    prompt_terms = voice_dictionary.build_prompt_terms(settings.dictionary_entries)
+    system_prompt = (
+        target_instruction
+        + " Output ONLY the translated text itself with no quotes, labels, or explanations."
+    )
+    if prompt_terms:
+        system_prompt += f" Preferred proper nouns/terms: {prompt_terms}."
+
+    headers = {
+        "Content-Type": "application/json",
+        "User-Agent": _USER_AGENT,
+        "Authorization": f"Bearer {api_key}",
+    }
+
+    idx = 0
+    discovered_tried = False
+    while idx < len(candidates):
+        model = candidates[idx]
+        idx += 1
+        payload = {
+            "model": model,
+            "temperature": 0.0,
+            "max_tokens": 512,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": source_text},
+            ],
+        }
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        request = urllib.request.Request(
+            endpoint, data=body, headers=headers, method="POST"
+        )
+        try:
+            if _opener is not None:
+                raw_response = _opener(request, timeout)
+            else:
+                context = _ssl_context()
+                with urllib.request.urlopen(
+                    request, timeout=timeout, context=context
+                ) as resp:
+                    raw_response = resp.read()
+            doc = json.loads(raw_response.decode("utf-8"))
+            translated = _extract_chat_completion_text(doc) if isinstance(doc, dict) else ""
+            if translated:
+                for left, right in (("「", "」"), ("『", "』"), ('"', '"')):
+                    if len(translated) >= 2 and translated.startswith(left) and translated.endswith(right):
+                        translated = translated[1:-1].strip()
+                        break
+                _LOGGER.info(
+                    "cloud asr translate ok: provider=%s model=%s target=%s out_chars=%s",
+                    provider,
+                    model,
+                    script,
+                    len(translated),
+                )
+                return translated
+            return source_text
+        except urllib.error.HTTPError as exc:
+            status = getattr(exc, "code", 0)
+            _LOGGER.warning(
+                "cloud asr translate http error: provider=%s model=%s status=%s",
+                provider,
+                model,
+                status,
+            )
+            if status in (400, 404):
+                if idx < len(candidates):
+                    continue
+                if not discovered_tried:
+                    discovered_tried = True
+                    discovered = _discover_chat_model(
+                        provider, api_key, timeout=timeout, _opener=_opener
+                    )
+                    if discovered and discovered not in candidates:
+                        candidates.append(discovered)
+                        continue
+            return source_text
+        except Exception as exc:  # noqa: BLE001 - fall back to raw transcript cleanly
+            _LOGGER.warning(
+                "cloud asr translate failed: provider=%s error_type=%s",
+                provider,
+                type(exc).__name__,
+            )
+            return source_text
+    return source_text
+
+
 def _rewrite_text_via_chat_api(
     original_text: str,
     instruction: str,
@@ -725,6 +931,10 @@ def _rewrite_text_via_chat_api(
     script = normalize_output_script(settings.output_script)
     if script == OUTPUT_SCRIPT_ZH_CN:
         script_rule = "请使用简体中文输出修改后的完整句子。"
+    elif script == OUTPUT_SCRIPT_EN:
+        script_rule = "Output the revised complete sentence in natural English."
+    elif script == OUTPUT_SCRIPT_JA:
+        script_rule = "修正後の全文を自然な日本語で出力してください。"
     elif script == OUTPUT_SCRIPT_RAW:
         script_rule = "Preserve the original language and script."
     else:

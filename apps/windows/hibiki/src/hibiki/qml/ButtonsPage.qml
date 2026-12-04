@@ -1297,13 +1297,13 @@ Item {
 
         FontMetrics {
             id: optionMetrics
-            font.family: tokens ? tokens.fontFamily : (SettingsController.uiLanguage === "zh_CN" ? "Microsoft YaHei UI" : "Microsoft JhengHei UI")
+            font.family: tokens ? tokens.fontFamily : (SettingsController.uiLanguage === "zh_CN" ? "Microsoft YaHei UI" : (SettingsController.uiLanguage === "ja" ? "Yu Gothic UI" : (SettingsController.uiLanguage === "en" ? "Segoe UI" : "Microsoft JhengHei UI")))
             font.pixelSize: tokens ? tokens.fontSizeControl : 13
         }
 
         FontMetrics {
             id: groupMetrics
-            font.family: tokens ? tokens.fontFamily : (SettingsController.uiLanguage === "zh_CN" ? "Microsoft YaHei UI" : "Microsoft JhengHei UI")
+            font.family: tokens ? tokens.fontFamily : (SettingsController.uiLanguage === "zh_CN" ? "Microsoft YaHei UI" : (SettingsController.uiLanguage === "ja" ? "Yu Gothic UI" : (SettingsController.uiLanguage === "en" ? "Segoe UI" : "Microsoft JhengHei UI")))
             font.pixelSize: tokens ? tokens.fontSizeTiny : 11
         }
 
@@ -1448,7 +1448,7 @@ Item {
 
         FontMetrics {
             id: optionMetrics
-            font.family: tokens ? tokens.fontFamily : (SettingsController.uiLanguage === "zh_CN" ? "Microsoft YaHei UI" : "Microsoft JhengHei UI")
+            font.family: tokens ? tokens.fontFamily : (SettingsController.uiLanguage === "zh_CN" ? "Microsoft YaHei UI" : (SettingsController.uiLanguage === "ja" ? "Yu Gothic UI" : (SettingsController.uiLanguage === "en" ? "Segoe UI" : "Microsoft JhengHei UI")))
             font.pixelSize: tokens ? tokens.fontSizeControl : 13
         }
 

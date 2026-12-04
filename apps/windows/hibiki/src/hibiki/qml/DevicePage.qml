@@ -1351,12 +1351,12 @@ Item {
                     inlineLabel: true
                     showDivider: false
                     titleText: qsTr("语言")
-                    descriptionText: qsTr("切换界面语言（默认繁体中文・台湾）")
+                    descriptionText: qsTr("切换界面语言（繁體中文／简体中文／English／日本語）")
 
                     ChipGroup {
                         objectName: "languageChips"
                         tokens: root.tokens
-                        model: ["繁體中文（台灣）", "简体中文"]
+                        model: ["繁體中文", "简体中文", "English", "日本語"]
                         currentIndex: SettingsController.uiLanguageIndex
                         onActivated: function(index) {
                             SettingsController.setUiLanguageIndex(index)

@@ -1574,5 +1574,165 @@ class SettingsBackupTests(unittest.TestCase):
             self.assertEqual(cloud_asr.load_api_key(dst_root), "user-updated-key-111111")
 
 
+class MultilingualOutputAndUiTests(unittest.TestCase):
+    def tearDown(self) -> None:
+        i18n.set_locale(i18n.DEFAULT_LOCALE)
+
+    def test_four_language_ui_switching_and_fonts(self) -> None:
+        self.assertEqual(
+            i18n.SUPPORTED_LOCALES,
+            (i18n.LOCALE_ZH_TW, i18n.LOCALE_ZH_CN, i18n.LOCALE_EN, i18n.LOCALE_JA),
+        )
+        self.assertEqual(i18n.normalize_locale("en-US"), i18n.LOCALE_EN)
+        self.assertEqual(i18n.normalize_locale("ja-JP"), i18n.LOCALE_JA)
+        self.assertEqual(i18n.locale_index(i18n.LOCALE_EN), 2)
+        self.assertEqual(i18n.locale_from_index(3), i18n.LOCALE_JA)
+
+        i18n.set_locale(i18n.LOCALE_EN)
+        self.assertEqual(i18n.t("输出语言"), "Output Language")
+        self.assertEqual(i18n.t("设备"), "Device")
+        self.assertEqual(
+            i18n.t("云端语音识别失败（HTTP 429）"),
+            "Cloud ASR failed (HTTP 429)",
+        )
+        self.assertIn("Segoe UI", i18n.cjk_font_fallbacks())
+
+        i18n.set_locale(i18n.LOCALE_JA)
+        self.assertEqual(i18n.t("输出语言"), "出力言語")
+        self.assertEqual(i18n.t("设备"), "デバイス")
+        self.assertEqual(
+            i18n.t("云端语音识别失败（HTTP 429）"),
+            "クラウド音声認識に失敗しました（HTTP 429）",
+        )
+        self.assertEqual(i18n.cjk_font_fallbacks()[0], "Yu Gothic UI")
+
+    def test_cross_language_cloud_asr_gemini_and_groq(self) -> None:
+        # Gemini: single-call prompt requests Japanese or English output directly
+        gemini_payloads = []
+
+        def _fake_gemini(req, _timeout):
+            body = json.loads(req.data.decode("utf-8"))
+            gemini_payloads.append(body)
+            return json.dumps(
+                {"candidates": [{"content": {"parts": [{"text": "こんにちは、世界！"}]}}]}
+            ).encode("utf-8")
+
+        ja_settings = cloud_asr.CloudAsrSettings(
+            provider=cloud_asr.PROVIDER_GEMINI,
+            api_key="test-key",
+            output_script=cloud_asr.OUTPUT_SCRIPT_JA,
+        )
+        ja_out = cloud_asr.transcribe_pcm(
+            b"\x01\x00" * 80, ja_settings, _opener=_fake_gemini
+        )
+        self.assertEqual(ja_out, "こんにちは、世界！")
+        prompt_text = gemini_payloads[0]["contents"][0]["parts"][0]["text"]
+        self.assertIn("日本語", prompt_text)
+
+        # Groq: Japanese speech -> zh-TW triggers Whisper + Chat translation + TW conversion
+        groq_urls = []
+
+        def _fake_groq(req, _timeout):
+            groq_urls.append(req.full_url)
+            if "/audio/transcriptions" in req.full_url:
+                return json.dumps({"text": "今日はいい天気ですね"}).encode("utf-8")
+            return json.dumps(
+                {"choices": [{"message": {"content": "今天天气真好，用鼠标点击屏幕"}}]}
+            ).encode("utf-8")
+
+        tw_from_ja = cloud_asr.CloudAsrSettings(
+            provider=cloud_asr.PROVIDER_GROQ,
+            api_key="gsk_test",
+            output_script=cloud_asr.OUTPUT_SCRIPT_ZH_TW,
+        )
+        tw_out = cloud_asr.transcribe_pcm(
+            b"\x01\x00" * 80, tw_from_ja, _opener=_fake_groq
+        )
+        self.assertEqual(len(groq_urls), 2)
+        self.assertIn("/chat/completions", groq_urls[1])
+        self.assertIn("滑鼠", tw_out)
+        self.assertIn("螢幕", tw_out)
+
+        # Groq: Chinese speech -> English triggers translation
+        groq_en_urls = []
+
+        def _fake_groq_en(req, _timeout):
+            groq_en_urls.append(req.full_url)
+            if "/audio/transcriptions" in req.full_url:
+                return json.dumps({"text": "明天早上九點開會"}).encode("utf-8")
+            return json.dumps(
+                {"choices": [{"message": {"content": "Meeting at 9 AM tomorrow."}}]}
+            ).encode("utf-8")
+
+        en_from_zh = cloud_asr.CloudAsrSettings(
+            provider=cloud_asr.PROVIDER_GROQ,
+            api_key="gsk_test",
+            output_script=cloud_asr.OUTPUT_SCRIPT_EN,
+        )
+        en_out = cloud_asr.transcribe_pcm(
+            b"\x01\x00" * 80, en_from_zh, _opener=_fake_groq_en
+        )
+        self.assertEqual(len(groq_en_urls), 2)
+        self.assertEqual(en_out, "Meeting at 9 AM tomorrow.")
+
+    def test_local_asr_output_language_kwargs(self) -> None:
+        class _Seg:
+            def __init__(self, text: str) -> None:
+                self.text = text
+
+        class _FakeModel:
+            def __init__(self) -> None:
+                self.calls = []
+
+            def transcribe(self, audio, **kwargs):
+                self.calls.append(kwargs)
+                return ([_Seg("Hello world")], None)
+
+        client = local_asr.LocalSpeechClient(Path(tempfile.gettempdir()))
+        fake = _FakeModel()
+        client._model = fake
+        pcm = b"\x00\x01" * 160
+
+        client.transcribe(pcm, output_script="en")
+        self.assertEqual(fake.calls[-1]["task"], "translate")
+        self.assertNotIn("language", fake.calls[-1])
+
+        client.transcribe(pcm, output_script="ja")
+        self.assertEqual(fake.calls[-1]["task"], "transcribe")
+        self.assertEqual(fake.calls[-1]["language"], "ja")
+
+    def test_voice_level_capsule_badge_and_mask_composition(self) -> None:
+        from hibiki import voice_mode_toast_windows
+
+        self.assertEqual(cloud_asr.output_script_badge("zh-TW"), "繁中")
+        self.assertEqual(cloud_asr.output_script_badge("zh-CN"), "简中")
+        self.assertEqual(cloud_asr.output_script_badge("en"), "EN")
+        self.assertEqual(cloud_asr.output_script_badge("ja"), "日本語")
+        self.assertEqual(cloud_asr.output_script_badge("raw"), "原文")
+
+        # _compose_level_pixels should composite non-empty text mask pixels onto capsule
+        width, height = 140, 32
+        palette = voice_mode_toast_windows._TOAST_THEMES["dark"]
+        mask = bytearray(width * height * 4)
+        # Paint a bright 6x6 block near left side (visual row 13..18, col 16..21)
+        for row in range(13, 19):
+            base = (height - 1 - row) * width * 4
+            for col in range(16, 22):
+                mask[base + col * 4] = 255
+        bars = [(30.0, 1.5, 6.0, 1.5)]
+        pixels_no_mask = voice_mode_toast_windows.VoiceModeToast._compose_level_pixels(
+            width, height, palette, 1, bars
+        )
+        pixels_with_mask = voice_mode_toast_windows.VoiceModeToast._compose_level_pixels(
+            width, height, palette, 1, bars, mask_bytes=bytes(mask), mask_offset=0
+        )
+        self.assertNotEqual(pixels_no_mask, pixels_with_mask)
+        # Pixel at (row=15, col=18) should match text color (248, 244, 255) in BGRA
+        idx = ((height - 1 - 15) * width + 18) * 4
+        self.assertEqual(pixels_with_mask[idx + 2], palette["text"][0])
+        self.assertEqual(pixels_with_mask[idx + 1], palette["text"][1])
+        self.assertEqual(pixels_with_mask[idx], palette["text"][2])
+
+
 if __name__ == "__main__":
     unittest.main()

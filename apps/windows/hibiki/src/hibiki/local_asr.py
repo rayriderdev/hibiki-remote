@@ -309,16 +309,22 @@ class LocalSpeechClient:
         pieces: list[str] = []
         offset = 0
         total = int(audio.size)
+        norm_script = str(output_script or "zh-TW").strip().casefold().replace("_", "-")
         while offset < total:
             chunk = audio[offset : offset + chunk_samples]
             offset += chunk_samples
             transcribe_kwargs = {
-                "language": "zh",
                 "task": "transcribe",
                 "beam_size": 1,
                 "vad_filter": False,
                 "condition_on_previous_text": False,
             }
+            if norm_script in {"zh-tw", "tw", "zh-cn", "cn"}:
+                transcribe_kwargs["language"] = "zh"
+            elif norm_script in {"en", "english"}:
+                transcribe_kwargs["task"] = "translate"
+            elif norm_script in {"ja", "jp", "japanese"}:
+                transcribe_kwargs["language"] = "ja"
             if prompt_terms:
                 transcribe_kwargs["initial_prompt"] = f"常用詞彙：{prompt_terms}"
             segments, _info = model.transcribe(chunk, **transcribe_kwargs)

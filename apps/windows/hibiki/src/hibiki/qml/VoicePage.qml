@@ -1467,14 +1467,14 @@ Item {
                 objectName: "asrOutputScriptRow"
                 tokens: root.tokens
                 Layout.fillWidth: true
-                titleText: qsTr("输出文字格式")
-                descriptionText: qsTr("自动将识别结果转为台湾繁体惯用语")
+                titleText: qsTr("输出语言")
+                descriptionText: qsTr("支持跨语言翻译：说中文可输出英文/日文，说日文可输出中文/英文")
                 showDivider: true
 
                 ChipGroup {
                     objectName: "asrOutputScriptChips"
                     tokens: root.tokens
-                    model: ["繁體中文（台灣）", "简体中文", qsTr("原文")]
+                    model: ["繁體中文", "简体中文", "English", "日本語", qsTr("原文")]
                     currentIndex: SettingsController.asrOutputScriptIndex
                     onActivated: function(index) {
                         SettingsController.setAsrOutputScriptIndex(index)
@@ -2332,6 +2332,24 @@ Item {
                         text: qsTr("语音识别设置…")
                         enabled: !root.configurationWriteBusy
                         onClicked: asrSettingsDialog.open()
+                    }
+                }
+
+                InlineSettingsRow {
+                    objectName: "directAsrOutputLanguageRow"
+                    tokens: root.tokens
+                    titleText: qsTr("输出语言")
+                    descriptionText: qsTr("支持跨语言翻译：说中文可输出英文/日文，说日文可输出中文/英文")
+                    showDivider: true
+
+                    ChipGroup {
+                        objectName: "directAsrOutputLanguageChips"
+                        tokens: root.tokens
+                        model: ["繁體中文", "简体中文", "English", "日本語", qsTr("原文")]
+                        currentIndex: SettingsController.asrOutputScriptIndex
+                        onActivated: function(index) {
+                            SettingsController.setAsrOutputScriptIndex(index)
+                        }
                     }
                 }
 

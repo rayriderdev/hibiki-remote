@@ -61,6 +61,7 @@ OUT_TT_PRECIS = 4
 CLIP_DEFAULT_PRECIS = 0
 DEFAULT_PITCH_AND_FAMILY = 0
 FW_SEMIBOLD = 600
+DT_LEFT = 0x00000000
 DT_CENTER = 0x00000001
 DT_VCENTER = 0x00000004
 DT_SINGLELINE = 0x00000020
@@ -343,11 +344,14 @@ class VoiceModeToast:
         except Exception:  # noqa: BLE001 - the bubble is best effort
             pass
 
-    def show_level(self, theme: str = "dark", offset: int = 0) -> bool:
+    def show_level(
+        self, theme: str = "dark", offset: int = 0, label: str = ""
+    ) -> bool:
         """開始錄音：在和模式提示氣泡相同的位置彈出音量膠囊（不帶自動隱藏）。
 
-        ``offset`` 與模式提示氣泡共用同一份設定，位置完全對齊。返回 False 表示
-        膠囊沒能顯示（執行緒沒起來或已停），True 表示顯示消息已投遞。
+        ``offset`` 與模式提示氣泡共用同一份設定，位置完全對齊。``label`` 為選用的
+        簡短輸出語種徽章（如「繁中」「EN」「日本語」），顯示在波形左側。返回 False
+        表示膠囊沒能顯示（執行緒沒起來或已停），True 表示顯示消息已投遞。
         """
 
         if sys.platform != "win32":
@@ -359,12 +363,13 @@ class VoiceModeToast:
             offset_px = max(0, int(offset))
         except (TypeError, ValueError):
             offset_px = 0
+        badge_text = str(label or "").strip()
         with self._lock:
             if self._stopped or self._failed:
                 return False
             if not self._ensure_thread_locked():
                 return False
-            self._level_style = (palette, offset_px)
+            self._level_style = (palette, offset_px, badge_text)
             self._level_values = tuple(0.0 for _ in range(_LEVEL_BAR_COUNT))
             self._level_visible = True
             thread_id = self._thread_id
@@ -555,14 +560,16 @@ class VoiceModeToast:
                         style = self._level_style
                         values = self._level_values
                     if style is not None:
-                        self._draw_level(hwnd, style[0], style[1], values)
+                        label = style[2] if len(style) > 2 else ""
+                        self._draw_level(hwnd, style[0], style[1], values, label)
                     continue
                 if message.message == WM_LEVEL_UPDATE:
                     with self._lock:
                         style = self._level_style
                         values = self._level_values
                     if style is not None:
-                        self._draw_level(hwnd, style[0], style[1], values)
+                        label = style[2] if len(style) > 2 else ""
+                        self._draw_level(hwnd, style[0], style[1], values, label)
                     continue
                 if message.message == WM_LEVEL_HIDE:
                     self._hide(hwnd)
@@ -1008,8 +1015,10 @@ class VoiceModeToast:
                 except Exception:  # noqa: BLE001 - cleanup is best effort
                     pass
 
-    def _draw_level(self, hwnd, palette: dict, offset: int, levels) -> None:
-        """画电平胶囊：位置、高度与模式气泡一致，宽度固定窄一些。"""
+    def _draw_level(
+        self, hwnd, palette: dict, offset: int, levels, label: str = ""
+    ) -> None:
+        """画电平胶囊：位置、高度与模式气泡一致，可選在左側顯示輸出語種標籤。"""
 
         user32, gdi32, _ = self._bind_win32()
         monitor, info = self._monitor_for_cursor(user32)
@@ -1028,7 +1037,10 @@ class VoiceModeToast:
         if not monitor_dc:
             return
         mem_dc = None
+        mask_dc = None
         bitmap = None
+        mask_bitmap = None
+        font = None
         previous_bitmap = None
         destination_dc = None
         try:
@@ -1038,27 +1050,106 @@ class VoiceModeToast:
                 dpi = 96
             scale = _clamp(dpi / 96.0, 0.75, 4.0)
             font_px = max(13, int(round(16 * scale)))
+            badge_font_px = max(11, int(round(13 * scale)))
             pad_y = max(7, int(round(8 * scale)))
+            pad_x = max(11, int(round(14 * scale)))
+            label_gap = max(6, int(round(8 * scale)))
             # 與 _draw 使用同一套貼底位置，用戶調過的上移像素也一起生效。
             bottom_margin = max(6, int(round(10 * scale))) + int(
                 round(max(0, offset) * scale)
             )
             border_px = max(1, int(round(scale)))
-            width = max(2, int(round(_LEVEL_CAPSULE_WIDTH * scale)))
-            width = min(width, max(1, work_width - int(80 * scale)))
             height = font_px + 2 * pad_y
-            position = wintypes.POINT(
-                int(work.left) + (work_width - width) // 2,
-                int(work.bottom) - height - bottom_margin,
-            )
+
             # 細柱子 + 各自的音量，看起來才像一段跳動的波形。
             bar_w = max(2.0, 3.0 * scale)
             gap = max(1.5, 2.5 * scale)
             count = len(levels) if levels else _LEVEL_BAR_COUNT
             total = count * bar_w + (count - 1) * gap
+
+            badge_text = str(label or "").strip()
+            text_width = 0
+            if badge_text:
+                font = gdi32.CreateFontW(
+                    -badge_font_px,
+                    0,
+                    0,
+                    0,
+                    FW_SEMIBOLD,
+                    0,
+                    0,
+                    0,
+                    DEFAULT_CHARSET,
+                    OUT_TT_PRECIS,
+                    CLIP_DEFAULT_PRECIS,
+                    ANTIALIASED_QUALITY,
+                    DEFAULT_PITCH_AND_FAMILY,
+                    _FONT_FACE_PRIMARY,
+                )
+                previous_font = gdi32.SelectObject(monitor_dc, font)
+                extent = wintypes.SIZE(0, 0)
+                gdi32.GetTextExtentPoint32W(
+                    monitor_dc, badge_text, len(badge_text), ctypes.byref(extent)
+                )
+                gdi32.SelectObject(monitor_dc, previous_font)
+                text_width = max(1, int(extent.cx))
+
+            base_width = max(2, int(round(_LEVEL_CAPSULE_WIDTH * scale)))
+            if badge_text and text_width > 0:
+                needed_width = int(round(pad_x * 2 + text_width + label_gap + total))
+                width = max(base_width, needed_width)
+            else:
+                width = base_width
+            width = min(width, max(1, work_width - int(80 * scale)))
+            position = wintypes.POINT(
+                int(work.left) + (work_width - width) // 2,
+                int(work.bottom) - height - bottom_margin,
+            )
+
+            mask_bytes = None
+            mask_offset = 0
+            if badge_text and font:
+                mask_dc = gdi32.CreateCompatibleDC(monitor_dc)
+                mask_bitmap, mask_bits = self._create_dib(
+                    gdi32, mask_dc, width, height
+                )
+                if mask_bitmap is not None:
+                    previous_mask = gdi32.SelectObject(mask_dc, mask_bitmap)
+                    previous_mask_font = gdi32.SelectObject(mask_dc, font)
+                    gdi32.SetBkMode(mask_dc, TRANSPARENT_BKMODE)
+                    gdi32.SetTextColor(mask_dc, 0x00FFFFFF)
+                    text_rect = wintypes.RECT(
+                        pad_x,
+                        0,
+                        min(width - pad_x, pad_x + text_width + 4),
+                        height,
+                    )
+                    user32.DrawTextW(
+                        mask_dc,
+                        badge_text,
+                        len(badge_text),
+                        ctypes.byref(text_rect),
+                        DT_LEFT
+                        | DT_VCENTER
+                        | DT_SINGLELINE
+                        | DT_NOPREFIX
+                        | DT_END_ELLIPSIS,
+                    )
+                    mask_bytes = ctypes.string_at(mask_bits, width * height * 4)
+                    gdi32.SelectObject(mask_dc, previous_mask_font)
+                    gdi32.SelectObject(mask_dc, previous_mask)
+                    mask_offset = self._ink_vertical_offset(
+                        width, height, mask_bytes
+                    )
+
             usable_half = max(2.0, (height - 2 * max(3.0, 7.0 * scale)) / 2.0)
             bars = []
-            start = -total / 2.0 + bar_w / 2.0
+            if badge_text and text_width > 0:
+                # 語種標籤放在左側，波形柱群置於標籤右側。
+                bars_left = pad_x + text_width + label_gap
+                start = (bars_left - width / 2.0) + bar_w / 2.0
+            else:
+                start = -total / 2.0 + bar_w / 2.0
             for index in range(count):
                 level = levels[index] if index < len(levels) else 0.0
                 half_h = max(0.75, usable_half * max(0.1, level))
@@ -1071,7 +1162,13 @@ class VoiceModeToast:
                     )
                 )
             pixels = self._compose_level_pixels(
-                width, height, palette, border_px, bars
+                width,
+                height,
+                palette,
+                border_px,
+                bars,
+                mask_bytes=mask_bytes,
+                mask_offset=mask_offset,
             )
 
             mem_dc = gdi32.CreateCompatibleDC(monitor_dc)
@@ -1122,6 +1219,21 @@ class VoiceModeToast:
                     gdi32.DeleteDC(mem_dc)
                 except Exception:  # noqa: BLE001 - cleanup is best effort
                     pass
+            if mask_bitmap:
+                try:
+                    gdi32.DeleteObject(mask_bitmap)
+                except Exception:  # noqa: BLE001 - cleanup is best effort
+                    pass
+            if mask_dc:
+                try:
+                    gdi32.DeleteDC(mask_dc)
+                except Exception:  # noqa: BLE001 - cleanup is best effort
+                    pass
+            if font:
+                try:
+                    gdi32.DeleteObject(font)
+                except Exception:  # noqa: BLE001 - cleanup is best effort
+                    pass
             if monitor_dc:
                 try:
                     if owns_screen_dc:
@@ -1138,8 +1250,11 @@ class VoiceModeToast:
         palette: dict,
         border_px: int,
         bars,
+        *,
+        mask_bytes: Optional[bytes] = None,
+        mask_offset: int = 0,
     ) -> bytearray:
-        """把胶囊底色、描边和电平柱子合成成预乘 BGRA（自底向上）。"""
+        """把膠囊底色、描邊、可選語種標籤與電平柱子合成成預乘 BGRA（自底向上）。"""
 
         fill = palette["fill"]
         border = palette["border"]
@@ -1153,6 +1268,12 @@ class VoiceModeToast:
         for row in range(height):
             y = row + 0.5 - center_y
             base = (height - 1 - row) * stride
+            mask_row = row + mask_offset
+            mask_base = (
+                (height - 1 - mask_row) * stride
+                if mask_bytes is not None and 0 <= mask_row < height
+                else -1
+            )
             for column in range(width):
                 x = column + 0.5 - center_x
                 outer, inner = _capsule_coverage(x, y, half_x, radius, border_px)
@@ -1169,6 +1290,10 @@ class VoiceModeToast:
                     )
                     if coverage > 0.0:
                         break
+                if mask_base >= 0:
+                    text_cov = mask_bytes[mask_base + column * 4] / 255.0  # type: ignore[index]
+                    if text_cov > coverage:
+                        coverage = text_cov
                 covered = coverage if inner > 0.0 else 0.0
                 keep = 1.0 - covered
                 red = bar_color[0] * covered + (

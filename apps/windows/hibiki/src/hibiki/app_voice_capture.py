@@ -1223,6 +1223,14 @@ class VoiceCaptureMixin:
         name = config.voice_key_name(self._config, slot)
         if not name:
             return
+        if self._asr_slot_mode(slot) in {
+            config.VOICE_KEY_PLUGIN_CLOUD_ASR,
+            config.VOICE_KEY_PLUGIN_LOCAL_ASR,
+        }:
+            lang_badge = cloud_asr.output_script_badge(
+                config.asr_output_script(self._config)
+            )
+            name = f"{name} · {lang_badge}"
         # 切換提示氣泡的字色跟隨這條語音鍵的徽章顏色；未設顏色時用主題預設。
         badge = config.voice_key_badge(self._config, slot)
         try:
@@ -1247,13 +1255,39 @@ class VoiceCaptureMixin:
                 type(exc).__name__,
             )
 
+    def _voice_level_capsule_label(self) -> str:
+        """Build the compact output-language badge shown inside the recording bubble."""
+
+        asr_mode = getattr(self, "_asr_mode", "") or self._asr_slot_mode(
+            getattr(self, "_asr_slot", None)
+        )
+        if asr_mode not in {
+            config.VOICE_KEY_PLUGIN_CLOUD_ASR,
+            config.VOICE_KEY_PLUGIN_LOCAL_ASR,
+        }:
+            return ""
+        lang_badge = cloud_asr.output_script_badge(
+            config.asr_output_script(self._config)
+        )
+        if getattr(self, "_asr_edit_target_text", ""):
+            return f"{i18n.t('修正')}·{lang_badge}"
+        return lang_badge
+
     def _show_voice_level_capsule(self) -> None:
-        """长按 OpenMexia 语音键：在和模式气泡同一位置弹出电平胶囊。"""
+        """長按語音鍵：在和模式氣泡同一位置彈出含輸出語種標籤的音量膠囊。"""
 
         theme = config.voice_cycle_toast_theme(self._config)
         if theme == config.VOICE_CYCLE_TOAST_OFF:
             theme = config.VOICE_CYCLE_TOAST_DARK
+        label = self._voice_level_capsule_label()
         try:
+            shown = self._voice_mode_toast.show_level(
+                theme,
+                config.voice_cycle_toast_offset(self._config),
+                label=label,
+            )
+        except TypeError:
+            # 測試替身若只接受兩個位置參數，優雅降級。
             shown = self._voice_mode_toast.show_level(
                 theme, config.voice_cycle_toast_offset(self._config)
             )

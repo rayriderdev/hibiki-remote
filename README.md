@@ -5,14 +5,21 @@
 <h1 align="center">響（Hibiki-Remote）</h1>
 
 <p align="center">
-  <strong>把藍牙電視遙控器變成 Windows 的單手 AI 語音輸入與快捷控制器（台灣繁體中文版 · v0.1.2）</strong>
+  <strong>把藍牙電視遙控器變成 Windows 的單手 AI 語音輸入、即時翻譯與快捷控制器（v0.1.2）</strong>
+</p>
+
+<p align="center">
+  <strong>繁體中文</strong> ·
+  <a href="./README.zh-CN.md">简体中文</a> ·
+  <a href="./README.en.md">English</a> ·
+  <a href="./README.ja.md">日本語</a>
 </p>
 
 <p align="center">
   <a href="https://rayriderdev.github.io/hibiki-remote/"><img src="https://img.shields.io/badge/%E7%B7%9A%E4%B8%8A%E8%AA%AA%E6%98%8E%E6%9B%B8-GitHub%20Pages-A855F7?style=flat-square" alt="線上說明書"></a>
   <a href="https://github.com/rayriderdev/hibiki-remote/releases"><img src="https://img.shields.io/badge/Version-v0.1.2-6D28D9?style=flat-square" alt="Version v0.1.2"></a>
   <img src="https://img.shields.io/badge/Windows%2010%2F11-x64-6D28D9?style=flat-square" alt="Windows 10/11 x64">
-  <img src="https://img.shields.io/badge/%E8%AA%9E%E8%A8%80-%E5%8F%B0%E7%81%A3%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-7C3AED?style=flat-square" alt="台灣繁體中文">
+  <img src="https://img.shields.io/badge/UI-%E7%B9%81%20%7C%20%E7%AE%80%20%7C%20EN%20%7C%20%E6%97%A5-7C3AED?style=flat-square" alt="四語介面">
   <a href="./LICENSE.md"><img src="https://img.shields.io/badge/License-GPL--3.0--only-4C1D95?style=flat-square" alt="GPL-3.0-only"></a>
 </p>
 
@@ -27,9 +34,13 @@
 
 ## 核心特色
 
-- **直出 AI 語音打字（雲端／離線雙模式）**
-  - 按住遙控器語音鍵說話，放開後自動轉為台灣繁體中文直接輸入到目前游標位置（支援自動簡轉繁與台灣常用詞彙轉換）。
+- **直出 AI 語音打字與跨語言即時翻譯（雲端／離線雙模式）**
+  - 按住遙控器語音鍵說話，放開後直接輸入到目前游標位置；輸出語言可自由切換 **繁體中文（台灣）／简体中文／English／日本語／原文**。
+  - **支援跨語言口說翻譯**：說中文可直接輸出英文或日文；說日文可直接輸出中文或英文；說英文也可直接輸出中文或日文。
+  - **錄音浮動氣泡顯示目前輸出語種**：按住說話時，底部波形氣泡左側同步顯示目前輸出語種徽章（`繁中` / `简中` / `EN` / `日本語` / `原文`，修正模式顯示 `修正·<語種>`），不再怕切錯語言。
   - 雲端模式支援 **Groq**（`whisper-large-v3-turbo`）、**Gemini** 與 **OpenAI**；離線模式支援本機 Whisper／Breeze-ASR-26 模型。
+- **四語介面即時切換**
+  - 設定介面內建 **繁體中文、简体中文、English、日本語** 四種顯示語言，可在「裝置 → 語言」一鍵即時切換，免重新啟動。
 - **語音修改上一句（口說改錯字）**
   - 可將任意按鍵（例如靜音鍵）設為「修正上句」，按下後彈出醒目氣泡預覽剛輸出的句子，接著按住語音鍵說出修改指令（如「把 A 改成 B」、「刪掉最後兩個字」、「全部刪掉」、「加上驚嘆號」），自動退格並替換。
   - 結合本機毫秒級規則與雲端同音字智慧修句（Groq 優先使用 `qwen/qwen3.8-27b` 並具自動備援模型機制）。

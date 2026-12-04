@@ -1,12 +1,13 @@
-"""Runtime UI localization (zh_TW default, zh_CN switchable) for MoteDeck.
+"""Runtime UI localization (zh_TW, zh_CN, en, ja) for Hibiki-Remote.
 
 Provides:
-- Active locale state (``zh_TW`` = 繁體中文（台灣）, ``zh_CN`` = 简体中文).
+- Active locale state (``zh_TW`` = 繁體中文（台灣）, ``zh_CN`` = 简体中文,
+  ``en`` = English, ``ja`` = 日本語).
 - ``t(text)`` for Python-side UI strings and status/error messages.
-- ``install_qt_translator(app, engine)`` for live Qt/QML ``qsTr(...)``
+- ``create_qt_translator(parent)`` for live Qt/QML ``qsTr(...)``
   translation via a custom ``QTranslator`` + ``engine.retranslate()``.
 - Locale-aware UI font fallback lists (Microsoft JhengHei UI for zh_TW,
-  Microsoft YaHei UI for zh_CN).
+  Microsoft YaHei UI for zh_CN, Segoe UI for en, Yu Gothic UI for ja).
 """
 
 from __future__ import annotations
@@ -14,16 +15,25 @@ from __future__ import annotations
 import threading
 from typing import Dict, List, Optional, Tuple
 
-from . import zh_tw_converter
+from . import i18n_catalogs, zh_tw_converter
 
 LOCALE_ZH_TW = "zh_TW"
 LOCALE_ZH_CN = "zh_CN"
-SUPPORTED_LOCALES: Tuple[str, ...] = (LOCALE_ZH_TW, LOCALE_ZH_CN)
+LOCALE_EN = "en"
+LOCALE_JA = "ja"
+SUPPORTED_LOCALES: Tuple[str, ...] = (
+    LOCALE_ZH_TW,
+    LOCALE_ZH_CN,
+    LOCALE_EN,
+    LOCALE_JA,
+)
 DEFAULT_LOCALE = LOCALE_ZH_TW
 
 LOCALE_DISPLAY_NAMES: Dict[str, str] = {
-    LOCALE_ZH_TW: "繁體中文（台灣）",
+    LOCALE_ZH_TW: "繁體中文",
     LOCALE_ZH_CN: "简体中文",
+    LOCALE_EN: "English",
+    LOCALE_JA: "日本語",
 }
 
 # Curated exact overrides for high-visibility QML/Python strings where Taiwan
@@ -133,6 +143,10 @@ def normalize_locale(value: object) -> str:
         return LOCALE_ZH_TW
     if lowered in {"zh_cn", "zh_hans", "cn", "hans"}:
         return LOCALE_ZH_CN
+    if lowered in {"en", "en_us", "en_gb", "english"} or lowered.startswith("en_"):
+        return LOCALE_EN
+    if lowered in {"ja", "ja_jp", "jp", "japanese"} or lowered.startswith("ja_"):
+        return LOCALE_JA
     return DEFAULT_LOCALE
 
 
@@ -168,7 +182,7 @@ def locale_from_index(index: int) -> str:
 
 
 def cjk_font_fallbacks(locale: Optional[str] = None) -> List[str]:
-    """Return Windows CJK font fallbacks tailored to the active locale."""
+    """Return Windows UI font fallbacks tailored to the active locale."""
 
     code = normalize_locale(locale) if locale is not None else current_locale()
     if code == LOCALE_ZH_TW:
@@ -177,6 +191,20 @@ def cjk_font_fallbacks(locale: Optional[str] = None) -> List[str]:
             "Microsoft JhengHei",
             "Microsoft YaHei UI",
             "Microsoft YaHei",
+        ]
+    if code == LOCALE_JA:
+        return [
+            "Yu Gothic UI",
+            "Meiryo UI",
+            "Microsoft JhengHei UI",
+            "Microsoft YaHei UI",
+        ]
+    if code == LOCALE_EN:
+        return [
+            "Segoe UI Variable Text",
+            "Segoe UI",
+            "Microsoft JhengHei UI",
+            "Yu Gothic UI",
         ]
     return ["Microsoft YaHei UI", "Microsoft YaHei"]
 
@@ -200,6 +228,11 @@ def t(text: str, *, locale: Optional[str] = None) -> str:
     target = normalize_locale(locale) if locale is not None else current_locale()
     if target == LOCALE_ZH_TW:
         return translate_to_zh_tw(text)
+    if target in (LOCALE_EN, LOCALE_JA):
+        translated = i18n_catalogs.translate_catalog(text, target)
+        if translated is not None:
+            return translated
+        return text
     return text
 
 
@@ -214,12 +247,10 @@ def create_qt_translator(parent=None):
     except ImportError:
         return None
 
-    class _MoteDeckTranslator(QTranslator):
+    class _HibikiTranslator(QTranslator):
         def translate(self, context, sourceText, disambiguation=None, n=-1):  # noqa: N802
             if not sourceText:
                 return ""
-            if current_locale() == LOCALE_ZH_TW:
-                return translate_to_zh_tw(str(sourceText))
-            return str(sourceText)
+            return t(str(sourceText))
 
-    return _MoteDeckTranslator(parent)
+    return _HibikiTranslator(parent)
