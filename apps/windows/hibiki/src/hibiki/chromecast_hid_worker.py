@@ -25,6 +25,19 @@ def _selected(entity):
 _VOICE_RETRY_DELAYS = (3.0, 5.0, 8.0, 12.0)
 
 
+def _active_voice_retry_delays() -> tuple[float, ...]:
+    try:
+        from . import config
+
+        mode = config.power_saving_mode(config.load_config(config.config_path()))
+        delays = config.power_saving_profile(mode).get("voice_retry_delays")
+        if isinstance(delays, tuple) and delays:
+            return delays
+    except Exception:
+        pass
+    return _VOICE_RETRY_DELAYS
+
+
 async def receive(identity, parent, pipe):
     commands, events = Channel(identity, commands=True), Channel(identity, commands=False)
     lease = ParentLease(time.monotonic())
@@ -186,8 +199,9 @@ async def receive(identity, parent, pipe):
                         voice_retry_at = None
                         voice_open = asyncio.create_task(voice.open())
                     elif voice_retry_at is None:
-                        delay = _VOICE_RETRY_DELAYS[
-                            min(voice_retry_attempt, len(_VOICE_RETRY_DELAYS) - 1)
+                        retry_delays = _active_voice_retry_delays()
+                        delay = retry_delays[
+                            min(voice_retry_attempt, len(retry_delays) - 1)
                         ]
                         voice_retry_at = now + delay
                     elif now >= voice_retry_at:

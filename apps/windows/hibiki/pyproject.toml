@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hibiki-remote"
-version = "0.1.3"
+version = "0.1.4"
 description = "響 (Hibiki-Remote) — Windows 藍牙電視遙控器 AI 語音打字、鍵盤巨集與單手操控工具"
 readme = "README.md"
 requires-python = ">=3.10"

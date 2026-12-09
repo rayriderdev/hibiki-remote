@@ -5,7 +5,7 @@
 <h1 align="center">HiBiKi AI — Hibiki-Remote（響）</h1>
 
 <p align="center">
-  <strong>Turn a Bluetooth TV remote into a one-handed AI voice typing, real-time translation, TV subtitle & shortcut controller for Windows (v0.1.3)</strong>
+  <strong>Turn a Bluetooth TV remote into a one-handed AI voice typing, real-time translation, TV subtitle & shortcut controller for Windows (v0.1.4)</strong>
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="https://rayriderdev.github.io/hibiki-remote/"><img src="https://img.shields.io/badge/User%20Manual-GitHub%20Pages-A855F7?style=flat-square" alt="User Manual"></a>
-  <a href="https://github.com/rayriderdev/hibiki-remote/releases/latest"><img src="https://img.shields.io/badge/Version-v0.1.3-6D28D9?style=flat-square" alt="Version v0.1.3"></a>
+  <a href="https://github.com/rayriderdev/hibiki-remote/releases/latest"><img src="https://img.shields.io/badge/Version-v0.1.4-6D28D9?style=flat-square" alt="Version v0.1.4"></a>
   <img src="https://img.shields.io/badge/Windows%2010%2F11-x64-6D28D9?style=flat-square" alt="Windows 10/11 x64">
   <img src="https://img.shields.io/badge/UI-ZH--TW%20%7C%20ZH--CN%20%7C%20EN%20%7C%20JA-7C3AED?style=flat-square" alt="4-Language UI">
   <a href="./LICENSE.md"><img src="https://img.shields.io/badge/License-GPL--3.0--only-4C1D95?style=flat-square" alt="GPL-3.0-only"></a>
@@ -32,28 +32,20 @@
 
 ---
 
-## What's New in v0.1.3 & Key Features
+## What's New in v0.1.4 & Key Features
 
-- **High-Legibility UI Refresh (`WD-XL Lubrifont TC`, 133% Scale & Hover/Touch Info Bubbles)**
-  - Bundles **WD-XL Lubrifont TC** at **133%** default Windows UI scale with enlarged, crisp non-bold option labels for effortless readability.
-  - Non-essential static descriptions are tucked into clean **`?` hover/touch info bubbles**, keeping every settings page uncluttered.
-  - Redesigned **Device** hero card showcases the remote horizontally, while **remote connection status and battery gauge are unified in the bottom-left sidebar** across all pages.
-- **First-Run Setup Wizard (`首次啟動`) with Gemini & Groq Free API Guides**
-  - A dedicated 5-step sidebar checklist walks first-time users through UI language, Bluetooth pairing, service startup, Cloud AI setup, and one-click voice key binding.
-  - Includes built-in step-by-step instructions and direct links to obtain free API keys from **Google AI Studio (Gemini)** and **Groq Console**.
-- **TV-Style Floating Voice Subtitles (`Open Subtitles`)**
-  - When enabled and no active editable text cursor is detected (or in Always mode), spoken/translated text renders as large broadcast-style on-screen captions without sending stray keystrokes.
-  - Fully customizable: position (bottom / center / top), margin, font size (20–80px), font family, rounded semi-transparent black backdrop & opacity, drop shadow, circular outline stroke & color, auto-hide duration, live preview, plus a bindable **Toggle Subtitles** remote button action.
-- **Direct AI Voice Typing, Cross-Language Translation & Output Language Cycling**
-  - Hold the remote mic button to speak and release to type directly at your cursor — supporting **Traditional Chinese, Simplified Chinese, English, Japanese, and Original** output.
-  - New **Output Language Cycle** button action switches target output language with a single remote click (customizable cycle order & enabled languages), while the floating recording bubble displays the active output language badge (`繁中` / `简中` / `EN` / `日本語` / `原文`).
-- **Modular Lite → Full Offline ASR Add-on & GitHub Latest Release Updater**
-  - Start with the lightweight **Lite Portable** build; toggle **Offline ASR Engine Add-on** in Voice Settings anytime to download `Hibiki-Offline-ASR-Addon-0.1.3.zip` directly from GitHub Releases and unlock offline **Breeze-ASR-26** transcription.
-  - Built-in updater checks GitHub `/releases/latest` with SHA-256 verification.
-- **Chromecast Remote Wake Auto-Recovery**
-  - Automatically retries Chromecast voice GATT initialization as soon as a sleeping remote wakes up or any button is pressed, plus fast clean shutdown when asleep.
-- **Voice Edit Previous Sentence, One-Handed Shift Selection, Macros, Dictionary & Strict Privacy**
-  - Complete 4-language live UI (`繁體中文`, `简体中文`, `English`, `日本語`), never listens to your PC mic in the background, and stores all config & encrypted keys strictly locally with zero telemetry.
+- **3-Tier Power Saving Mode + Unmistakable Red-X Offline Tray Icon & Live Power Tier Status (New in v0.1.4)**
+  - Choose **Power Saving** (**Off / Normal / Aggressive**) under Device → General: **Off** prevents system idle sleep interruption with fastest reconnects; **Normal** balances battery; **Aggressive** sleeps until a physical button press wakes it.
+  - Whenever the service stops or the remote disconnects/sleeps, the taskbar tray icon immediately switches to a grey tile with a **vivid red `×` badge**; tray tooltips, right-click menu headers, and the bottom-left sidebar always show both connection state and active power-saving tier.
+- **Dedicated Cloud Transcription Models, Per-Provider Isolation & Dialect Guidance (New in v0.1.4)**
+  - Separate encrypted API key & model persistence per provider (Gemini / Groq / OpenAI / Custom) — unconfigured providers no longer falsely appear Ready; preset dropdown + custom model input inside a scrollable dialog.
+  - Defaults to dedicated transcription models: **Google Gemini `gemini-3.5-transcribe`** and **Groq `whisper-large-v3-turbo` / `whisper-large-v3`**, with inline dialect guidance (Google expects standard Mandarin for Chinese; Groq Whisper excels at Cantonese; local **Breeze-ASR-26** is best for Taiwanese Hokkien).
+- **Streamlined Icon-Based Button Mapping Cards (New in v0.1.4)**
+  - Removes redundant left keycaps (leader lines already point to each remote button) for wider 3-column cards with vector gesture icons (single `⊙`, double `⊙⊙`, long-press capsule), em-dash `—` for unset, and prohibited `⊘` for disabled slots.
+- **TV-Style Floating Subtitles (20–144px, 0%–100% Height Ratio & Original/Output Bilingual Table)**
+  - Auto-renders large broadcast captions when no text cursor is active (or in Always mode) with `20–144 px` font size, `0%–100%` screen height ratio (`5%` steps), bilingual original+output view, and a volatile comparison table.
+- **High-Legibility 133% UI (`WD-XL Lubrifont TC`), First-Run 5-Step Wizard, Modular Lite → Full Add-on & 4-Language UI**
+  - Start with the lightweight **Lite Portable** build and toggle **Offline ASR Engine Add-on** anytime to auto-download `Hibiki-Offline-ASR-Addon-0.1.4-win64.zip` from GitHub Releases; strict local privacy with zero PC mic eavesdropping or telemetry.
 
 ---
 
@@ -83,9 +75,8 @@ Defaults to **CPU software rendering (0 MB dGPU VRAM, won't wake NVIDIA GPUs)**:
 
 | Edition | Archive | Best For |
 | :--- | :--- | :--- |
-| **Lite Portable (Recommended)** | `Hibiki-Remote-0.1.3-TW-Lite-Portable.zip` | **Gemini / Groq / OpenAI Cloud AI Voice** or `Win+H` — smallest download; can upgrade in-app to Full via the Offline ASR Add-on switch |
-| **Offline ASR Add-on** | `Hibiki-Offline-ASR-Addon-0.1.3.zip` | Auto-downloaded by Lite edition when toggling Offline ASR Engine ON |
-| **Full Portable (Offline ASR)** | `Hibiki-Remote-0.1.3-TW-Full-Portable.zip` | Pre-bundled offline ASR runtime for air-gapped / offline Breeze-ASR-26 setups |
+| **Lite Portable (Recommended)** | `Hibiki-Remote-0.1.4-TW-Lite-Portable.zip` | **Gemini / Groq / OpenAI Cloud AI Voice** or `Win+H` — smallest download; can upgrade in-app to Full via the Offline ASR Add-on switch |
+| **Offline ASR Add-on** | `Hibiki-Offline-ASR-Addon-0.1.4-win64.zip` | Auto-downloaded by Lite edition when toggling Offline ASR Engine ON |
 
 1. Download and extract the `.zip` archive from [Latest Release](https://github.com/rayriderdev/hibiki-remote/releases/latest).
 2. Double-click **`Hibiki-Remote.exe`** — the **Hibiki** icon appears in the system tray.

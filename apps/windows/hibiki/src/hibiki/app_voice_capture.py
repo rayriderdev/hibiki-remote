@@ -146,12 +146,13 @@ class VoiceCaptureMixin:
     def _cloud_asr_settings(self) -> cloud_asr.CloudAsrSettings:
         """Build the live cloud ASR settings from config + local secret store."""
 
+        provider = config.cloud_asr_provider(self._config)
         return cloud_asr.CloudAsrSettings(
-            provider=config.cloud_asr_provider(self._config),
-            model=config.cloud_asr_model(self._config),
+            provider=provider,
+            model=config.cloud_asr_model(self._config, provider=provider),
             endpoint=config.cloud_asr_endpoint(self._config),
             output_script=config.asr_output_script(self._config),
-            api_key=cloud_asr.load_api_key(self._config_root),
+            api_key=cloud_asr.load_api_key(self._config_root, provider=provider),
             dictionary_entries=tuple(voice_dictionary.load_entries(self._config_root)),
         )
 

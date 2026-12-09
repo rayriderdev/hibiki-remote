@@ -853,6 +853,19 @@ EN_TRANSLATIONS: Dict[str, str] = {
     "清空": "Clear",
     "输出结果": "Output Result",
     "尚无字幕对照记录；按住遥控器语音键说话后将自动显示在此": "No subtitle comparison entries yet; hold the remote Voice key to speak and entries will appear here",
+    "节电模式": "Power Saving",
+    "不节能可防止系统休眠断服并加快重连；普通兼顾续航；积极省电将在遥控器休眠后按键再唤醒": "Off prevents system sleep interruption and reconnects fastest; Normal balances battery; Aggressive sleeps until a button press wakes it",
+    "不节能": "Off",
+    "普通": "Normal",
+    "积极": "Aggressive",
+    "省电": "Power",
+    "省电：%1": "Power: %1",
+    "已停止": "Stopped",
+    "遥控器未连接": "Remote Disconnected",
+    "Breeze-ASR-26 离线识别（约 1.56GB，支持国语、台语与中英夹杂，不联网、不限次数）": "Breeze-ASR-26 offline ASR (~1.56 GB, supports Mandarin, Taiwanese Hokkien & mixed English, fully offline)",
+    "方言说明：Google 模型中文以标准国语为主（尤其专用转录模型），广东话／台语较弱；讲广东话建议改用 Groq，讲台语建议用本机 Breeze-ASR-26。": "Dialect note: Google models expect standard Mandarin for Chinese (especially dedicated transcribe); use Groq for Cantonese or local Breeze-ASR-26 for Taiwanese.",
+    "方言说明：Whisper 引擎支持国语、广东话及多语辨识并转繁体输出；讲台语建议搭配本机 Breeze-ASR-26 效果最佳。": "Dialect note: Whisper supports Mandarin, Cantonese & multilingual speech converted to Traditional Chinese; local Breeze-ASR-26 is best for Taiwanese.",
+    "方言说明：国语、广东话与台语支持度取决于自定义端点所用的模型。": "Dialect note: Mandarin, Cantonese, and Taiwanese support depends on your custom endpoint model.",
 }
 
 # ---------------------------------------------------------------------------
@@ -1698,6 +1711,19 @@ JA_TRANSLATIONS: Dict[str, str] = {
     "清空": "クリア",
     "输出结果": "出力結果",
     "尚无字幕对照记录；按住遥控器语音键说话后将自动显示在此": "対照記録はまだありません。リモコンの音声ボタンを押して話すと自動で追加されます",
+    "节电模式": "省電力モード",
+    "不节能可防止系统休眠断服并加快重连；普通兼顾续航；积极省电将在遥控器休眠后按键再唤醒": "オフはスリープによる停止を防ぎ最速再接続、標準はバランス重視、積極はリモコン休止後にボタン押下で復帰",
+    "不节能": "オフ",
+    "普通": "標準",
+    "积极": "積極",
+    "省电": "省電力",
+    "省电：%1": "省電力：%1",
+    "已停止": "停止中",
+    "遥控器未连接": "リモコン未接続",
+    "Breeze-ASR-26 离线识别（约 1.56GB，支持国语、台语与中英夹杂，不联网、不限次数）": "Breeze-ASR-26 オフライン認識（約 1.56GB、中国語・台湾語・英語混在に対応、通信不要）",
+    "方言说明：Google 模型中文以标准国语为主（尤其专用转录模型），广东话／台语较弱；讲广东话建议改用 Groq，讲台语建议用本机 Breeze-ASR-26。": "方言の目安：Google モデルは標準中国語（普通話）向けで広東語・台湾語は弱めです。広東語は Groq、台湾語はローカル Breeze-ASR-26 を推奨します。",
+    "方言说明：Whisper 引擎支持国语、广东话及多语辨识并转繁体输出；讲台语建议搭配本机 Breeze-ASR-26 效果最佳。": "方言の目安：Whisper は標準中国語・広東語など多言語に対応して繁体字出力できます。台湾語はローカル Breeze-ASR-26 が最適です。",
+    "方言说明：国语、广东话与台语支持度取决于自定义端点所用的模型。": "方言の目安：標準中国語・広東語・台湾語への対応はカスタムエンドポイントのモデルに依存します。",
 }
 
 _DYNAMIC_PATTERNS_EN = (

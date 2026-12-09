@@ -831,6 +831,45 @@ ApplicationWindow {
                     y: 8
                     spacing: 2
 
+                    Item {
+                        width: 216
+                        height: 28
+
+                        Row {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 10
+                            anchors.right: parent.right
+                            anchors.rightMargin: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 6
+
+                            Rectangle {
+                                width: 8
+                                height: 8
+                                radius: 4
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: SettingsController.bridgeConnected
+                                    ? window.tokens.successColor
+                                    : (SettingsController.bridgeRunning
+                                        ? window.tokens.voiceAccent
+                                        : window.tokens.errorColor)
+                            }
+
+                            Label {
+                                objectName: "trayMenuStatusSummary"
+                                text: SettingsController.trayStatusSummary
+                                color: window.tokens.textSecondary
+                                font.family: window.tokens.fontFamily
+                                font.pixelSize: window.tokens.fontSizeSmall
+                                font.weight: Font.Normal
+                                elide: Text.ElideRight
+                                width: parent.width - 14
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                        }
+                    }
+                    TrayMenuSeparator {}
+
                     TrayMenuAction {
                         objectName: "trayMenuOpenWindow"
                         label: qsTr("打开%1").arg(
@@ -1225,7 +1264,7 @@ ApplicationWindow {
                                 ? window.tokens.successColor
                                 : (SettingsController.bridgeRunning
                                     ? window.tokens.voiceAccent
-                                    : window.tokens.textTertiary)
+                                    : window.tokens.errorColor)
                         }
 
                         Label {
@@ -1233,16 +1272,28 @@ ApplicationWindow {
                             text: SettingsController.bridgeConnected
                                 ? qsTr("已连接")
                                 : (SettingsController.bridgeRunning
-                                    ? qsTr("连接中")
-                                    : qsTr("未连接"))
+                                    ? qsTr("未连接")
+                                    : qsTr("已停止"))
                             color: SettingsController.bridgeConnected
                                 ? window.tokens.successText
-                                : window.tokens.textSecondary
+                                : (SettingsController.bridgeRunning
+                                    ? window.tokens.textSecondary
+                                    : window.tokens.errorColor)
                             font.family: window.tokens.fontFamily
                             font.pixelSize: 12
                             font.weight: Font.Normal
                             anchors.verticalCenter: parent.verticalCenter
                         }
+                    }
+
+                    Label {
+                        objectName: "sidebarPowerSavingLabel"
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: qsTr("省电：%1").arg(SettingsController.powerSavingModeLabel)
+                        color: window.tokens.textTertiary
+                        font.family: window.tokens.fontFamily
+                        font.pixelSize: 11
+                        font.weight: Font.Normal
                     }
                 }
             }

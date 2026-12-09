@@ -213,10 +213,31 @@ def next_output_script(current: object, cycle_raw: object) -> str:
     return enabled[(idx + 1) % len(enabled)]
 
 DEFAULT_MODELS: Dict[str, str] = {
-    PROVIDER_GEMINI: "gemini-2.5-flash",
+    PROVIDER_GEMINI: "gemini-3.5-transcribe",
     PROVIDER_GROQ: "whisper-large-v3-turbo",
     PROVIDER_OPENAI: "gpt-4o-mini-transcribe",
     PROVIDER_CUSTOM: "whisper-1",
+}
+
+PROVIDER_MODELS: Dict[str, Tuple[str, ...]] = {
+    PROVIDER_GEMINI: (
+        "gemini-3.5-transcribe",
+        "gemini-3.5-flash-lite",
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-flash",
+    ),
+    PROVIDER_GROQ: (
+        "whisper-large-v3-turbo",
+        "whisper-large-v3",
+    ),
+    PROVIDER_OPENAI: (
+        "gpt-4o-mini-transcribe",
+        "gpt-4o-transcribe",
+        "whisper-1",
+    ),
+    PROVIDER_CUSTOM: (
+        "whisper-1",
+    ),
 }
 
 DEFAULT_ENDPOINTS: Dict[str, str] = {
@@ -227,11 +248,16 @@ DEFAULT_ENDPOINTS: Dict[str, str] = {
 }
 
 DEFAULT_CHAT_MODELS: Dict[str, str] = {
+    PROVIDER_GEMINI: "gemini-3.5-flash-lite",
     PROVIDER_GROQ: "qwen/qwen3.8-27b",
     PROVIDER_OPENAI: "gpt-4o-mini",
 }
 
 DEFAULT_CHAT_MODEL_CANDIDATES: Dict[str, Tuple[str, ...]] = {
+    PROVIDER_GEMINI: (
+        "gemini-3.5-flash-lite",
+        "gemini-2.5-flash-lite",
+    ),
     PROVIDER_GROQ: (
         "qwen/qwen3.8-27b",
         "openai/gpt-oss-20b",
@@ -242,6 +268,20 @@ DEFAULT_CHAT_MODEL_CANDIDATES: Dict[str, Tuple[str, ...]] = {
         "gpt-4.1-mini",
     ),
 }
+
+
+def provider_model_presets(provider: object) -> Tuple[str, ...]:
+    """Return recommended model IDs for one cloud ASR provider."""
+
+    return PROVIDER_MODELS.get(
+        normalize_provider(provider), PROVIDER_MODELS[DEFAULT_PROVIDER]
+    )
+
+
+def is_gemini_transcribe_model(model: str) -> bool:
+    """Return True when ``model`` is a dedicated Gemini transcription model."""
+
+    return "transcribe" in str(model or "").strip().casefold()
 
 DEFAULT_CHAT_ENDPOINTS: Dict[str, str] = {
     PROVIDER_GROQ: "https://api.groq.com/openai/v1/chat/completions",
@@ -465,53 +505,32 @@ def _dpapi_unprotect(ciphertext: bytes) -> Optional[bytes]:
         return None
 
 
+_LEGACY_DEFAULT_KEY_SLOT = "_default"
+
+
 def secret_path(config_root: Path) -> Path:
     return Path(config_root) / SECRET_FILENAME
 
 
-def save_api_key(config_root: Path, api_key: str) -> None:
-    """Persist the user's cloud ASR API key locally (DPAPI-protected on Windows)."""
-
-    path = secret_path(config_root)
-    cleaned = str(api_key or "").strip()
-    if not cleaned:
-        try:
-            path.unlink(missing_ok=True)
-        except OSError:
-            pass
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    raw = cleaned.encode("utf-8")
+def _encode_secret_entry(plaintext: str) -> Dict[str, str]:
+    raw = plaintext.encode("utf-8")
     protected = _dpapi_protect(raw)
     if protected is not None:
-        payload = {
+        return {
             "encoding": "dpapi",
             "data": base64.b64encode(protected).decode("ascii"),
         }
-    else:
-        payload = {
-            "encoding": "plain",
-            "data": cleaned,
-        }
-    temp = path.with_name(path.name + ".tmp")
-    temp.write_text(json.dumps(payload, ensure_ascii=True), encoding="utf-8")
-    os.replace(temp, path)
+    return {
+        "encoding": "plain",
+        "data": plaintext,
+    }
 
 
-def load_api_key(config_root: Path) -> str:
-    """Load the locally persisted cloud ASR API key, or ``""`` when unset."""
-
-    path = secret_path(config_root)
-    if not path.is_file():
+def _decode_secret_entry(entry: object) -> str:
+    if not isinstance(entry, dict):
         return ""
-    try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return ""
-    if not isinstance(doc, dict):
-        return ""
-    encoding = str(doc.get("encoding", "")).strip().lower()
-    data = str(doc.get("data", "")).strip()
+    encoding = str(entry.get("encoding", "")).strip().lower()
+    data = str(entry.get("data", "")).strip()
     if not data:
         return ""
     if encoding == "dpapi":
@@ -531,8 +550,123 @@ def load_api_key(config_root: Path) -> str:
     return ""
 
 
-def api_key_configured(config_root: Path) -> bool:
-    return bool(load_api_key(config_root))
+def _infer_legacy_key_provider(api_key: str) -> Optional[str]:
+    """Infer provider for legacy single-key files so keys do not bleed across providers."""
+
+    cleaned = str(api_key or "").strip()
+    if not cleaned:
+        return None
+    if cleaned.startswith("AIza"):
+        return PROVIDER_GEMINI
+    if cleaned.startswith("gsk_"):
+        return PROVIDER_GROQ
+    if cleaned.startswith("sk-"):
+        return PROVIDER_OPENAI
+    return None
+
+
+def _read_secret_map(config_root: Path) -> Dict[str, Dict[str, str]]:
+    """Read raw secret entries keyed by provider (migrating v1 single-key layout in memory)."""
+
+    path = secret_path(config_root)
+    if not path.is_file():
+        return {}
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(doc, dict):
+        return {}
+    raw_providers = doc.get("providers")
+    if isinstance(raw_providers, dict):
+        result: Dict[str, Dict[str, str]] = {}
+        for key, entry in raw_providers.items():
+            if isinstance(key, str) and isinstance(entry, dict):
+                result[key] = dict(entry)
+        return result
+    # Legacy v1 single-key payload: attribute by known key prefix when possible.
+    legacy_value = _decode_secret_entry(doc)
+    if not legacy_value:
+        return {}
+    inferred = _infer_legacy_key_provider(legacy_value) or _LEGACY_DEFAULT_KEY_SLOT
+    return {
+        inferred: {
+            "encoding": str(doc.get("encoding", "")),
+            "data": str(doc.get("data", "")),
+        }
+    }
+
+
+def save_api_key(
+    config_root: Path, api_key: str, *, provider: Optional[str] = None
+) -> None:
+    """Persist the user's cloud ASR API key locally per provider (DPAPI-protected on Windows)."""
+
+    path = secret_path(config_root)
+    cleaned = str(api_key or "").strip()
+
+    if provider is None:
+        if not cleaned:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                pass
+            return
+        providers_map = _read_secret_map(config_root)
+        slot = _infer_legacy_key_provider(cleaned) or _LEGACY_DEFAULT_KEY_SLOT
+        providers_map[slot] = _encode_secret_entry(cleaned)
+    else:
+        slot = normalize_provider(provider)
+        providers_map = _read_secret_map(config_root)
+        if not cleaned:
+            providers_map.pop(slot, None)
+            if not providers_map:
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                return
+        else:
+            providers_map[slot] = _encode_secret_entry(cleaned)
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "version": 2,
+        "providers": providers_map,
+    }
+    temp = path.with_name(path.name + ".tmp")
+    temp.write_text(json.dumps(payload, ensure_ascii=True), encoding="utf-8")
+    os.replace(temp, path)
+
+
+def load_api_key(config_root: Path, *, provider: Optional[str] = None) -> str:
+    """Load the locally persisted cloud ASR API key for ``provider``, or ``""`` when unset."""
+
+    providers_map = _read_secret_map(config_root)
+    if not providers_map:
+        return ""
+    if provider is not None:
+        target = normalize_provider(provider)
+        value = _decode_secret_entry(providers_map.get(target))
+        if value:
+            return value
+        # For custom endpoints only, allow an unprefixed legacy default key.
+        if target == PROVIDER_CUSTOM:
+            return _decode_secret_entry(providers_map.get(_LEGACY_DEFAULT_KEY_SLOT))
+        return ""
+    # Legacy caller without provider: check _default first, then any configured provider.
+    default_val = _decode_secret_entry(providers_map.get(_LEGACY_DEFAULT_KEY_SLOT))
+    if default_val:
+        return default_val
+    for slot in VALID_PROVIDERS:
+        val = _decode_secret_entry(providers_map.get(slot))
+        if val:
+            return val
+    return ""
+
+
+def api_key_configured(config_root: Path, *, provider: Optional[str] = None) -> bool:
+    return bool(load_api_key(config_root, provider=provider))
 
 
 def postprocess_text(text: str, output_script: str) -> str:
@@ -657,6 +791,26 @@ def _parse_gemini_bilingual_output(raw_text: str) -> Tuple[str, str]:
     return "", str(raw_text or "").strip()
 
 
+def _build_gemini_transcribe_payload(wav_bytes: bytes) -> bytes:
+    """Build a pure audio-only payload for dedicated Gemini transcription models."""
+
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {
+                        "inlineData": {
+                            "mimeType": "audio/wav",
+                            "data": base64.b64encode(wav_bytes).decode("ascii"),
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+    return json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+
 def _extract_gemini_text(response_doc: dict) -> str:
     candidates = response_doc.get("candidates")
     if not isinstance(candidates, list) or not candidates:
@@ -665,13 +819,41 @@ def _extract_gemini_text(response_doc: dict) -> str:
     parts = content.get("parts") if isinstance(content, dict) else None
     if not isinstance(parts, list):
         return ""
-    texts = [
-        str(part.get("text", ""))
-        for part in parts
-        if isinstance(part, dict)
-        and part.get("text")
-        and not part.get("thought")
-    ]
+    texts: List[str] = []
+    for part in parts:
+        if not isinstance(part, dict) or part.get("thought"):
+            continue
+        audio_tx = part.get("audioTranscription") or part.get("audio_transcription")
+        if audio_tx is not None:
+            if isinstance(audio_tx, str) and audio_tx.strip():
+                texts.append(audio_tx)
+                continue
+            if isinstance(audio_tx, dict):
+                tx_text = audio_tx.get("text") or audio_tx.get("transcript")
+                if isinstance(tx_text, str) and tx_text.strip():
+                    texts.append(tx_text)
+                    continue
+                segments = audio_tx.get("segments")
+                if isinstance(segments, list):
+                    seg_texts = [
+                        str(seg.get("text", "")).strip()
+                        for seg in segments
+                        if isinstance(seg, dict) and str(seg.get("text", "")).strip()
+                    ]
+                    if seg_texts:
+                        texts.append(" ".join(seg_texts))
+                        continue
+            elif isinstance(audio_tx, list):
+                seg_texts = [
+                    str(seg.get("text", "")).strip()
+                    for seg in audio_tx
+                    if isinstance(seg, dict) and str(seg.get("text", "")).strip()
+                ]
+                if seg_texts:
+                    texts.append(" ".join(seg_texts))
+                    continue
+        if part.get("text"):
+            texts.append(str(part.get("text", "")))
     return "".join(texts).strip()
 
 
@@ -703,14 +885,18 @@ def transcribe_pcm_detailed(
     wav_bytes = pcm_to_wav_bytes(pcm, sample_rate=sample_rate)
     model = settings.resolved_model()
     prompt_terms = voice_dictionary.build_prompt_terms(settings.dictionary_entries)
+    gemini_dedicated = provider == PROVIDER_GEMINI and is_gemini_transcribe_model(model)
 
     if provider == PROVIDER_GEMINI:
-        body = _build_gemini_payload(
-            wav_bytes,
-            output_script=settings.output_script,
-            prompt_terms=prompt_terms,
-            include_original=include_original,
-        )
+        if gemini_dedicated:
+            body = _build_gemini_transcribe_payload(wav_bytes)
+        else:
+            body = _build_gemini_payload(
+                wav_bytes,
+                output_script=settings.output_script,
+                prompt_terms=prompt_terms,
+                include_original=include_original,
+            )
         headers = {
             "Content-Type": "application/json",
             "User-Agent": _USER_AGENT,
@@ -792,24 +978,39 @@ def transcribe_pcm_detailed(
     original_spoken = ""
     if provider == PROVIDER_GEMINI:
         gemini_raw = _extract_gemini_text(doc)
-        if include_original and normalize_output_script(settings.output_script) != OUTPUT_SCRIPT_RAW:
+        if (
+            not gemini_dedicated
+            and include_original
+            and normalize_output_script(settings.output_script) != OUTPUT_SCRIPT_RAW
+        ):
             original_spoken, raw_text = _parse_gemini_bilingual_output(gemini_raw)
         else:
             raw_text = gemini_raw
+            if gemini_dedicated:
+                original_spoken = raw_text
     else:
         raw_text = str(doc.get("text", "")).strip()
         original_spoken = raw_text
 
     if (
         raw_text
-        and provider != PROVIDER_GEMINI
+        and (provider != PROVIDER_GEMINI or gemini_dedicated)
         and needs_translation(raw_text, settings.output_script)
     ):
-        translated = _translate_text_via_chat_api(
-            raw_text,
-            settings,
-            timeout=timeout,
-            _opener=_opener,
+        translated = (
+            _translate_text_via_gemini(
+                raw_text,
+                settings,
+                timeout=timeout,
+                _opener=_opener,
+            )
+            if provider == PROVIDER_GEMINI
+            else _translate_text_via_chat_api(
+                raw_text,
+                settings,
+                timeout=timeout,
+                _opener=_opener,
+            )
         )
         if translated:
             raw_text = translated
@@ -981,6 +1182,88 @@ def _discover_chat_model(
             if preferred in mid.casefold():
                 return mid
     return candidates[0]
+
+
+def _translate_text_via_gemini(
+    source_text: str,
+    settings: CloudAsrSettings,
+    *,
+    timeout: float = REQUEST_TIMEOUT_SECONDS,
+    _opener: Optional[Callable[[urllib.request.Request, float], bytes]] = None,
+) -> str:
+    """Translate transcribed text into ``settings.output_script`` via Gemini flash text API."""
+
+    api_key = settings.api_key.strip()
+    candidates = list(DEFAULT_CHAT_MODEL_CANDIDATES.get(PROVIDER_GEMINI, ()))
+    if not api_key or not candidates:
+        return source_text
+    script = normalize_output_script(settings.output_script)
+    target_instruction = {
+        OUTPUT_SCRIPT_ZH_TW: (
+            "請將以下語音轉錄文字翻譯成自然流暢的台灣繁體中文（使用台灣慣用語與全形標點）。"
+        ),
+        OUTPUT_SCRIPT_ZH_CN: "请将以下语音转录文字翻译成自然流畅的简体中文。",
+        OUTPUT_SCRIPT_EN: "Translate the following speech transcript into natural, fluent English with proper punctuation.",
+        OUTPUT_SCRIPT_JA: "以下の音声文字起こしを自然で丁寧な日本語に翻訳してください。",
+    }.get(script)
+    if not target_instruction:
+        return source_text
+    prompt_terms = voice_dictionary.build_prompt_terms(settings.dictionary_entries)
+    prompt = (
+        f"{target_instruction} Output ONLY the translated text itself without quotes, labels, or explanations."
+    )
+    if prompt_terms:
+        prompt += f" Preferred proper nouns/terms: {prompt_terms}."
+    prompt += f"\n\n{source_text}"
+
+    headers = {
+        "Content-Type": "application/json",
+        "User-Agent": _USER_AGENT,
+        "x-goog-api-key": api_key,
+    }
+    body = json.dumps(
+        {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.0},
+        },
+        ensure_ascii=False,
+    ).encode("utf-8")
+
+    for model in candidates:
+        endpoint = DEFAULT_ENDPOINTS[PROVIDER_GEMINI].format(
+            model=urllib.parse.quote(model, safe=".-_:")
+        )
+        request = urllib.request.Request(
+            endpoint, data=body, headers=headers, method="POST"
+        )
+        try:
+            if _opener is not None:
+                raw_response = _opener(request, timeout)
+            else:
+                with urllib.request.urlopen(
+                    request, timeout=timeout, context=_ssl_context()
+                ) as resp:
+                    raw_response = resp.read()
+            doc = json.loads(raw_response.decode("utf-8"))
+            translated = _extract_gemini_text(doc) if isinstance(doc, dict) else ""
+            if translated:
+                for left, right in (("「", "」"), ("『", "』"), ('"', '"')):
+                    if (
+                        len(translated) >= 2
+                        and translated.startswith(left)
+                        and translated.endswith(right)
+                    ):
+                        translated = translated[1:-1].strip()
+                        break
+                return translated
+            return source_text
+        except urllib.error.HTTPError as exc:
+            if getattr(exc, "code", 0) in (400, 404):
+                continue
+            return source_text
+        except Exception:  # noqa: BLE001 - fall back to raw transcript cleanly
+            return source_text
+    return source_text
 
 
 def _translate_text_via_chat_api(
@@ -1276,9 +1559,41 @@ def edit_text_with_audio(
         api_key = settings.api_key.strip()
         if not api_key:
             raise CloudAsrError(i18n.t("尚未设置云端语音 API 密钥"))
+        model = settings.resolved_model()
+        if is_gemini_transcribe_model(model):
+            # Dedicated transcription models do not accept prompt instructions;
+            # transcribe first, apply instant local edit rules, then fall back to Gemini flash.
+            instruction = transcribe_pcm(
+                pcm,
+                settings,
+                sample_rate=sample_rate,
+                timeout=timeout,
+                _opener=_opener,
+            )
+            local_result = voice_edit.apply_local_edit_command(base, instruction)
+            if local_result.matched:
+                return local_result.new_text
+            fallback_model = DEFAULT_CHAT_MODELS.get(
+                PROVIDER_GEMINI, "gemini-3.5-flash-lite"
+            )
+            fallback_settings = CloudAsrSettings(
+                provider=PROVIDER_GEMINI,
+                model=fallback_model,
+                endpoint=settings.endpoint,
+                output_script=settings.output_script,
+                api_key=api_key,
+                dictionary_entries=settings.dictionary_entries,
+            )
+            return edit_text_with_audio(
+                pcm,
+                base,
+                fallback_settings,
+                sample_rate=sample_rate,
+                timeout=timeout,
+                _opener=_opener,
+            )
         endpoint = settings.resolved_endpoint()
         wav_bytes = pcm_to_wav_bytes(pcm, sample_rate=sample_rate)
-        model = settings.resolved_model()
         prompt_terms = voice_dictionary.build_prompt_terms(settings.dictionary_entries)
         body = _build_gemini_edit_payload(
             wav_bytes,

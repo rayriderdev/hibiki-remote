@@ -5,7 +5,7 @@
 <h1 align="center">HiBiKi AI — 響（Hibiki-Remote）</h1>
 
 <p align="center">
-  <strong>把藍牙電視遙控器變成 Windows 的單手 AI 語音輸入、即時翻譯、電視大字字幕與快捷控制器（v0.1.3）</strong>
+  <strong>把藍牙電視遙控器變成 Windows 的單手 AI 語音輸入、即時翻譯、電視大字字幕與快捷控制器（v0.1.4）</strong>
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="https://rayriderdev.github.io/hibiki-remote/"><img src="https://img.shields.io/badge/%E7%B7%9A%E4%B8%8A%E8%AA%AA%E6%98%8E%E6%9B%B8-GitHub%20Pages-A855F7?style=flat-square" alt="線上說明書"></a>
-  <a href="https://github.com/rayriderdev/hibiki-remote/releases/latest"><img src="https://img.shields.io/badge/Version-v0.1.3-6D28D9?style=flat-square" alt="Version v0.1.3"></a>
+  <a href="https://github.com/rayriderdev/hibiki-remote/releases/latest"><img src="https://img.shields.io/badge/Version-v0.1.4-6D28D9?style=flat-square" alt="Version v0.1.4"></a>
   <img src="https://img.shields.io/badge/Windows%2010%2F11-x64-6D28D9?style=flat-square" alt="Windows 10/11 x64">
   <img src="https://img.shields.io/badge/UI-%E7%B9%81%20%7C%20%E7%AE%80%20%7C%20EN%20%7C%20%E6%97%A5-7C3AED?style=flat-square" alt="四語介面">
   <a href="./LICENSE.md"><img src="https://img.shields.io/badge/License-GPL--3.0--only-4C1D95?style=flat-square" alt="GPL-3.0-only"></a>
@@ -32,32 +32,25 @@
 
 ---
 
-## v0.1.3 焦點更新與核心特色
+## v0.1.4 焦點更新與核心特色
 
-- **全新高可讀性介面（WD-XL Lubrifont + 133% 放大 + 懸停氣泡說明）**
-  - 內建打包 **WD-XL Lubrifont TC** 字體，預設以 **133%** 比例呈現、所有設定選項全面放大且採非加粗清晰筆畫。
-  - 非必要靜態說明預設收納於選項旁的 **`?` 懸停／觸摸氣泡** 中，滑鼠停靠或觸控點擊即顯示完整提示，介面更乾淨好讀。
-  - **裝置頁橫放遙控器主卡**，並將遙控器**已連線狀態與電量圓環整合顯示於視窗左下角**，在每個分頁都能一目了然。
-- **「首次啟動」5 步驟引導頁（內建 Gemini / Groq 免費 API 教學）**
-  - 側欄新增「首次啟動」引導清單，逐項確認介面語言、藍牙配對、背景服務、雲端 AI 金鑰與語音鍵綁定。
-  - 內建 **Google Gemini（AI Studio）** 與 **Groq Console** 免費 API Key 圖文步驟教學與一鍵開啟連結，新手 3 分鐘即可上手。
-- **電視風格浮動語音字幕（無游標自動顯示）**
-  - 開啟「打開字幕」後，當前景視窗沒有可輸入的文字游標（例如看簡報、看影片或遠端討論）時，說出或翻譯後的語音會自動以**電視大字字幕**顯示於螢幕底部／置中／頂部（亦可選擇「總是顯示字幕」）。
-  - 完整自訂字幕位置、邊距、字級（20–80px）、字型、半透明圓角黑底框與透明度、立體陰影、圓形外框描邊與顏色、自動隱藏秒數，並提供一鍵即時預覽與遙控器按鍵「**開啟／關閉字幕**」快速切換。
-- **直出 AI 語音打字、跨語言即時翻譯與「語種輸出切換」**
-  - 按住遙控器語音鍵說話、放開即直接打字；輸出語言支援 **繁體中文（台灣）／简体中文／English／日本語／原文**，說中文可輸出英文／日文，說日文可輸出中文／英文。
-  - 新增「**語種輸出切換**」遙控器按鍵動作：每按一次即可依序輪換輸出語種（預設 `繁中 → 簡中 → English → 日本語`），並可在語音頁自由調整**輪換順序與啟用語種**。
-  - 錄音浮動波形氣泡左側同步顯示目前輸出語種徽章（`繁中` / `简中` / `EN` / `日本語` / `原文`），不再怕切錯語言。
-- **精簡版一鍵外掛升級為完整版（Lite → Full）＆ GitHub 最新版自動檢查**
-  - 不再需要重複下載整包完整版！從輕量的 **Lite 精簡版**出發，若需要離線辨識，只要打開「語音 → 離線語音引擎外掛」開關，即自動從 GitHub Release 下載外掛並啟用 **MediaTek Breeze-ASR-26** 本機離線國台語模型。
-  - 內建連結 GitHub `releases/latest` 的版本更新檢查與 SHA-256 驗證。
-- **Chromecast 遙控器喚醒自動重連語音通道**
-  - 即使啟動程式時遙控器處於休眠狀態，後續只要喚醒遙控器或按下任一按鍵，系統即自動重試並立刻接通語音通道；休眠狀態下關閉程式也更迅速乾淨。
-- **語音修改上一句、單手選字模式、鍵盤巨集與常用字字典**
-  - 支援口說改錯字（自動退格替換）、單手 Shift 鎖定選字、多步驟鍵盤巨集、專有名詞字典、完整設定備份（可選含 API Key）與開機自動匯入。
-- **四語介面即時切換 & 嚴格本機隱私**
-  - 完整支援 **繁體中文、简体中文、English、日本語** 四語即時切換（免重啟）。
-  - **絕不背景偷聽電腦麥克風**；所有設定與加密後的 API Key 僅存於本機 `%LOCALAPPDATA%\Hibiki\`（可攜版位於 `data\`），零遙測。
+- **三段節能模式 ＋ 系統匣紅叉離線圖示＆省電檔位即時提示（v0.1.4 新增）**
+  - 「裝置頁 → 通用設定」新增**節電模式**（**不節能 / 普通 / 積極**）：不節能可防止系統閒置休眠中斷服務並加速重連；普通兼顧續航；積極省電則於遙控器休眠後待按實體鍵再喚醒。
+  - **系統匣圖示一眼辨識**：只要服務停止或遙控器斷線／休眠，工作列圖示立即切換為灰階＋右下角**鮮紅白 `×` 標章**；懸停提示、右鍵選單頂端與主視窗左下角同步顯示目前連線狀態與省電檔位（不節能／普通／積極）。
+- **雲端 AI 專用轉錄模型整合、逐供應商隔離與方言支援提示（v0.1.4 新增）**
+  - 各供應商（Gemini / Groq / OpenAI / 自訂）**獨立加密儲存 API Key 與模型記憶**，未填金鑰不再誤顯示「已就緒」；提供**預設模型下拉選單＋自由填入自訂模型**，語音設定彈窗支援流暢捲動不再截斷。
+  - 全面對接專用轉錄模型：**Google Gemini 預設 `gemini-3.5-transcribe`**（兼支援 `gemini-3.5-flash-lite` / `gemini-2.5-flash-lite`）、**Groq 預設 `whisper-large-v3-turbo` / `whisper-large-v3`**。
+  - 內建引擎**方言說明**：Google Gemini 中文以標準國語為主；若需講**廣東話**建議改用 Groq Whisper；若常講**台語（閩南語）**建議搭配本機離線 **Breeze-ASR-26**。
+- **精簡按鍵對應頁卡片（v0.1.4 新增）**
+  - 取消卡片最左側鍵名格（已有導引線指向實體按鈕），改為 3 欄等寬手勢格；以線條圖示取代文字（單擊 `⊙`／雙擊 `⊙⊙`／長按膠囊條）、未設定改以短橫線 `—`、停用改以禁止通行標誌 `⊘`。
+- **電視風格浮動語音字幕（最大 144px、0%–100% 高度比例、原文/輸出雙語對照）**
+  - 開啟「打開字幕」後，當前景視窗沒有文字游標（看影片、簡報、討論）時自動以電視大字字幕顯示於螢幕（亦可選「總是顯示」），支援 `20–144 px` 字級、螢幕高度比例 `0%–100%`（`5%` 刻度）、黑框／陰影／描邊、原文與輸出上下對照及語音頁即時對照表。
+- **高可讀性介面（WD-XL Lubrifont + 133% 放大 + 懸停氣泡）＆「首次啟動」5 步驟引導**
+  - 內建 **WD-XL Lubrifont TC**（133% 非加粗字級）、`?` 氣泡說明、橫放遙控器裝置卡、Gemini / Groq 免費 API Key 教學與四語（繁中／簡中／EN／日本語）免重啟即時切換。
+- **Lite 一鍵外掛升級為 Full（Breeze-ASR-26）＆ GitHub 最新版自動檢查**
+  - 從輕量 **Lite 可攜版**出發，需要離線辨識時開啟「離線語音引擎外掛」即自動自 GitHub Release 下載 `Hibiki-Offline-ASR-Addon-0.1.4-win64.zip` 升級。
+- **語音修改上一句、單手選字模式、鍵盤巨集、常用字字典與嚴格本機隱私**
+  - **絕不背景偷聽電腦麥克風**；所有設定與加密金鑰僅存本機（可攜版位於 `data\`），零遙測。
 
 ---
 
@@ -87,9 +80,8 @@
 
 | 版本 | 檔案名稱 | 適用對象 |
 | :--- | :--- | :--- |
-| **純雲端精簡版（Lite，推薦）** | `Hibiki-Remote-0.1.3-TW-Lite-Portable.zip` | 使用 **Gemini / Groq / OpenAI 雲端 AI 語音** 或 Windows `Win+H`，體積最精簡；日後需要離線辨識可直接在程式內開啟「離線語音引擎外掛」一鍵升級 |
-| **離線語音引擎外掛（Addon）** | `Hibiki-Offline-ASR-Addon-0.1.3.zip` | 供 Lite 版程式內自動下載合併使用，升級後即可免連網執行 **Breeze-ASR-26** |
-| **離線完整版（Full）** | `Hibiki-Remote-0.1.3-TW-Full-Portable.zip` | 直接內含離線語音引擎執行期，適合完全離線環境部署 |
+| **純雲端精簡版（Lite，推薦）** | `Hibiki-Remote-0.1.4-TW-Lite-Portable.zip` | 使用 **Gemini / Groq / OpenAI 雲端 AI 語音** 或 Windows `Win+H`，體積最精簡；日後需要離線辨識可直接在程式內開啟「離線語音引擎外掛」一鍵升級 |
+| **離線語音引擎外掛（Addon）** | `Hibiki-Offline-ASR-Addon-0.1.4-win64.zip` | 供 Lite 版程式內自動下載合併使用，升級後即可免連網執行 **Breeze-ASR-26** |
 
 1. 前往 [Releases（最新版）](https://github.com/rayriderdev/hibiki-remote/releases/latest) 下載對應版本的 `.zip` 壓縮檔並完整解壓縮。
 2. 雙擊資料夾內的 **`Hibiki-Remote.exe`**，系統匣會出現 **「響」** 圖示。

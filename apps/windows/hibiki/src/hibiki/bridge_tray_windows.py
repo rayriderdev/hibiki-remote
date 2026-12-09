@@ -39,6 +39,7 @@ NIF_ICON = 0x00000002
 NIF_TIP = 0x00000004
 
 MF_STRING = 0x00000000
+MF_GRAYED = 0x00000001
 MF_SEPARATOR = 0x00000800
 TPM_RIGHTBUTTON = 0x0002
 TPM_RETURNCMD = 0x0100
@@ -207,6 +208,9 @@ class BridgeTray:
         # 目前跟隨的系統匣徽章 PNG（None=用預設圖示）及其 mtime。
         self._badge_png: Path | None = None
         self._badge_mtime: float | None = None
+        self._icon_state: str = "off"
+        self._power_saving_mode: str = self._read_power_saving_mode()
+        self._tooltip = self._build_status_tooltip()
 
     @property
     def startup_error(self) -> str:
@@ -478,8 +482,43 @@ class BridgeTray:
             self._owned_icons.clear()
             user32.UnregisterClassW(class_name, instance)
 
+    def _read_power_saving_mode(self) -> str:
+        try:
+            return config.power_saving_mode(config.load_config(config.config_path()))
+        except Exception:
+            return config.POWER_SAVING_NORMAL
+
+    def _read_connection_state(self) -> str:
+        try:
+            status = bridge_runtime_status.read_status(config.config_root())
+        except Exception:
+            status = None
+        if (
+            status is not None
+            and status.connection_state
+            == bridge_runtime_status.BridgeConnectionState.CONNECTED
+        ):
+            return "connected"
+        return "off"
+
+    def _build_status_tooltip(self) -> str:
+        state_text = (
+            i18n.t("已连接")
+            if self._icon_state == "connected"
+            else i18n.t("遥控器未连接")
+        )
+        power_label = config.power_saving_mode_label(self._power_saving_mode)
+        return (
+            f"{product_identity.DISPLAY_NAME} · {state_text}"
+            f"｜{i18n.t('省电')}：{power_label}"
+        )[:127]
+
     def _load_icon(self, user32, shell32) -> int:
-        if self._badge_png is not None and self._badge_png.is_file():
+        if (
+            self._icon_state == "connected"
+            and self._badge_png is not None
+            and self._badge_png.is_file()
+        ):
             ico = _png_as_icon_file(self._badge_png)
             if ico is not None:
                 width, height = _system_small_icon_size(user32)
@@ -489,12 +528,17 @@ class BridgeTray:
                 if handle:
                     self._owned_icons.append(int(handle))
                     return int(handle)
-        tray_png = resources.find_tray_icon(classic=self._classic_mode)
+        tray_png = resources.find_tray_icon(
+            self._icon_state, classic=self._classic_mode
+        )
         if tray_png is not None:
             tray_ico = tray_png.with_suffix(".ico")
-            if tray_ico.is_file():
+            if not tray_ico.is_file():
+                tray_ico = _png_as_icon_file(tray_png)
+            if tray_ico is not None and tray_ico.is_file():
+                width, height = _system_small_icon_size(user32)
                 handle = user32.LoadImageW(
-                    None, str(tray_ico), IMAGE_ICON, 16, 16, LR_LOADFROMFILE
+                    None, str(tray_ico), IMAGE_ICON, width, height, LR_LOADFROMFILE
                 )
                 if handle:
                     self._owned_icons.append(int(handle))
@@ -617,25 +661,50 @@ class BridgeTray:
         else:
             self._nid.hIcon = previous
 
+    def _update_tooltip(self, shell32) -> None:
+        if self._nid is None:
+            return
+        new_tip = self._build_status_tooltip()
+        if new_tip == self._tooltip:
+            return
+        self._tooltip = new_tip
+        self._nid.szTip = new_tip
+        shell32.Shell_NotifyIconW(NIM_MODIFY, ctypes.byref(self._nid))
+
     def _poll_brand_icon(self, user32, shell32) -> None:
-        # 徽章跟隨不看 config mtime（模式切換只改 runtime status），
-        # 每個 tick 都查一次；brand_icon_mode 仍按 mtime 變化發現。
+        # 追蹤遙控器連線狀態、語音徽章與省電模式，有變化立刻更新圖示與提示。
+        icon_needs_swap = False
+        new_state = self._read_connection_state()
+        if new_state != self._icon_state:
+            self._icon_state = new_state
+            icon_needs_swap = True
         self._poll_voice_badge(user32, shell32)
         mtime = _config_mtime()
-        if mtime == self._brand_mtime:
-            return
-        self._brand_mtime = mtime
-        classic = _brand_icon_classic()
-        if classic == self._classic_mode or self._nid is None:
-            return
-        self._classic_mode = classic
-        self._swap_icon(user32, shell32)
+        if mtime != self._brand_mtime:
+            self._brand_mtime = mtime
+            classic = _brand_icon_classic()
+            if classic != self._classic_mode:
+                self._classic_mode = classic
+                icon_needs_swap = True
+            self._power_saving_mode = self._read_power_saving_mode()
+        if icon_needs_swap and self._nid is not None:
+            self._swap_icon(user32, shell32)
+        self._update_tooltip(shell32)
 
     def _show_menu(self, user32, hwnd) -> None:
         menu = user32.CreatePopupMenu()
         if not menu:
             return
         try:
+            state_text = (
+                i18n.t("已连接")
+                if self._icon_state == "connected"
+                else i18n.t("遥控器未连接")
+            )
+            power_label = config.power_saving_mode_label(self._power_saving_mode)
+            summary = f"{state_text} · {i18n.t('省电')}：{power_label}"
+            user32.AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, summary)
+            user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
             user32.AppendMenuW(menu, MF_STRING, MENU_OPEN_SETTINGS, i18n.t("打开设置"))
             user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
             user32.AppendMenuW(menu, MF_STRING, MENU_EXIT_BRIDGE, i18n.t("退出桥接"))

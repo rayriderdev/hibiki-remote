@@ -606,7 +606,10 @@ def default_config() -> Dict[str, Any]:
         # 雲端 AI 語音打字設定（API 金鑰另存於本機加密密鑰檔，不寫入 config.json）。
         "cloud_asr_provider": "gemini",
         "cloud_asr_model": "",
+        "cloud_asr_models": {},
         "cloud_asr_endpoint": "",
+        # 節能模式："none"（不節能）| "normal"（普通，預設）| "aggressive"（積極省電）
+        "power_saving_mode": "normal",
     }
 
 
@@ -1930,9 +1933,124 @@ def cloud_asr_provider(config_data: Dict[str, Any]) -> str:
     return cloud_asr.normalize_provider(config_data.get("cloud_asr_provider"))
 
 
-def cloud_asr_model(config_data: Dict[str, Any]) -> str:
+def cloud_asr_models_map(config_data: Dict[str, Any]) -> Dict[str, str]:
+    """Return normalized per-provider cloud ASR model overrides."""
+
+    from . import cloud_asr
+
+    raw = config_data.get("cloud_asr_models")
+    result: Dict[str, str] = {}
+    if isinstance(raw, dict):
+        for key, value in raw.items():
+            if not isinstance(key, str) or not isinstance(value, str):
+                continue
+            provider = key.strip().casefold()
+            if provider in cloud_asr.VALID_PROVIDERS:
+                cleaned = value.strip()[:128]
+                if cleaned:
+                    result[provider] = cleaned
+    return result
+
+
+def _legacy_model_matches_provider(model: str, provider: str) -> bool:
+    """Prevent a legacy single-slot model name from bleeding across providers."""
+
+    from . import cloud_asr
+
+    lowered = model.strip().casefold()
+    if not lowered:
+        return False
+    if provider == cloud_asr.PROVIDER_GEMINI:
+        return not lowered.startswith(("whisper", "gpt-"))
+    if provider == cloud_asr.PROVIDER_GROQ:
+        return not lowered.startswith(("gemini", "gpt-"))
+    if provider == cloud_asr.PROVIDER_OPENAI:
+        return not lowered.startswith("gemini")
+    return True
+
+
+def cloud_asr_model(
+    config_data: Dict[str, Any], *, provider: Optional[str] = None
+) -> str:
+    from . import cloud_asr
+
+    active = (
+        cloud_asr.normalize_provider(provider)
+        if provider is not None
+        else cloud_asr_provider(config_data)
+    )
+    per_provider = cloud_asr_models_map(config_data)
+    if active in per_provider:
+        return per_provider[active]
+    raw_models = config_data.get("cloud_asr_models")
+    if isinstance(raw_models, dict) and active in raw_models:
+        return ""
     value = config_data.get("cloud_asr_model", "")
-    return value.strip()[:128] if isinstance(value, str) else ""
+    cleaned = value.strip()[:128] if isinstance(value, str) else ""
+    if cleaned and _legacy_model_matches_provider(cleaned, active):
+        return cleaned
+    return ""
+
+
+POWER_SAVING_NONE = "none"
+POWER_SAVING_NORMAL = "normal"
+POWER_SAVING_AGGRESSIVE = "aggressive"
+VALID_POWER_SAVING_MODES: Tuple[str, ...] = (
+    POWER_SAVING_NONE,
+    POWER_SAVING_NORMAL,
+    POWER_SAVING_AGGRESSIVE,
+)
+
+_POWER_SAVING_PROFILES: Dict[str, Dict[str, Any]] = {
+    POWER_SAVING_NONE: {
+        "voice_retry_delays": (1.5, 2.5, 4.0, 6.0),
+        "ble_retry_delay": 1.5,
+        "ble_max_retry_delay": 12.0,
+        "prevent_system_sleep": True,
+    },
+    POWER_SAVING_NORMAL: {
+        "voice_retry_delays": (3.0, 5.0, 8.0, 12.0),
+        "ble_retry_delay": 2.0,
+        "ble_max_retry_delay": 60.0,
+        "prevent_system_sleep": False,
+    },
+    POWER_SAVING_AGGRESSIVE: {
+        "voice_retry_delays": (10.0, 20.0, 40.0, 60.0),
+        "ble_retry_delay": 5.0,
+        "ble_max_retry_delay": 120.0,
+        "prevent_system_sleep": False,
+    },
+}
+
+_POWER_SAVING_LABELS: Dict[str, str] = {
+    POWER_SAVING_NONE: "不节能",
+    POWER_SAVING_NORMAL: "普通",
+    POWER_SAVING_AGGRESSIVE: "积极",
+}
+
+
+def normalize_power_saving_mode(value: object) -> str:
+    if isinstance(value, str):
+        cleaned = value.strip().casefold()
+        if cleaned in VALID_POWER_SAVING_MODES:
+            return cleaned
+    return POWER_SAVING_NORMAL
+
+
+def power_saving_mode(config_data: Dict[str, Any]) -> str:
+    return normalize_power_saving_mode(config_data.get("power_saving_mode"))
+
+
+def power_saving_mode_label(mode: object) -> str:
+    from . import i18n
+
+    normalized = normalize_power_saving_mode(mode)
+    return i18n.t(_POWER_SAVING_LABELS[normalized])
+
+
+def power_saving_profile(mode: object) -> Dict[str, Any]:
+    normalized = normalize_power_saving_mode(mode)
+    return dict(_POWER_SAVING_PROFILES[normalized])
 
 
 def cloud_asr_endpoint(config_data: Dict[str, Any]) -> str:

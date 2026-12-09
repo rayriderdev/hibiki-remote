@@ -1325,6 +1325,27 @@ Item {
                 }
 
                 SettingRow {
+                    objectName: "powerSavingRow"
+                    tokens: root.tokens
+                    Layout.fillWidth: true
+                    inlineLabel: true
+                    showDivider: true
+                    titleText: qsTr("节电模式")
+                    descriptionText: qsTr("不节能可防止系统休眠断服并加快重连；普通兼顾续航；积极省电将在遥控器休眠后按键再唤醒")
+
+                    ChipGroup {
+                        objectName: "powerSavingChips"
+                        tokens: root.tokens
+                        enabled: !SettingsController.configurationReadOnly
+                        model: [qsTr("不节能"), qsTr("普通"), qsTr("积极")]
+                        currentIndex: SettingsController.powerSavingModeIndex
+                        onActivated: function(index) {
+                            SettingsController.setPowerSavingModeIndex(index)
+                        }
+                    }
+                }
+
+                SettingRow {
                     objectName: "languageRow"
                     tokens: root.tokens
                     Layout.fillWidth: true

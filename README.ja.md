@@ -5,7 +5,7 @@
 <h1 align="center">HiBiKi AI — 響（Hibiki-Remote）</h1>
 
 <p align="center">
-  <strong>Bluetooth テレビリモコンを Windows 用の片手 AI 音声入力・リアルタイム翻訳・テレビ風字幕・ショートカットコントローラーに（v0.1.3）</strong>
+  <strong>Bluetooth テレビリモコンを Windows 用の片手 AI 音声入力・リアルタイム翻訳・テレビ風字幕・ショートカットコントローラーに（v0.1.4）</strong>
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="https://rayriderdev.github.io/hibiki-remote/"><img src="https://img.shields.io/badge/%E3%83%9E%E3%83%8B%E3%83%A5%E3%82%A2%E3%83%AB-GitHub%20Pages-A855F7?style=flat-square" alt="オンラインマニュアル"></a>
-  <a href="https://github.com/rayriderdev/hibiki-remote/releases/latest"><img src="https://img.shields.io/badge/Version-v0.1.3-6D28D9?style=flat-square" alt="Version v0.1.3"></a>
+  <a href="https://github.com/rayriderdev/hibiki-remote/releases/latest"><img src="https://img.shields.io/badge/Version-v0.1.4-6D28D9?style=flat-square" alt="Version v0.1.4"></a>
   <img src="https://img.shields.io/badge/Windows%2010%2F11-x64-6D28D9?style=flat-square" alt="Windows 10/11 x64">
   <img src="https://img.shields.io/badge/UI-%E7%B9%81%20%7C%20%E7%AE%80%20%7C%20EN%20%7C%20%E6%97%A5-7C3AED?style=flat-square" alt="4言語 UI">
   <a href="./LICENSE.md"><img src="https://img.shields.io/badge/License-GPL--3.0--only-4C1D95?style=flat-square" alt="GPL-3.0-only"></a>
@@ -32,27 +32,20 @@
 
 ---
 
-## v0.1.3 の新機能と主な特長
+## v0.1.4 の新機能と主な特長
 
-- **視認性を大幅に高めた新 UI（WD-XL Lubrifont・133% 拡大・ホバー説明バブル）**
-  - **WD-XL Lubrifont TC** フォントを同梱し、既定 **133%** スケール＆太字を使わないくっきり拡大文字で読みやすく刷新。
-  - 補足説明は **`?` ホバー／タッチバブル** に格納し、カーソルを合わせるかタップしたときだけ表示されるすっきりした画面構成に。
-  - **デバイス画面の横向きリモコン表示**に加え、**接続状態とバッテリー残量を左下サイドバーに統合**してどの画面でも一目で確認可能。
-- **「初回セットアップ」5 ステップガイド（Gemini / Groq 無料 API 取得手順つき）**
-  - サイドバーの「初回セットアップ」から、表示言語・Bluetooth ペアリング・サービス起動・無料 API キー取得・音声キー作成まで迷わず完了。
-  - **Google Gemini（AI Studio）** と **Groq Console** の無料 API キー取得手順と公式ページへの直通ボタンを内蔵。
-- **テレビ風フローティング音声字幕（カーソル未入力時に自動表示）**
-  - 「字幕を表示」をオンにすると、テキスト入力カーソルがない画面（動画鑑賞・プレゼン等）で話した内容や翻訳結果を、テレビ字幕のような大きなオーバーレイ文字で画面に表示します（「常に表示」モードも選択可能）。
-  - 表示位置（下部／中央／上部）、余白、文字サイズ（20–80px）、フォント、半透明黒背景と不透明度、影、縁取りと色、表示時間を自在にカスタマイズでき、リモコンボタンへの「**字幕オン／オフ**」割り当てにも対応。
-- **直接 AI 音声入力・クロス言語翻訳・「出力言語の切替」ボタン**
-  - リモコンのマイクボタン長押しで **繁體中文／简体中文／English／日本語／原文** へ直接翻訳・入力。
-  - 新機能「**出力言語の切替**」を任意ボタンに割り当てれば、押すたびに出力言語を順番にローテーション（順番と対象言語はカスタマイズ可能）。録音波形バブルにも現在の出力言語バッジを表示します。
-- **軽量版から完全版へワンクリック拡張（Lite → Full アドオン）＆ GitHub 最新版チェック**
-  - 軽量な **Lite ポータブル版** から始めて、オフライン音声認識が必要になった時だけ設定のスイッチをオンにすれば、GitHub Releases から `Hibiki-Offline-ASR-Addon-0.1.3.zip` を自動取得して **Breeze-ASR-26** オフライン認識へアップグレードできます。
-- **Chromecast リモコンのスリープ復帰時・音声自動再接続**
-  - アプリ起動時にリモコンがスリープ中でも、ボタンを押して起床した瞬間に音声 GATT チャンネルを自動再接続します。
-- **4 言語 UI の即時切替・音声修正・片手選択・厳格なローカルプライバシー**
-  - **繁體中文・简体中文・English・日本語** を再起動なしで即時切替。PC マイクのバックグラウンド監視なし・テレメトリ一切なし。
+- **3 段階省電力モード ＋ トレイ赤×オフラインアイコン＆省電力レベル常時表示（v0.1.4 新機能）**
+  - 「デバイス → 一般設定」で **省電力モード（オフ／標準／積極）** を選択可能。オフはシステムスリープによる停止を防ぎ最速再接続、標準はバランス重視、積極はリモコン休止後にボタン押下で復帰します。
+  - サービス停止やリモコン未接続時はタスクバーアイコンが即座に **グレー＋右下赤×バッジ** に切り替わり、ツールチップ・右クリックメニュー・左下サイドバーに現在の接続状態と省電力レベルを常時表示します。
+- **クラウド AI 専用文字起こしモデル対応・プロバイダ別分離＆方言ガイド（v0.1.4 新機能）**
+  - Gemini / Groq / OpenAI / カスタムごとに API キーと選択モデルを独立保存（未設定プロバイダが誤って「準備完了」にならないよう修正）。プリセット選択＋カスタム入力対応、設定ダイアログもスクロール対応。
+  - 専用文字起こしモデル **Google Gemini `gemini-3.5-transcribe`**・**Groq `whisper-large-v3-turbo` / `whisper-large-v3`** を標準サポートし、方言ガイド（Google は標準中国語向け／広東語は Groq Whisper／台湾語はローカル Breeze-ASR-26 推奨）を内蔵。
+- **アイコン主体のすっきりボタン割り当てカード（v0.1.4 新機能）**
+  - 引き出し線で実機ボタンを指しているため左端のキー名枠を廃止し、3 列等幅へ整理。シングル `⊙`／ダブル `⊙⊙`／長押しカプセルの線画アイコン、未設定は `—`、無効は進入禁止 `⊘` で直感的に表示します。
+- **テレビ風フローティング字幕（20–144px・画面高さ 0%–100%・原文／出力対照表）**
+  - 入力カーソルがない画面（動画鑑賞・プレゼン等）で自動表示し、`20–144 px`・高さ比率 `0%–100%`（5% 刻み）・原文と出力の上下対照表示・リアルタイム対照表に対応。
+- **133% 高視認性 UI（WD-XL Lubrifont）・初回 5 ステップガイド・Lite → Full アドオン拡張・4 言語即時切替**
+  - 軽量な **Lite ポータブル版** から始め、必要に応じて設定スイッチ 1 つで `Hibiki-Offline-ASR-Addon-0.1.4-win64.zip` を自動取得し **Breeze-ASR-26** へアップグレード可能。PC マイク監視なし・テレメトリゼロ。
 
 ---
 
@@ -82,9 +75,8 @@
 
 | エディション | ファイル名 | おすすめ用途 |
 | :--- | :--- | :--- |
-| **軽量版（Lite・おすすめ）** | `Hibiki-Remote-0.1.3-TW-Lite-Portable.zip` | **Gemini / Groq / OpenAI クラウド AI 音声** や `Win+H` 向け（最軽量・アプリ内スイッチで完全版へ拡張可能） |
-| **オフライン音声エンジン拡張（Addon）** | `Hibiki-Offline-ASR-Addon-0.1.3.zip` | Lite 版のオフライン拡張スイッチ有効化時に自動ダウンロードされるアドオン |
-| **完全版（Full）** | `Hibiki-Remote-0.1.3-TW-Full-Portable.zip` | オフライン環境で **Breeze-ASR-26** をローカル実行する方向け |
+| **軽量版（Lite・おすすめ）** | `Hibiki-Remote-0.1.4-TW-Lite-Portable.zip` | **Gemini / Groq / OpenAI クラウド AI 音声** や `Win+H` 向け（最軽量・アプリ内スイッチで完全版へ拡張可能） |
+| **オフライン音声エンジン拡張（Addon）** | `Hibiki-Offline-ASR-Addon-0.1.4-win64.zip` | Lite 版のオフライン拡張スイッチ有効化時に自動ダウンロードされるアドオン |
 
 1. [最新リリース](https://github.com/rayriderdev/hibiki-remote/releases/latest) から `.zip` をダウンロードして解凍します。
 2. **`Hibiki-Remote.exe`** を起動し、サイドバーの **「初回セットアップ」** に沿って設定を完了してください。

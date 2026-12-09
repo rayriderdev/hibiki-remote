@@ -3525,26 +3525,36 @@ Item {
                 (parent ? parent.height : 0) - height - 8,
                 cursorPoint.y + 16))
 
+            function isDisabledHoverValue(text) {
+                const trimmed = (text || "").trim()
+                return trimmed === "禁用" || trimmed === "停用" || trimmed === "已停用"
+                    || trimmed === qsTr("禁用") || trimmed === qsTr("停用")
+                    || trimmed.toLowerCase() === "disabled"
+            }
+
             TextMetrics {
                 id: singleMetrics
                 font.family: root.tokens.fontFamily
                 font.pixelSize: root.tokens.fontSizeMappingKey
                 text: photoHoverCard.singleText.length > 0
-                    ? photoHoverCard.singleText : qsTr("未设置")
+                    ? (photoHoverCard.isDisabledHoverValue(photoHoverCard.singleText) ? "⊘" : photoHoverCard.singleText)
+                    : "—"
             }
             TextMetrics {
                 id: doubleMetrics
                 font.family: root.tokens.fontFamily
                 font.pixelSize: root.tokens.fontSizeMappingKey
                 text: photoHoverCard.doubleText.length > 0
-                    ? photoHoverCard.doubleText : qsTr("未设置")
+                    ? (photoHoverCard.isDisabledHoverValue(photoHoverCard.doubleText) ? "⊘" : photoHoverCard.doubleText)
+                    : "—"
             }
             TextMetrics {
                 id: longMetrics
                 font.family: root.tokens.fontFamily
                 font.pixelSize: root.tokens.fontSizeMappingKey
                 text: photoHoverCard.longText.length > 0
-                    ? photoHoverCard.longText : qsTr("未设置")
+                    ? (photoHoverCard.isDisabledHoverValue(photoHoverCard.longText) ? "⊘" : photoHoverCard.longText)
+                    : "—"
             }
 
             Rectangle {
@@ -3570,77 +3580,110 @@ Item {
 
                 Row {
                     spacing: 8
-                    UiLabel {
-                        width: 22
-                        tokens: root.tokens
-                        kind: noteKind
-                        text: qsTr("单击")
-                        font.pixelSize: root.tokens.fontSizeTiny
-                        lineHeight: 1
-                        verticalAlignment: Text.AlignVCenter
+                    SvgIcon {
+                        name: "tapSingle"
+                        size: 14
+                        strokeWidth: 1.55
+                        color: root.tokens.textTertiary
+                        anchors.verticalCenter: parent.verticalCenter
                     }
-                    UiLabel {
-                        tokens: root.tokens
-                        kind: bodyKind
+                    Item {
                         width: photoHoverCard.valueWidth
-                        text: photoHoverCard.singleText.length > 0
-                            ? photoHoverCard.singleText : qsTr("未设置")
-                        color: photoHoverCard.singleText.length > 0
-                            ? root.tokens.textPrimary : root.tokens.textTertiary
-                        font.pixelSize: root.tokens.fontSizeMappingKey
-                        lineHeight: 1
-                        verticalAlignment: Text.AlignVCenter
-                        elide: Text.ElideRight
+                        height: 18
+                        UiLabel {
+                            anchors.fill: parent
+                            visible: !photoHoverCard.isDisabledHoverValue(photoHoverCard.singleText)
+                            tokens: root.tokens
+                            kind: bodyKind
+                            text: photoHoverCard.singleText.length > 0
+                                ? photoHoverCard.singleText : "—"
+                            color: photoHoverCard.singleText.length > 0
+                                ? root.tokens.textPrimary : root.tokens.textTertiary
+                            font.pixelSize: root.tokens.fontSizeMappingKey
+                            lineHeight: 1
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                        }
+                        SvgIcon {
+                            visible: photoHoverCard.isDisabledHoverValue(photoHoverCard.singleText)
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: "prohibited"
+                            size: 14
+                            strokeWidth: 1.6
+                            color: root.tokens.textTertiary
+                        }
                     }
                 }
                 Row {
                     spacing: 8
-                    UiLabel {
-                        width: 22
-                        tokens: root.tokens
-                        kind: noteKind
-                        text: qsTr("双击")
-                        font.pixelSize: root.tokens.fontSizeTiny
-                        lineHeight: 1
-                        verticalAlignment: Text.AlignVCenter
+                    SvgIcon {
+                        name: "tapDouble"
+                        size: 14
+                        strokeWidth: 1.55
+                        color: root.tokens.textTertiary
+                        anchors.verticalCenter: parent.verticalCenter
                     }
-                    UiLabel {
-                        tokens: root.tokens
-                        kind: bodyKind
+                    Item {
                         width: photoHoverCard.valueWidth
-                        text: photoHoverCard.doubleText.length > 0
-                            ? photoHoverCard.doubleText : qsTr("未设置")
-                        color: photoHoverCard.doubleText.length > 0
-                            ? root.tokens.textPrimary : root.tokens.textTertiary
-                        font.pixelSize: root.tokens.fontSizeMappingKey
-                        lineHeight: 1
-                        verticalAlignment: Text.AlignVCenter
-                        elide: Text.ElideRight
+                        height: 18
+                        UiLabel {
+                            anchors.fill: parent
+                            visible: !photoHoverCard.isDisabledHoverValue(photoHoverCard.doubleText)
+                            tokens: root.tokens
+                            kind: bodyKind
+                            text: photoHoverCard.doubleText.length > 0
+                                ? photoHoverCard.doubleText : "—"
+                            color: photoHoverCard.doubleText.length > 0
+                                ? root.tokens.textPrimary : root.tokens.textTertiary
+                            font.pixelSize: root.tokens.fontSizeMappingKey
+                            lineHeight: 1
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                        }
+                        SvgIcon {
+                            visible: photoHoverCard.isDisabledHoverValue(photoHoverCard.doubleText)
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: "prohibited"
+                            size: 14
+                            strokeWidth: 1.6
+                            color: root.tokens.textTertiary
+                        }
                     }
                 }
                 Row {
                     spacing: 8
-                    UiLabel {
-                        width: 22
-                        tokens: root.tokens
-                        kind: noteKind
-                        text: qsTr("长按")
-                        font.pixelSize: root.tokens.fontSizeTiny
-                        lineHeight: 1
-                        verticalAlignment: Text.AlignVCenter
+                    SvgIcon {
+                        name: "longPress"
+                        size: 14
+                        strokeWidth: 1.55
+                        color: root.tokens.textTertiary
+                        anchors.verticalCenter: parent.verticalCenter
                     }
-                    UiLabel {
-                        tokens: root.tokens
-                        kind: bodyKind
+                    Item {
                         width: photoHoverCard.valueWidth
-                        text: photoHoverCard.longText.length > 0
-                            ? photoHoverCard.longText : qsTr("未设置")
-                        color: photoHoverCard.longText.length > 0
-                            ? root.tokens.textPrimary : root.tokens.textTertiary
-                        font.pixelSize: root.tokens.fontSizeMappingKey
-                        lineHeight: 1
-                        verticalAlignment: Text.AlignVCenter
-                        elide: Text.ElideRight
+                        height: 18
+                        UiLabel {
+                            anchors.fill: parent
+                            visible: !photoHoverCard.isDisabledHoverValue(photoHoverCard.longText)
+                            tokens: root.tokens
+                            kind: bodyKind
+                            text: photoHoverCard.longText.length > 0
+                                ? photoHoverCard.longText : "—"
+                            color: photoHoverCard.longText.length > 0
+                                ? root.tokens.textPrimary : root.tokens.textTertiary
+                            font.pixelSize: root.tokens.fontSizeMappingKey
+                            lineHeight: 1
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                        }
+                        SvgIcon {
+                            visible: photoHoverCard.isDisabledHoverValue(photoHoverCard.longText)
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: "prohibited"
+                            size: 14
+                            strokeWidth: 1.6
+                            color: root.tokens.textTertiary
+                        }
                     }
                 }
             }

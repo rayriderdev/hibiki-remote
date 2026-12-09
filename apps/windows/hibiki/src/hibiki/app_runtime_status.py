@@ -6,8 +6,10 @@ from typing import Optional
 from . import __version__
 import asyncio
 from . import bridge_runtime_status
+from . import config
 from . import element_navigation_runtime
 import os
+import sys
 from . import remote_selection
 import time
 from . import voice_playback_session_windows
@@ -31,10 +33,38 @@ class RuntimeStatusMixin:
         if voice_active:
             self._set_runtime_voice_result(bridge_runtime_status.VOICE_RUNTIME_RECEIVING_AUDIO)
 
+    def _apply_power_saving_policy(self, *, release: bool = False) -> None:
+        """Apply active power-saving profile (Windows sleep inhibition & retry backoff)."""
+
+        mode = config.power_saving_mode(self._config)
+        profile = config.power_saving_profile(mode)
+        if hasattr(self, "_supervisor") and self._supervisor is not None:
+            self._supervisor._retry_delay = float(profile["ble_retry_delay"])
+            self._supervisor._max_retry_delay = float(profile["ble_max_retry_delay"])
+            self._supervisor._next_retry_delay = min(
+                self._supervisor._next_retry_delay,
+                self._supervisor._max_retry_delay,
+            )
+        if sys.platform == "win32":
+            try:
+                import ctypes
+
+                ES_CONTINUOUS = 0x80000000
+                ES_SYSTEM_REQUIRED = 0x00000001
+                flags = (
+                    ES_CONTINUOUS
+                    if release or not profile["prevent_system_sleep"]
+                    else (ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
+                )
+                ctypes.windll.kernel32.SetThreadExecutionState(flags)
+            except Exception:  # noqa: BLE001 - best-effort OS hint
+                pass
+
     async def run_forever(self) -> None:
         # 啟動時讓麥克風鍵警告對齊目前生效的對應：綁着普通動作就直接置上，
         # 不必等第一次按鍵事件；綁着語音鍵則保持乾淨。
         self._publish_voice_mic_blocked_from_mapping()
+        self._apply_power_saving_policy()
         # 啟動即上報目前語音鍵槽位：設定端系統匣徽章剛連上就有"目前模式"
         # 可顯示，不用等第一次切換；取值口徑與按鍵切換一致。
         self._set_runtime_voice_active_slot(self._active_voice_slot())
@@ -55,6 +85,7 @@ class RuntimeStatusMixin:
             await self._supervisor.run_forever()
         finally:
             try:
+                self._apply_power_saving_policy(release=True)
                 await self._stop_preset_switching()
                 if not self._chromecast_real:
                     self._stop_input_channels()

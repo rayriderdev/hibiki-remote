@@ -265,6 +265,109 @@ class CloudAsrTests(unittest.TestCase):
             self.assertFalse(cloud_asr.api_key_configured(root))
             self.assertEqual(cloud_asr.load_api_key(root), "")
 
+    def test_per_provider_api_key_isolation_and_legacy_migration(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Saving Groq key must NOT mark Gemini or OpenAI as configured.
+            cloud_asr.save_api_key(root, "gsk_groq_only", provider=cloud_asr.PROVIDER_GROQ)
+            self.assertTrue(cloud_asr.api_key_configured(root, provider=cloud_asr.PROVIDER_GROQ))
+            self.assertFalse(cloud_asr.api_key_configured(root, provider=cloud_asr.PROVIDER_GEMINI))
+            self.assertFalse(cloud_asr.api_key_configured(root, provider=cloud_asr.PROVIDER_OPENAI))
+
+            # Saving Gemini key keeps Groq intact and OpenAI still unset.
+            cloud_asr.save_api_key(root, "AIza_gemini_key", provider=cloud_asr.PROVIDER_GEMINI)
+            self.assertEqual(
+                cloud_asr.load_api_key(root, provider=cloud_asr.PROVIDER_GROQ),
+                "gsk_groq_only",
+            )
+            self.assertEqual(
+                cloud_asr.load_api_key(root, provider=cloud_asr.PROVIDER_GEMINI),
+                "AIza_gemini_key",
+            )
+            self.assertFalse(cloud_asr.api_key_configured(root, provider=cloud_asr.PROVIDER_OPENAI))
+
+            # Clearing Gemini leaves Groq untouched.
+            cloud_asr.save_api_key(root, "", provider=cloud_asr.PROVIDER_GEMINI)
+            self.assertFalse(cloud_asr.api_key_configured(root, provider=cloud_asr.PROVIDER_GEMINI))
+            self.assertTrue(cloud_asr.api_key_configured(root, provider=cloud_asr.PROVIDER_GROQ))
+
+            # Legacy v1 single-key file with gsk_ prefix only attributes to Groq.
+            cloud_asr.secret_path(root).write_text(
+                json.dumps({"encoding": "plain", "data": "gsk_legacy_key"}),
+                encoding="utf-8",
+            )
+            self.assertTrue(cloud_asr.api_key_configured(root, provider=cloud_asr.PROVIDER_GROQ))
+            self.assertFalse(cloud_asr.api_key_configured(root, provider=cloud_asr.PROVIDER_GEMINI))
+            self.assertFalse(cloud_asr.api_key_configured(root, provider=cloud_asr.PROVIDER_OPENAI))
+
+    def test_gemini_dedicated_transcribe_payload_audio_transcription_and_translation(self) -> None:
+        calls = []
+
+        def _fake_opener(req, _timeout):
+            body = json.loads(req.data.decode("utf-8"))
+            calls.append((req.full_url, body))
+            if "gemini-3.5-transcribe:generateContent" in req.full_url:
+                return json.dumps(
+                    {
+                        "candidates": [
+                            {
+                                "content": {
+                                    "parts": [
+                                        {
+                                            "audioTranscription": {
+                                                "text": "今日はいい天気ですね"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        ]
+                    }
+                ).encode("utf-8")
+            # Translation call via Gemini flash text model
+            return json.dumps(
+                {
+                    "candidates": [
+                        {
+                            "content": {
+                                "parts": [{"text": "今天天氣真好"}]
+                            }
+                        }
+                    ]
+                }
+            ).encode("utf-8")
+
+        settings = cloud_asr.CloudAsrSettings(
+            provider=cloud_asr.PROVIDER_GEMINI,
+            api_key="AIza_test",
+            output_script=cloud_asr.OUTPUT_SCRIPT_ZH_TW,
+        )
+        self.assertEqual(settings.resolved_model(), "gemini-3.5-transcribe")
+        result = cloud_asr.transcribe_pcm_detailed(
+            b"\x01\x00" * 80,
+            settings,
+            include_original=True,
+            _opener=_fake_opener,
+        )
+        self.assertEqual(len(calls), 2)
+        tx_url, tx_body = calls[0]
+        self.assertIn("gemini-3.5-transcribe:generateContent", tx_url)
+        self.assertNotIn("generationConfig", tx_body)
+        self.assertIn("inlineData", tx_body["contents"][0]["parts"][0])
+        self.assertEqual(result.original_text, "今日はいい天気ですね")
+        self.assertEqual(result.text, "今天天氣真好")
+
+    def test_per_provider_model_presets_and_config_isolation(self) -> None:
+        self.assertIn("gemini-3.5-transcribe", cloud_asr.provider_model_presets("gemini"))
+        self.assertIn("whisper-large-v3-turbo", cloud_asr.provider_model_presets("groq"))
+        self.assertIn("whisper-large-v3", cloud_asr.provider_model_presets("groq"))
+        cfg = config.default_config()
+        cfg["cloud_asr_provider"] = "gemini"
+        cfg["cloud_asr_model"] = "gemini-3.5-transcribe"
+        cfg["cloud_asr_models"] = {"gemini": "gemini-3.5-transcribe"}
+        self.assertEqual(config.cloud_asr_model(cfg, provider="gemini"), "gemini-3.5-transcribe")
+        self.assertEqual(config.cloud_asr_model(cfg, provider="groq"), "")
+
 
 class DirectTextInjectorTests(unittest.TestCase):
     def test_utf16_code_units_handles_cjk_newlines_and_emoji(self) -> None:
@@ -425,6 +528,50 @@ class TaiwanConfigAndInstallerTests(unittest.TestCase):
             self.assertTrue(config.voice_key_toggle_mode(loaded, 1))
             self.assertEqual(config.ui_language(loaded), "zh_CN")
             self.assertEqual(config.cloud_asr_provider(loaded), "groq")
+
+    def test_power_saving_modes_tray_offline_badge_and_dialect_notes(self) -> None:
+        from PySide6.QtGui import QImage
+        from hibiki import resources
+
+        cfg = config.default_config()
+        self.assertEqual(config.power_saving_mode(cfg), config.POWER_SAVING_NORMAL)
+
+        p_none = config.power_saving_profile(config.POWER_SAVING_NONE)
+        p_norm = config.power_saving_profile(config.POWER_SAVING_NORMAL)
+        p_aggr = config.power_saving_profile(config.POWER_SAVING_AGGRESSIVE)
+        self.assertTrue(p_none["prevent_system_sleep"])
+        self.assertFalse(p_norm["prevent_system_sleep"])
+        self.assertFalse(p_aggr["prevent_system_sleep"])
+        self.assertLess(p_none["voice_retry_delays"][0], p_norm["voice_retry_delays"][0])
+        self.assertLess(p_norm["voice_retry_delays"][0], p_aggr["voice_retry_delays"][0])
+
+        # Verify 4-language labels for power-saving modes
+        prev = i18n.current_locale()
+        try:
+            i18n.set_locale(i18n.LOCALE_ZH_TW)
+            self.assertEqual(config.power_saving_mode_label("none"), "不節能")
+            self.assertEqual(config.power_saving_mode_label("aggressive"), "積極")
+            i18n.set_locale(i18n.LOCALE_EN)
+            self.assertEqual(config.power_saving_mode_label("none"), "Off")
+            self.assertEqual(config.power_saving_mode_label("aggressive"), "Aggressive")
+            i18n.set_locale(i18n.LOCALE_JA)
+            self.assertEqual(config.power_saving_mode_label("none"), "オフ")
+            self.assertEqual(config.power_saving_mode_label("normal"), "標準")
+        finally:
+            i18n.set_locale(prev)
+
+        # Verify offline tray icon contains unmistakable red badge pixels in bottom-right
+        stopped_path = resources.find_tray_icon("off")
+        self.assertIsNotNone(stopped_path)
+        img = QImage(str(stopped_path))
+        self.assertFalse(img.isNull())
+        red_pixels = 0
+        for y in range(img.height() // 2, img.height()):
+            for x in range(img.width() // 2, img.width()):
+                c = img.pixelColor(x, y)
+                if c.alpha() > 200 and c.red() > 200 and c.green() < 100 and c.blue() < 100:
+                    red_pixels += 1
+        self.assertGreater(red_pixels, 20)
 
     def test_portable_config_root_uses_sibling_data_dir_when_frozen(self) -> None:
         import os
@@ -624,7 +771,8 @@ assert mapping_texts, "No mapping card labels found"
 assert "顯示桌面" in mapping_texts.values(), mapping_texts
 assert "系統靜音" in mapping_texts.values(), mapping_texts
 assert "語音1" in mapping_texts.values(), mapping_texts
-assert "未設定" in mapping_texts.values(), mapping_texts
+assert "—" in mapping_texts.values(), mapping_texts
+assert "未設定" not in mapping_texts.values(), mapping_texts
 assert "未设置" not in mapping_texts.values(), mapping_texts
 assert "系统静音" not in mapping_texts.values(), mapping_texts
 
@@ -1045,6 +1193,7 @@ class VoiceDictionaryTests(unittest.TestCase):
                 b"\x01\x00" * 80,
                 cloud_asr.CloudAsrSettings(
                     provider=cloud_asr.PROVIDER_GEMINI,
+                    model="gemini-3.5-flash-lite",
                     api_key="demo",
                     output_script=cloud_asr.OUTPUT_SCRIPT_ZH_TW,
                     dictionary_entries=tuple(loaded),
@@ -1166,6 +1315,7 @@ class VoiceEditTests(unittest.TestCase):
 
         gemini_settings = cloud_asr.CloudAsrSettings(
             provider=cloud_asr.PROVIDER_GEMINI,
+            model="gemini-3.5-flash-lite",
             api_key="demo-gemini",
             output_script=cloud_asr.OUTPUT_SCRIPT_ZH_TW,
         )
@@ -1684,6 +1834,7 @@ class MultilingualOutputAndUiTests(unittest.TestCase):
 
         ja_settings = cloud_asr.CloudAsrSettings(
             provider=cloud_asr.PROVIDER_GEMINI,
+            model="gemini-3.5-flash-lite",
             api_key="test-key",
             output_script=cloud_asr.OUTPUT_SCRIPT_JA,
         )
@@ -2234,6 +2385,7 @@ class MultilingualOutputAndUiTests(unittest.TestCase):
             pcm_sample = b"\x00\x01" * 1600
             gemini_cfg = cloud_asr.CloudAsrSettings(
                 provider=cloud_asr.PROVIDER_GEMINI,
+                model="gemini-3.5-flash-lite",
                 output_script=cloud_asr.OUTPUT_SCRIPT_JA,
                 api_key="test-key",
             )

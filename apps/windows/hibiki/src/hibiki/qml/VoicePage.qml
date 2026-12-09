@@ -2136,7 +2136,7 @@ Item {
         id: asrSettingsDialog
         objectName: "asrSettingsDialog"
         tokens: root.tokens
-        preferredWidth: 580
+        preferredWidth: 660
         title: qsTr("语音识别")
         titleNote: qsTr("免虚拟声卡直出语音打字（离线繁体／云端 AI）与 OpenMexia 语音识别")
         closeButtonObjectName: "closeAsrSettingsButton"
@@ -2147,8 +2147,43 @@ Item {
             asrCloudEndpointField.text = SettingsController.cloudAsrEndpoint
         }
 
+        onAboutToHide: {
+            if (asrCloudModelField.text.trim() !== SettingsController.cloudAsrModel)
+                SettingsController.setCloudAsrModel(asrCloudModelField.text)
+            if (asrCloudEndpointField.text.trim() !== SettingsController.cloudAsrEndpoint)
+                SettingsController.setCloudAsrEndpoint(asrCloudEndpointField.text)
+        }
+
         contentItem: ColumnLayout {
             spacing: root.tokens.spacingMedium
+
+            Connections {
+                target: SettingsController
+                function onDirectAsrSettingsChanged() {
+                    if (!asrCloudModelField.activeFocus)
+                        asrCloudModelField.text = SettingsController.cloudAsrModel
+                    if (!asrCloudEndpointField.activeFocus)
+                        asrCloudEndpointField.text = SettingsController.cloudAsrEndpoint
+                }
+            }
+
+            ScrollView {
+                id: asrSettingsScrollView
+                objectName: "asrSettingsScrollView"
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(
+                    asrSettingsScrollContent.implicitHeight,
+                    Math.max(240, (asrSettingsDialog.parent ? asrSettingsDialog.parent.height : 640) - 180)
+                )
+                clip: true
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                ScrollBar.vertical.policy: ScrollBar.AsNeeded
+                contentWidth: availableWidth
+
+                ColumnLayout {
+                    id: asrSettingsScrollContent
+                    width: asrSettingsScrollView.availableWidth - 8
+                    spacing: root.tokens.spacingMedium
 
             InlineSettingsRow {
                 objectName: "asrOutputScriptRow"
@@ -2261,7 +2296,7 @@ Item {
                 Layout.fillWidth: true
                 actionColumnWidth: root.settingsActionColumnWidth
                 titleText: qsTr("本地离线模型")
-                descriptionText: qsTr("Breeze-ASR-26 离线识别（约 1.56GB，支持国台语、不联网、不限次数）")
+                descriptionText: qsTr("Breeze-ASR-26 离线识别（约 1.56GB，支持国语、台语与中英夹杂，不联网、不限次数）")
                 stateText: SettingsController.asrModelStatusText
                 stateColor: SettingsController.asrModelReady
                     ? tokens.successColor : tokens.textSecondary
@@ -2350,6 +2385,24 @@ Item {
                     Layout.fillWidth: true
                     spacing: root.tokens.spacingSmall
 
+                    SelectionComboBox {
+                        id: asrCloudModelPresetCombo
+                        objectName: "asrCloudModelPresetCombo"
+                        tokens: root.tokens
+                        Layout.preferredWidth: 230
+                        recommendedIndex: 0
+                        model: SettingsController.cloudAsrModelPresets
+                        currentIndex: SettingsController.cloudAsrModelPresetIndex
+                        onActivated: function(index) {
+                            if (index < SettingsController.cloudAsrModelPresets.length - 1) {
+                                SettingsController.setCloudAsrModelPresetIndex(index)
+                            } else {
+                                asrCloudModelField.forceActiveFocus()
+                                asrCloudModelField.selectAll()
+                            }
+                        }
+                    }
+
                     CompactTextField {
                         id: asrCloudModelField
                         objectName: "asrCloudModelField"
@@ -2358,23 +2411,37 @@ Item {
                         placeholderText: qsTr("模型（留空使用默认：%1）").arg(SettingsController.cloudAsrDefaultModel)
                         onEditingFinished: SettingsController.setCloudAsrModel(text)
                     }
+                }
 
-                    CompactTextField {
-                        id: asrCloudEndpointField
-                        objectName: "asrCloudEndpointField"
-                        tokens: root.tokens
-                        Layout.fillWidth: true
-                        visible: SettingsController.cloudAsrProvider === "custom"
-                        placeholderText: "https://example.com/v1/audio/transcriptions"
-                        onEditingFinished: SettingsController.setCloudAsrEndpoint(text)
-                    }
+                CompactTextField {
+                    id: asrCloudEndpointField
+                    objectName: "asrCloudEndpointField"
+                    tokens: root.tokens
+                    Layout.fillWidth: true
+                    visible: SettingsController.cloudAsrProvider === "custom"
+                    placeholderText: "https://example.com/v1/audio/transcriptions"
+                    onEditingFinished: SettingsController.setCloudAsrEndpoint(text)
+                }
+
+                UiLabel {
+                    objectName: "asrCloudDialectHint"
+                    tokens: root.tokens
+                    kind: noteKind
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    color: root.tokens.textSecondary
+                    text: SettingsController.cloudAsrProvider === "gemini"
+                        ? qsTr("方言说明：Google 模型中文以标准国语为主（尤其专用转录模型），广东话／台语较弱；讲广东话建议改用 Groq，讲台语建议用本机 Breeze-ASR-26。")
+                        : (SettingsController.cloudAsrProvider === "custom"
+                            ? qsTr("方言说明：国语、广东话与台语支持度取决于自定义端点所用的模型。")
+                            : qsTr("方言说明：Whisper 引擎支持国语、广东话及多语辨识并转繁体输出；讲台语建议搭配本机 Breeze-ASR-26 效果最佳。"))
                 }
 
                 // Google Gemini / Groq 免費 API 金鑰申請教學（可展開／切換）
                 Rectangle {
                     id: voiceApiGuideCard
                     objectName: "voiceCloudApiGuideCard"
-                    property bool expanded: !SettingsController.cloudAsrKeyConfigured
+                    property bool expanded: false
                     property int guideTab: SettingsController.cloudAsrProvider === "groq" ? 1 : 0
                     Layout.fillWidth: true
                     Layout.topMargin: 4
@@ -2472,6 +2539,8 @@ Item {
                             }
                         }
                     }
+                }
+            }
                 }
             }
 

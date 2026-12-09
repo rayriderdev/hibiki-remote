@@ -178,6 +178,7 @@ class SettingsPresetsMixin:
                 )
                 if self._voice_settings_idle_locked():
                     self._config = refreshed_config
+                    self._apply_power_saving_policy()
                     self._pending_config = None
                     self._pending_voice_settings = None
                     if (

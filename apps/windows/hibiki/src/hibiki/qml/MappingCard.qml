@@ -20,6 +20,7 @@ AbstractButton {
     property bool selected: false
     property bool voiceAction: false
     property bool exposeObjectNames: true
+    property bool showKeyCap: false
     // 放在右側面板裡當手勢選擇器時開啟：點某個格就切到那個手勢。
     property bool selectableGestures: false
     property string activeGesture: "single_click"
@@ -72,6 +73,7 @@ AbstractButton {
         id: block
         property string text: ""
         property bool empty: false
+        property bool disabled: false
         property bool mono: false
         property bool active: false
         property string labelObjectName: ""
@@ -116,12 +118,13 @@ AbstractButton {
         UiLabel {
             id: valueLabel
             objectName: block.labelObjectName
+            visible: !block.disabled
             anchors.fill: parent
             anchors.leftMargin: 4
             anchors.rightMargin: 4
             tokens: root.tokens
             kind: bodyKind
-            text: qsTr(block.text)
+            text: block.empty ? "—" : qsTr(block.text)
             color: block.empty ? root.tokens.textTertiary : root.tokens.textPrimary
             font.family: block.mono ? root.tokens.fontFamilyMono : root.tokens.fontFamily
             font.pixelSize: root.tokens.fontSizeMappingKey
@@ -131,12 +134,23 @@ AbstractButton {
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
+
+        SvgIcon {
+            visible: block.disabled
+            anchors.centerIn: parent
+            name: "prohibited"
+            size: 15
+            strokeWidth: 1.6
+            color: block.active ? root.tokens.accent : root.tokens.textTertiary
+            Accessible.name: qsTr("禁用")
+        }
     }
 
     component GestureCell: ColumnLayout {
         id: cell
         property string gestureId: ""
         property string gestureLabel: ""
+        property string gestureIcon: ""
         property string bindingText: ""
         property string noteText: ""
         property string valueObjectName: ""
@@ -146,12 +160,20 @@ AbstractButton {
             !bindingText || bindingText.trim().length === 0
             || bindingText.trim() === "未设置"
             || bindingText.trim() === qsTr("未设置")
+        readonly property bool disabledAction: {
+            if (empty)
+                return false
+            const trimmed = bindingText.trim()
+            return trimmed === "禁用" || trimmed === "停用" || trimmed === "已停用"
+                || trimmed === qsTr("禁用") || trimmed === qsTr("停用")
+                || trimmed.toLowerCase() === "disabled"
+        }
         readonly property bool usingNote:
-            !empty && noteText && noteText.trim().length > 0
+            !empty && !disabledAction && noteText && noteText.trim().length > 0
             && noteText.trim() !== "未命名"
             && noteText.trim() !== qsTr("未命名")
         readonly property string shownText: empty
-            ? qsTr("未设置")
+            ? "—"
             : usingNote
                 ? noteText.trim() : root.displayBinding(bindingText.trim())
 
@@ -175,28 +197,31 @@ AbstractButton {
             cursorShape: Qt.PointingHandCursor
         }
 
-        UiLabel {
+        Item {
             id: gestureTitle
-            tokens: root.tokens
-            kind: noteKind
             Layout.fillWidth: true
-            Layout.preferredHeight: 14
-            text: cell.gestureLabel
-            color: cell.active ? root.tokens.accent : root.tokens.textTertiary
-            font.pixelSize: root.tokens.fontSizeSmall
-            font.weight: Font.Normal
-            lineHeight: 1.0
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
+            Layout.preferredHeight: 16
+
+            SvgIcon {
+                anchors.centerIn: parent
+                name: cell.gestureIcon
+                size: 15
+                strokeWidth: 1.55
+                color: cell.active ? root.tokens.accent : root.tokens.textTertiary
+                Accessible.name: cell.gestureLabel
+            }
+
             HoverHandler { id: gestureHover }
             CompactToolTip {
                 tokens: root.tokens
-                active: gestureHover.hovered && !cell.empty
-                    && (cell.usingNote || valueBlock.label.truncated)
-                text: cell.usingNote
-                    ? cell.noteText.trim() + " · " + qsTr(cell.bindingText.trim())
-                    : qsTr(cell.bindingText.trim())
+                active: gestureHover.hovered
+                text: cell.empty
+                    ? cell.gestureLabel
+                    : cell.disabledAction
+                        ? cell.gestureLabel + " · " + qsTr("禁用")
+                        : cell.usingNote
+                            ? cell.gestureLabel + " · " + cell.noteText.trim() + " · " + qsTr(cell.bindingText.trim())
+                            : cell.gestureLabel + " · " + qsTr(cell.bindingText.trim())
             }
         }
 
@@ -204,7 +229,8 @@ AbstractButton {
             id: valueBlock
             text: cell.shownText
             empty: cell.empty
-            mono: !cell.empty && !cell.usingNote && root.isKeyCode(cell.shownText)
+            disabled: cell.disabledAction
+            mono: !cell.empty && !cell.disabledAction && !cell.usingNote && root.isKeyCode(cell.shownText)
             active: cell.active
             labelObjectName: cell.valueObjectName
         }
@@ -217,18 +243,43 @@ AbstractButton {
         Layout.alignment: Qt.AlignVCenter
         spacing: 2
 
-        UiLabel {
-            tokens: root.tokens
-            kind: noteKind
+        Item {
             Layout.fillWidth: true
-            Layout.preferredHeight: 14
-            text: qsTr("双击 / 长按")
-            color: root.tokens.textTertiary
-            font.pixelSize: root.tokens.fontSizeSmall
-            lineHeight: 1.0
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
+            Layout.preferredHeight: 16
+
+            Row {
+                anchors.centerIn: parent
+                spacing: 4
+
+                SvgIcon {
+                    name: "tapDouble"
+                    size: 14
+                    strokeWidth: 1.55
+                    color: root.tokens.textTertiary
+                }
+                UiLabel {
+                    tokens: root.tokens
+                    kind: noteKind
+                    text: "/"
+                    color: root.tokens.textTertiary
+                    font.pixelSize: root.tokens.fontSizeSmall
+                    lineHeight: 1.0
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                SvgIcon {
+                    name: "longPress"
+                    size: 14
+                    strokeWidth: 1.55
+                    color: root.tokens.textTertiary
+                }
+            }
+
+            HoverHandler { id: voicePausedHover }
+            CompactToolTip {
+                tokens: root.tokens
+                active: voicePausedHover.hovered
+                text: qsTr("双击 / 长按")
+            }
         }
         ValueBlock {
             text: qsTr("语音模式下暂停")
@@ -273,12 +324,13 @@ AbstractButton {
     }
 
     contentItem: GridLayout {
-        columns: 4
+        columns: root.showKeyCap ? 4 : 3
         columnSpacing: 6
         rowSpacing: 0
 
-        // 鍵帽 .k：36×36，圓角 10，底邊 2px
+        // 鍵帽 .k：已由連線指向實體按鍵，預設隱藏以精簡卡片版面。
         Rectangle {
+            visible: root.showKeyCap
             Layout.preferredWidth: 36
             Layout.preferredHeight: 36
             Layout.alignment: Qt.AlignVCenter
@@ -310,6 +362,7 @@ AbstractButton {
             objectName: root.exposeObjectNames ? "mappingSingleCell_" + root.cardId : ""
             gestureId: "single_click"
             gestureLabel: qsTr("单击")
+            gestureIcon: "tapSingle"
             bindingText: root.singleText
             noteText: root.singleNoteText
             valueObjectName: root.exposeObjectNames
@@ -321,6 +374,7 @@ AbstractButton {
             visible: !root.voiceAction
             gestureId: "double_click"
             gestureLabel: qsTr("双击")
+            gestureIcon: "tapDouble"
             bindingText: root.doubleText
             noteText: root.doubleNoteText
             valueObjectName: root.exposeObjectNames
@@ -332,6 +386,7 @@ AbstractButton {
             visible: !root.voiceAction
             gestureId: "long_press"
             gestureLabel: qsTr("长按")
+            gestureIcon: "longPress"
             bindingText: root.longText
             noteText: root.longNoteText
             valueObjectName: root.exposeObjectNames

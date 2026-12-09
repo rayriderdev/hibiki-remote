@@ -594,11 +594,14 @@ class RC003App(
         self._accept_ble_events = False
         self._ble_callback_generation = 0
 
+        power_profile = config.power_saving_profile(
+            config.power_saving_mode(self._config)
+        )
         self._supervisor = connection_supervisor.ConnectionSupervisor(
             connect=self._connect_once,
             cleanup=self._cleanup_once,
-            retry_delay=float(self._config.get("retry_delay", 2.0)),
-            max_retry_delay=float(self._config.get("max_retry_delay", 60.0)),
+            retry_delay=float(power_profile["ble_retry_delay"]),
+            max_retry_delay=float(power_profile["ble_max_retry_delay"]),
             logger=self._logger,
             loop=self._event_loop,
         )

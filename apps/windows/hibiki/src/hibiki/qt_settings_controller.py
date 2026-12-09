@@ -2005,8 +2005,7 @@ class SettingsController(QObject):
         )
         return QUrl.fromLocalFile(str(path)).toString() if path else ""
 
-    def _tray_tooltip(self) -> str:
-        label = self.activeRemoteLabel or "未选择设备"
+    def _tray_state_summary_parts(self) -> tuple[str, str]:
         if not self.activeRemoteKey:
             state = "请选择设备"
         elif not self.activeRemoteReady:
@@ -2019,7 +2018,22 @@ class SettingsController(QObject):
             state = "正常"
         else:
             state = "已连接，按键接收异常"
-        return f"{product_identity.DISPLAY_NAME}：{label} · {state}"
+        power_label = config.power_saving_mode_label(
+            config.power_saving_mode(self._config)
+        )
+        return state, power_label
+
+    def _tray_tooltip(self) -> str:
+        label = self.activeRemoteLabel or "未选择设备"
+        state, power_label = self._tray_state_summary_parts()
+        return (
+            f"{product_identity.DISPLAY_NAME}：{i18n.t(label)} · {i18n.t(state)}"
+            f"｜{i18n.t('省电')}：{power_label}"
+        )
+
+    def _tray_status_summary(self) -> str:
+        state, power_label = self._tray_state_summary_parts()
+        return f"{i18n.t(state)} · {i18n.t('省电')}：{power_label}"
 
     def _set_bridge_launch_phase(self, value: str) -> None:
         if value == self._bridge_launch_phase:
@@ -5237,12 +5251,16 @@ class SettingsController(QObject):
         if not 0 <= idx < len(cloud_asr.VALID_PROVIDERS):
             return
         value = cloud_asr.VALID_PROVIDERS[idx]
-        if self._persist_voice_config_fields({"cloud_asr_provider": value}):
+        target_model = config.cloud_asr_model(self._config, provider=value)
+        if self._persist_voice_config_fields(
+            {"cloud_asr_provider": value, "cloud_asr_model": target_model}
+        ):
             self.directAsrSettingsChanged.emit()
             self.quickSetupChanged.emit()
 
     def _get_cloud_asr_model(self) -> str:
-        return config.cloud_asr_model(self._config)
+        provider = config.cloud_asr_provider(self._config)
+        return config.cloud_asr_model(self._config, provider=provider)
 
     cloudAsrModel = Property(
         str, _get_cloud_asr_model, notify=directAsrSettingsChanged
@@ -5258,10 +5276,45 @@ class SettingsController(QObject):
         str, _get_cloud_asr_default_model, notify=directAsrSettingsChanged
     )
 
+    def _get_cloud_asr_model_presets(self) -> List[str]:
+        provider = config.cloud_asr_provider(self._config)
+        return [*cloud_asr.provider_model_presets(provider), "自定义"]
+
+    cloudAsrModelPresets = Property(
+        "QVariantList", _get_cloud_asr_model_presets, notify=directAsrSettingsChanged
+    )
+
+    def _get_cloud_asr_model_preset_index(self) -> int:
+        provider = config.cloud_asr_provider(self._config)
+        presets = cloud_asr.provider_model_presets(provider)
+        current = config.cloud_asr_model(self._config, provider=provider)
+        effective = current or self._get_cloud_asr_default_model()
+        try:
+            return presets.index(effective)
+        except ValueError:
+            return len(presets)
+
+    cloudAsrModelPresetIndex = Property(
+        int, _get_cloud_asr_model_preset_index, notify=directAsrSettingsChanged
+    )
+
+    @Slot(int)
+    def setCloudAsrModelPresetIndex(self, index: int) -> None:
+        provider = config.cloud_asr_provider(self._config)
+        presets = cloud_asr.provider_model_presets(provider)
+        idx = int(index)
+        if 0 <= idx < len(presets):
+            self.setCloudAsrModel(presets[idx])
+
     @Slot(str)
     def setCloudAsrModel(self, value: str) -> None:
         cleaned = str(value or "").strip()[:128]
-        if self._persist_voice_config_fields({"cloud_asr_model": cleaned}):
+        provider = config.cloud_asr_provider(self._config)
+        models_map = config.cloud_asr_models_map(self._config)
+        models_map[provider] = cleaned
+        if self._persist_voice_config_fields(
+            {"cloud_asr_model": cleaned, "cloud_asr_models": models_map}
+        ):
             self.directAsrSettingsChanged.emit()
 
     def _get_cloud_asr_endpoint(self) -> str:
@@ -5279,16 +5332,18 @@ class SettingsController(QObject):
             self.quickSetupChanged.emit()
 
     def _get_cloud_asr_key_configured(self) -> bool:
-        return cloud_asr.api_key_configured(self._config_root)
+        provider = config.cloud_asr_provider(self._config)
+        return cloud_asr.api_key_configured(self._config_root, provider=provider)
 
     cloudAsrKeyConfigured = Property(
         bool, _get_cloud_asr_key_configured, notify=directAsrSettingsChanged
     )
 
     def _get_cloud_asr_ready(self) -> bool:
-        if config.cloud_asr_provider(self._config) == cloud_asr.PROVIDER_CUSTOM:
+        provider = config.cloud_asr_provider(self._config)
+        if provider == cloud_asr.PROVIDER_CUSTOM:
             return bool(config.cloud_asr_endpoint(self._config))
-        return cloud_asr.api_key_configured(self._config_root)
+        return cloud_asr.api_key_configured(self._config_root, provider=provider)
 
     cloudAsrReady = Property(
         bool, _get_cloud_asr_ready, notify=directAsrSettingsChanged
@@ -5302,8 +5357,9 @@ class SettingsController(QObject):
                 i18n.t("请输入有效的 API 密钥。"), self._VOICE_PAGE_INDEX
             )
             return False
+        provider = config.cloud_asr_provider(self._config)
         try:
-            cloud_asr.save_api_key(self._config_root, cleaned)
+            cloud_asr.save_api_key(self._config_root, cleaned, provider=provider)
         except OSError:
             self._set_error_message(
                 i18n.t("保存 API 密钥失败，请检查目录权限。"),
@@ -5321,8 +5377,9 @@ class SettingsController(QObject):
 
     @Slot(result=bool)
     def clearCloudAsrApiKey(self) -> bool:
+        provider = config.cloud_asr_provider(self._config)
         try:
-            cloud_asr.save_api_key(self._config_root, "")
+            cloud_asr.save_api_key(self._config_root, "", provider=provider)
         except OSError:
             return False
         self.directAsrSettingsChanged.emit()
@@ -6834,6 +6891,60 @@ class SettingsController(QObject):
         _tray_tooltip,
         notify=trayStateChanged,
     )
+    trayStatusSummary = Property(
+        str,
+        _tray_status_summary,
+        notify=trayStateChanged,
+    )
+
+    def _get_power_saving_mode(self) -> str:
+        return config.power_saving_mode(self._config)
+
+    powerSavingMode = Property(
+        str,
+        _get_power_saving_mode,
+        notify=desktopBehaviorChanged,
+    )
+
+    def _get_power_saving_mode_index(self) -> int:
+        current = config.power_saving_mode(self._config)
+        try:
+            return config.VALID_POWER_SAVING_MODES.index(current)
+        except ValueError:
+            return 1
+
+    powerSavingModeIndex = Property(
+        int,
+        _get_power_saving_mode_index,
+        notify=desktopBehaviorChanged,
+    )
+
+    def _get_power_saving_mode_label(self) -> str:
+        return config.power_saving_mode_label(config.power_saving_mode(self._config))
+
+    powerSavingModeLabel = Property(
+        str,
+        _get_power_saving_mode_label,
+        notify=desktopBehaviorChanged,
+    )
+
+    @Slot(int)
+    def setPowerSavingModeIndex(self, index: int) -> None:
+        idx = int(index)
+        if not 0 <= idx < len(config.VALID_POWER_SAVING_MODES):
+            return
+        value = config.VALID_POWER_SAVING_MODES[idx]
+        if value == config.power_saving_mode(self._config):
+            return
+        if not self._persist_desktop_behavior("power_saving_mode", value):
+            self.desktopBehaviorChanged.emit()
+            return
+        self.desktopBehaviorChanged.emit()
+        self.trayStateChanged.emit()
+        try:
+            self._request_bridge_settings_reload()
+        except Exception:
+            pass
 
     def _get_bridge_launch_phase(self) -> str:
         return self._bridge_launch_phase
@@ -7493,6 +7604,7 @@ class SettingsController(QObject):
         self.directAsrSettingsChanged.emit()
         self.voiceKeyConfigsChanged.emit()
         self.quickSetupChanged.emit()
+        self.trayStateChanged.emit()
 
     @Slot(int)
     def setBrandIconMode(self, mode: int) -> None:
