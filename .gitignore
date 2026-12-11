@@ -31,6 +31,9 @@ dist-archive/
 docs/*
 !docs/.nojekyll
 !docs/index.html
+!docs/manual.html
+!docs/assets/
+!docs/assets/**
 !docs/響－使用說明書.html
 !docs/help/
 AGENTS.md

@@ -1,0 +1,2329 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" data-theme="light" data-lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HiBiKi AI（響）× Google TV 遙控器 G9N9N — 完整圖解使用手冊</title>
+<meta name="description" content="HiBiKi AI & Google TV Remote (G9N9N) Complete Illustrated User Manual in Traditional Chinese, Simplified Chinese, English, and Japanese.">
+<link rel="icon" type="image/svg+xml" href="./assets/brand-mark-dark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=WDXL+Lubrifont+TC&display=swap" rel="stylesheet">
+<style>
+  :root,
+  [data-theme="light"] {
+    --page-bg: #F4F2FA;
+    --bg: #F7F6FB;
+    --panel: #FFFFFF;
+    --panel-soft: #FAF9FE;
+    --inset: #F1EEF9;
+    --field-bg: #F4F1FB;
+    --line: #E5E0F2;
+    --line2: #D2C9E6;
+    --text: #1E1B2E;
+    --text2: #524A6B;
+    --text3: #7A7194;
+    --accent: #6D28D9;
+    --accent-deep: #4C1D95;
+    --accent-soft: #F3EEFF;
+    --accent-line: #C4B5FD;
+    --gold: #A97C32;
+    --gold-soft: #FCF8EE;
+    --gold-line: #E7D4AF;
+    --pin: #E11D48;
+    --pin-soft: #FFF1F2;
+    --pin-line: #FDA4AF;
+    --success: #16A34A;
+    --success-text: #15803D;
+    --success-soft: rgba(22, 163, 74, 0.11);
+    --error: #DC2626;
+    --error-soft: #FEF2F2;
+    --wire: #C7BFE0;
+    --halo: rgba(109, 40, 217, 0.12);
+    --hero-start: #2A1E4D;
+    --hero-mid: #432F7A;
+    --hero-end: #22173F;
+    --win-border: #CFC7E3;
+    --shadow: 0 12px 34px rgba(30, 27, 46, 0.08);
+    --shadow-sm: 0 4px 14px rgba(30, 27, 46, 0.06);
+  }
+
+  [data-theme="dark"] {
+    --page-bg: #080514;
+    --bg: #0D081D;
+    --panel: #17102E;
+    --panel-soft: #1C1338;
+    --inset: #221742;
+    --field-bg: #1E143B;
+    --line: rgba(191, 143, 255, 0.18);
+    --line2: rgba(194, 143, 255, 0.34);
+    --text: #F8F4FF;
+    --text2: #C7B9E6;
+    --text3: #9583BD;
+    --accent: #A855F7;
+    --accent-deep: #E9D5FF;
+    --accent-soft: rgba(168, 85, 247, 0.20);
+    --accent-line: rgba(194, 133, 255, 0.55);
+    --gold: #E5B96B;
+    --gold-soft: rgba(229, 185, 107, 0.12);
+    --gold-line: rgba(229, 185, 107, 0.32);
+    --pin: #FB7185;
+    --pin-soft: rgba(251, 113, 133, 0.14);
+    --pin-line: rgba(251, 113, 133, 0.42);
+    --success: #34D399;
+    --success-text: #6EE7B7;
+    --success-soft: rgba(52, 211, 153, 0.16);
+    --error: #FB7185;
+    --error-soft: rgba(251, 113, 133, 0.16);
+    --wire: rgba(167, 139, 250, 0.36);
+    --halo: rgba(168, 85, 247, 0.26);
+    --hero-start: #1E114A;
+    --hero-mid: #581C87;
+    --hero-end: #7E1B8B;
+    --win-border: rgba(168, 85, 247, 0.48);
+    --shadow: 0 18px 46px rgba(0, 0, 0, 0.48);
+    --shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.32);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--page-bg);
+    color: var(--text);
+    font-family: "WDXL Lubrifont TC", "Microsoft JhengHei UI", "PingFang TC", "Hiragino Sans", "Meiryo", "Segoe UI", sans-serif;
+    font-weight: 400;
+    line-height: 1.56;
+    font-size: 16px;
+    transition: background 0.22s, color 0.22s;
+  }
+
+  .top-ribbon {
+    height: 4px;
+    background: linear-gradient(90deg, #3B1A78 0%, #6D28D9 48%, #C99A4E 100%);
+    position: sticky;
+    top: 0;
+    z-index: 201;
+  }
+
+  .topbar {
+    position: sticky;
+    top: 4px;
+    z-index: 200;
+    background: color-mix(in srgb, var(--panel) 92%, transparent);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line);
+    padding: 10px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .tb-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: var(--text);
+    font-size: 18px;
+  }
+  .tb-brand img {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    box-shadow: 0 3px 10px rgba(109, 40, 217, 0.24);
+  }
+  .vip-badge {
+    font-size: 12px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--gold-soft);
+    color: var(--gold);
+    border: 1px solid var(--gold-line);
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+  .tb-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* 4 語言切換膠囊 */
+  .lang-switch {
+    display: inline-flex;
+    align-items: center;
+    background: var(--inset);
+    border: 1px solid var(--line2);
+    border-radius: 999px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .lang-btn {
+    border: none;
+    background: transparent;
+    color: var(--text2);
+    font-family: inherit;
+    font-size: 13px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: 0.15s;
+    white-space: nowrap;
+  }
+  .lang-btn:hover { color: var(--text); }
+  .lang-btn.active {
+    background: var(--accent);
+    color: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(109, 40, 217, 0.28);
+  }
+
+  .tb-btn {
+    border: 1px solid var(--line2);
+    background: var(--panel);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13.5px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: 0.15s;
+  }
+  .tb-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .tb-btn.primary {
+    background: linear-gradient(135deg, #6D28D9 0%, #4C1D95 100%);
+    border-color: transparent;
+    color: #FFFFFF;
+    box-shadow: 0 4px 12px rgba(109, 40, 217, 0.28);
+  }
+  .tb-btn.primary:hover { color: #FFFFFF; transform: translateY(-1px); }
+
+  .layout {
+    max-width: 1260px;
+    margin: 0 auto;
+    padding: 26px 22px 84px;
+    display: grid;
+    grid-template-columns: 244px minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+
+  .toc-rail {
+    position: sticky;
+    top: 74px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px 12px;
+    box-shadow: var(--shadow-sm);
+  }
+  .toc-title {
+    font-size: 13px;
+    color: var(--text3);
+    padding: 0 10px 8px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+    letter-spacing: 0.5px;
+  }
+  .toc-list { display: flex; flex-direction: column; gap: 3px; }
+  .toc-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    text-decoration: none;
+    color: var(--text2);
+    font-size: 14px;
+    transition: 0.15s;
+  }
+  .toc-link:hover { background: var(--inset); color: var(--text); }
+  .toc-link.active { background: var(--accent-soft); color: var(--accent); }
+  .toc-num {
+    width: 21px;
+    height: 21px;
+    border-radius: 6px;
+    background: var(--inset);
+    color: var(--text3);
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .toc-link.active .toc-num { background: var(--accent); color: #FFFFFF; }
+  .toc-foot {
+    margin-top: 12px;
+    padding: 10px 8px 0;
+    border-top: 1px solid var(--line);
+    font-size: 12.5px;
+    color: var(--text3);
+  }
+
+  .content { display: flex; flex-direction: column; gap: 32px; min-width: 0; }
+
+  .hero-cover {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 28px 30px;
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+  }
+  .hero-cover::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 4px;
+    background: linear-gradient(90deg, #6D28D9 0%, #A855F7 52%, #C99A4E 100%);
+  }
+  .hero-grid { display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 24px; align-items: center; }
+  .hero-kicker { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .hero-cover h1 { margin: 0 0 10px; font-size: 31px; font-weight: 400; line-height: 1.24; color: var(--text); }
+  .hero-lead { margin: 0 0 18px; font-size: 16px; color: var(--text2); }
+  .hero-roadmap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .rm-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-line);
+    color: var(--accent-deep);
+    font-size: 13.5px;
+    text-decoration: none;
+  }
+  .rm-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #FFFFFF;
+    font-size: 11.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .hero-visual-pod {
+    background: radial-gradient(circle at 50% 45%, var(--panel) 0%, var(--inset) 100%);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .hero-visual-pod img { height: 186px; transform: rotate(-12deg); filter: drop-shadow(0 14px 24px rgba(30, 27, 46, 0.22)); }
+  .hero-highlights {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+  .hl-box { background: var(--panel-soft); border: 1px solid var(--line); border-radius: 12px; padding: 12px 13px; }
+  .hl-box .ic { font-size: 19px; margin-bottom: 4px; }
+  .hl-box .t { font-size: 15px; color: var(--text); margin-bottom: 2px; }
+  .hl-box .d { font-size: 13px; color: var(--text2); line-height: 1.4; }
+
+  .chapter {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 24px 26px 26px;
+    box-shadow: var(--shadow-sm);
+    scroll-margin-top: 74px;
+  }
+  .ch-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 14px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+    position: relative;
+    flex-wrap: wrap;
+  }
+  .ch-head::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -1px;
+    width: 110px;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--gold));
+  }
+  .ch-tag {
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #6D28D9 0%, #5B21B6 100%);
+    color: #FFFFFF;
+    font-size: 13px;
+    letter-spacing: 0.6px;
+    flex-shrink: 0;
+  }
+  .ch-head h2 { margin: 0; font-size: 23px; font-weight: 400; color: var(--text); }
+  .ch-sub { margin-left: auto; font-size: 13.5px; color: var(--text3); }
+
+  .pin {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px 3px 4px;
+    border-radius: 999px;
+    background: var(--pin);
+    color: #FFFFFF;
+    font-size: 12.5px;
+    line-height: 1.25;
+    box-shadow: 0 4px 12px rgba(225, 29, 72, 0.28);
+    white-space: nowrap;
+  }
+  .pin .n {
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    color: var(--pin);
+    font-size: 11.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .pin.violet { background: var(--accent); box-shadow: 0 4px 12px rgba(109, 40, 217, 0.28); }
+  .pin.violet .n { color: var(--accent); }
+  .pin.green { background: var(--success); box-shadow: 0 4px 12px rgba(22, 163, 74, 0.26); }
+  .pin.green .n { color: var(--success); }
+
+  .hl-ring { outline: 2px solid var(--pin); outline-offset: 2px; box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.14); }
+  .hl-ring-violet { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: 0 0 0 4px var(--halo); }
+  .hl-ring-green { outline: 2px solid var(--success); outline-offset: 2px; box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.16); }
+
+  .human-steps { display: flex; flex-direction: column; gap: 11px; }
+  .h-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    background: var(--panel-soft);
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    padding: 12px 15px;
+  }
+  .h-item.focus {
+    border-color: var(--pin-line);
+    background: color-mix(in srgb, var(--pin-soft) 55%, var(--panel));
+  }
+  .h-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-line);
+    color: var(--accent-deep);
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .h-item.focus .h-num { background: var(--pin); border-color: var(--pin); color: #FFFFFF; }
+  .h-title { font-size: 16px; color: var(--text); margin-bottom: 3px; }
+  .h-desc { font-size: 14px; color: var(--text2); line-height: 1.5; }
+  .kbd {
+    display: inline-block;
+    padding: 0 7px;
+    border-radius: 6px;
+    background: var(--inset);
+    border: 1px solid var(--line2);
+    color: var(--text);
+    font-size: 13.5px;
+  }
+  .vip-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 15px;
+    border-radius: 12px;
+    background: var(--gold-soft);
+    border: 1px solid var(--gold-line);
+    color: var(--text);
+    font-size: 14px;
+    margin-top: 12px;
+  }
+  .vip-note .star { color: var(--gold); font-size: 16px; flex-shrink: 0; }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    background: var(--inset);
+    color: var(--text2);
+    border: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .pill.ok { background: var(--success-soft); color: var(--success-text); border-color: rgba(22, 163, 74, 0.34); }
+  .pill.acc { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); }
+  .pill.err { background: var(--error-soft); color: var(--error); border-color: var(--pin-line); }
+
+  /* CH 1 */
+  .explorer-grid { display: grid; grid-template-columns: 280px 1fr; gap: 22px; align-items: start; }
+  .remote-explorer-stage {
+    position: relative;
+    height: 490px;
+    border-radius: 16px;
+    background: radial-gradient(circle at 50% 45%, var(--panel) 0%, var(--inset) 100%);
+    border: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .remote-explorer-stage img { height: 432px; width: auto; user-select: none; filter: drop-shadow(0 14px 24px rgba(30, 27, 46, 0.22)); }
+  .hotspot-layer { position: absolute; inset: 0; pointer-events: none; }
+  .hs-dot {
+    position: absolute;
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    border: 2px solid var(--accent);
+    background: rgba(255, 255, 255, 0.88);
+    cursor: pointer;
+    pointer-events: auto;
+    transition: 0.16s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9.5px;
+    color: var(--accent);
+    box-shadow: 0 2px 8px rgba(109, 40, 217, 0.25);
+  }
+  .hs-dot:hover { transform: translate(-50%, -50%) scale(1.22); }
+  .hs-dot.active {
+    width: 24px;
+    height: 24px;
+    background: var(--pin);
+    border-color: #FFFFFF;
+    color: #FFFFFF;
+    box-shadow: 0 0 0 5px rgba(225, 29, 72, 0.24);
+    z-index: 5;
+  }
+  .explorer-detail-card {
+    background: var(--panel-soft);
+    border: 1.5px solid var(--accent-line);
+    border-radius: 15px;
+    padding: 16px 18px;
+    margin-bottom: 14px;
+  }
+  .ed-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
+  .ed-name { font-size: 20px; color: var(--text); }
+  .ed-desc { font-size: 14.5px; color: var(--text2); }
+  .key-chips-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .key-chip {
+    text-align: left;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    border-radius: 11px;
+    padding: 8px 10px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: 0.15s;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .key-chip:hover { border-color: var(--accent-line); background: var(--inset); }
+  .key-chip.active { background: var(--accent-soft); border-color: var(--accent); box-shadow: 0 0 0 3px var(--halo); }
+  .key-chip .k-name { font-size: 13.5px; color: var(--text); }
+  .key-chip .k-def { font-size: 12px; color: var(--text3); }
+  .key-chip.active .k-def { color: var(--accent); }
+
+  /* CH 2 */
+  .pair-grid { display: grid; grid-template-columns: 295px 1fr; gap: 20px; align-items: center; margin-bottom: 22px; }
+  .pair-diagram {
+    position: relative;
+    height: 348px;
+    border-radius: 16px;
+    background: radial-gradient(circle at 46% 48%, var(--panel) 0%, var(--inset) 100%);
+    border: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .pair-diagram img { height: 310px; width: auto; filter: drop-shadow(0 10px 18px rgba(30, 27, 46, 0.20)); }
+  .pair-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  .mini-win {
+    background: var(--bg);
+    border: 1px solid var(--win-border);
+    border-radius: 14px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    overflow: hidden;
+  }
+  .mini-side {
+    width: 82px;
+    flex-shrink: 0;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    padding: 14px 6px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .mini-side .logo { width: 26px; height: 26px; border-radius: 7px; margin-bottom: 10px; }
+  .mini-nav {
+    width: 100%;
+    padding: 7px 2px;
+    border-radius: 9px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 11px;
+    color: var(--text3);
+    position: relative;
+    text-align: center;
+  }
+  .mini-nav svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; }
+  .mini-nav.active { background: var(--accent-soft); color: var(--accent); }
+  .mini-nav.active::before { content: ""; position: absolute; left: -6px; top: 8px; bottom: 8px; width: 3.5px; border-radius: 0 3px 3px 0; background: var(--accent); }
+  .mini-bat-box {
+    margin-top: auto;
+    width: 100%;
+    padding: 7px 4px;
+    border-radius: 10px;
+    background: var(--success-soft);
+    border: 1px solid rgba(22, 163, 74, 0.34);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    text-align: center;
+  }
+  .mini-ring { width: 28px; height: 28px; position: relative; display: flex; align-items: center; justify-content: center; font-size: 9.5px; color: var(--text); }
+  .mini-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .mini-conn { font-size: 10.5px; color: var(--success-text); display: flex; align-items: center; gap: 3px; }
+  .dot-g { width: 6.5px; height: 6.5px; border-radius: 50%; background: var(--success); display: inline-block; }
+
+  .mini-main { flex: 1; min-width: 0; padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .mini-topbar { display: flex; justify-content: space-between; font-size: 14px; color: var(--text); }
+  .mini-pg-title { font-size: 21px; color: var(--text); display: flex; align-items: center; gap: 7px; }
+  .mini-hero {
+    height: 132px;
+    border-radius: 13px;
+    background:
+      radial-gradient(ellipse at 14% 0%, rgba(255,255,255,0.17) 0%, transparent 58%),
+      radial-gradient(ellipse at 96% 100%, rgba(221,214,254,0.16) 0%, transparent 62%),
+      linear-gradient(135deg, var(--hero-start) 0%, var(--hero-mid) 52%, var(--hero-end) 100%);
+    border: 1px solid rgba(209, 194, 250, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 20px;
+    overflow: hidden;
+  }
+  .mini-hero-remote { width: 44%; height: 116px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .mini-hero-remote img { height: 268px; transform: rotate(-90deg); object-fit: contain; filter: drop-shadow(0 6px 14px rgba(0,0,0,0.45)); }
+  .mini-hero-right { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; z-index: 2; }
+  .mini-hero-model { font-size: 20px; color: #FFFFFF; text-align: right; }
+  .mini-hero-btns { display: flex; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
+  .mbtn {
+    border: 1px solid var(--line2);
+    background: var(--inset);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    padding: 5px 11px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: default;
+  }
+  .mbtn.hero { background: rgba(255,255,255,0.16); border-color: rgba(255,255,255,0.28); color: #FFFFFF; }
+  .mbtn.hero.flat { background: transparent; border-color: transparent; color: #E9D5FF; }
+  .mbtn.primary { background: var(--accent); border-color: var(--accent); color: #FFFFFF; }
+  .mini-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .mini-tile { background: var(--panel); border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; gap: 6px; }
+  .callout-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+  .cs-box { background: var(--panel-soft); border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; font-size: 13.5px; color: var(--text2); display: flex; align-items: flex-start; gap: 8px; }
+
+  /* CH 3 */
+  .engine-compare { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+  .eng-card { background: var(--panel-soft); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; cursor: pointer; transition: 0.16s; }
+  .eng-card:hover { border-color: var(--accent-line); }
+  .eng-card.active { background: var(--accent-soft); border: 1.5px solid var(--accent); box-shadow: 0 0 0 3px var(--halo); }
+  .eng-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 6px; flex-wrap: wrap; }
+  .eng-name { font-size: 16.5px; color: var(--text); }
+  .eng-desc { font-size: 13.5px; color: var(--text2); }
+
+  .voice-setup-grid { display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 20px; align-items: start; }
+  .mini-modal { background: var(--panel); border: 1px solid var(--win-border); border-radius: 15px; padding: 16px 18px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 10px; }
+  .mini-modal-head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid var(--line); gap: 8px; flex-wrap: wrap; }
+  .mini-modal-head h4 { margin: 0; font-size: 18px; font-weight: 400; }
+  .mini-modal-head span { font-size: 12.5px; color: var(--text3); }
+  .m-chips { display: inline-flex; background: var(--inset); border: 1px solid var(--line); border-radius: 8px; padding: 3px; gap: 3px; }
+  .m-chip { border: none; background: transparent; color: var(--text2); font-family: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; cursor: pointer; }
+  .m-chip.active { background: var(--accent); color: #FFFFFF; }
+  .m-field { flex: 1; height: 34px; padding: 0 10px; border-radius: 8px; background: var(--field-bg); border: 1px solid var(--line2); color: var(--text2); font-size: 13.5px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .dialect-box { padding: 9px 12px; border-radius: 9px; background: var(--inset); border-left: 3px solid var(--accent); font-size: 13px; color: var(--text2); }
+  details.guide-fold { margin-top: 14px; border-radius: 12px; background: var(--panel-soft); border: 1px solid var(--line); padding: 10px 14px; }
+  details.guide-fold summary { cursor: pointer; font-size: 15px; color: var(--accent); list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  details.guide-fold[open] summary { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .api-steps-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; font-size: 13.5px; color: var(--text2); }
+
+  /* CH 4 */
+  .story-3 {
+    display: grid;
+    grid-template-columns: 1fr 26px 1fr 26px 1.15fr;
+    align-items: center;
+    background: linear-gradient(135deg, var(--panel-soft) 0%, var(--accent-soft) 52%, var(--gold-soft) 100%);
+    border: 1px solid var(--accent-line);
+    border-radius: 16px;
+    padding: 16px 18px;
+    margin-bottom: 18px;
+  }
+  .story-box { background: var(--panel); border: 1px solid var(--line); border-radius: 13px; padding: 14px 12px; min-height: 174px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; gap: 10px; }
+  .story-arrow { text-align: center; font-size: 20px; color: var(--accent); }
+  .mic-zoom-circle { width: 90px; height: 90px; border-radius: 50%; border: 2.5px solid var(--accent); box-shadow: 0 0 0 5px var(--halo); overflow: hidden; position: relative; background: #F4F2FA; }
+  .mic-zoom-circle img { position: absolute; height: 310px; width: auto; left: -26px; top: -66px; }
+  .mic-target-ring { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); border-radius: 50%; border: 2.5px solid var(--pin); box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.25); }
+  .voice-capsule { display: inline-flex; align-items: center; gap: 9px; padding: 7px 14px; border-radius: 999px; background: #160D2E; border: 1.5px solid #C084FC; box-shadow: 0 8px 20px rgba(22, 13, 46, 0.28); color: #FFFFFF; margin: auto 0; }
+  .vc-lang { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #7C3AED; color: #FFFFFF; }
+  .vc-bars { display: flex; align-items: center; gap: 3px; height: 18px; }
+  .vc-bars span { width: 3px; border-radius: 3px; background: linear-gradient(180deg, #E879F9, #22D3EE); animation: wave 1.1s ease-in-out infinite; }
+  .vc-bars span:nth-child(2) { animation-delay: 0.14s; }
+  .vc-bars span:nth-child(3) { animation-delay: 0.28s; }
+  .vc-bars span:nth-child(4) { animation-delay: 0.42s; }
+  .vc-bars span:nth-child(5) { animation-delay: 0.20s; }
+  @keyframes wave { 0%, 100% { height: 5px; } 50% { height: 18px; } }
+  .chat-mock { width: 100%; border-radius: 10px; border: 1px solid var(--line2); background: var(--panel-soft); padding: 10px 12px; text-align: left; margin: auto 0; }
+  .chat-bar { font-size: 11.5px; color: var(--text3); display: flex; justify-content: space-between; margin-bottom: 6px; padding-bottom: 5px; border-bottom: 1px solid var(--line); }
+  .feature-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .f-card { background: var(--panel-soft); border: 1px solid var(--line); border-radius: 14px; padding: 14px 15px; }
+  .f-card h4 { margin: 0 0 6px; font-size: 16px; font-weight: 400; color: var(--text); }
+  .f-card p { margin: 0; font-size: 13.5px; color: var(--text2); }
+
+  /* CH 5 */
+  .gesture-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+  .gl-item { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 10px; background: var(--panel-soft); border: 1px solid var(--line); font-size: 13.5px; color: var(--text2); }
+  .gl-item svg { width: 15px; height: 15px; color: var(--accent); flex-shrink: 0; }
+  .board-shell { background: var(--bg); border: 1px solid var(--win-border); border-radius: 16px; padding: 16px 18px; margin-bottom: 16px; }
+  .mapping-board-wrap { position: relative; width: 100%; height: 468px; display: grid; grid-template-columns: 282px 1fr 282px; align-items: stretch; }
+  .wire-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+  .card-col { display: flex; flex-direction: column; justify-content: space-between; position: relative; z-index: 2; }
+  .card-col.left-col { padding: 14px 0; }
+  .m-card { height: 51px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 7px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; cursor: pointer; transition: 0.15s; align-items: center; }
+  .m-card:hover { border-color: var(--accent-line); }
+  .m-card.selected { background: var(--accent-soft); border: 1.5px solid var(--accent); box-shadow: 0 0 0 3px var(--halo); }
+  .m-card.voice-card { grid-template-columns: 1.15fr 1.85fr; }
+  .g-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+  .g-icon { width: 13px; height: 13px; color: var(--text3); flex-shrink: 0; }
+  .m-card.selected .g-icon { color: var(--accent); }
+  .g-val { width: 100%; height: 22px; border-radius: 6px; background: var(--inset); color: var(--text); font-size: 11.5px; display: flex; align-items: center; justify-content: center; padding: 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .m-card.selected .g-val:not(.empty) { background: var(--panel); border: 1px solid var(--accent-line); }
+  .g-val.empty { background: transparent; border: 1px dashed var(--line2); color: var(--text3); }
+  .remote-stage { position: relative; display: flex; align-items: center; justify-content: center; z-index: 1; }
+  .remote-stage img { height: 392px; width: auto; user-select: none; filter: drop-shadow(0 12px 20px rgba(30, 27, 46, 0.18)); }
+  .board-tip-bar { margin-top: 12px; padding: 9px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); font-size: 14px; color: var(--text2); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+  /* CH 6 */
+  .tv-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; align-items: stretch; }
+  .tv-screen {
+    min-height: 260px;
+    border-radius: 16px;
+    background:
+      radial-gradient(circle at 22% 24%, rgba(168, 85, 247, 0.28), transparent 48%),
+      radial-gradient(circle at 80% 72%, rgba(34, 211, 238, 0.22), transparent 50%),
+      linear-gradient(155deg, #0F172A 0%, #1E1B4B 52%, #090D1F 100%);
+    border: 1px solid var(--line2);
+    position: relative;
+    overflow: hidden;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .tv-caption-box { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: 92%; background: rgba(0, 0, 0, 0.74); border-radius: 12px; padding: 8px 20px; text-align: center; box-shadow: 0 10px 28px rgba(0,0,0,0.60); transition: bottom 0.18s; }
+  .tv-orig { font-size: 14px; color: #CBD5E1; margin-bottom: 3px; }
+  .tv-out { line-height: 1.2; color: #FFFFFF; text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 3px 8px rgba(0,0,0,0.85); }
+  .tv-controls { background: var(--panel-soft); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; justify-content: center; }
+  .ctrl-row { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+  .ctrl-row label { display: flex; justify-content: space-between; color: var(--text); }
+  .ctrl-row input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .comp-table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+  .comp-table th { text-align: left; padding: 9px 12px; background: var(--inset); color: var(--text2); font-weight: 400; border-bottom: 1px solid var(--line); }
+  .comp-table td { padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--text); }
+  .comp-table tr:last-child td { border-bottom: none; }
+
+  /* CH 7 */
+  .power-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+  .pwr-card { background: var(--panel-soft); border: 1px solid var(--line); border-radius: 14px; padding: 14px 15px; cursor: pointer; transition: 0.15s; }
+  .pwr-card.active { background: var(--accent-soft); border: 1.5px solid var(--accent); box-shadow: 0 0 0 3px var(--halo); }
+  .tray-grid { display: grid; grid-template-columns: 1fr 1fr 0.9fr; gap: 14px; align-items: stretch; }
+  .tray-box { background: var(--panel-soft); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 9px; }
+  .tray-box img { width: 46px; height: 46px; border-radius: 11px; box-shadow: 0 5px 14px rgba(0,0,0,0.22); }
+  .tooltip-sim { font-size: 13px; padding: 6px 11px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line2); color: var(--text); }
+  .tray-menu { background: var(--panel); border: 1px solid var(--line2); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; }
+  .tm-item { padding: 6px 10px; border-radius: 7px; color: var(--text); }
+  .tm-sep { height: 1px; background: var(--line); margin: 3px 0; }
+
+  /* CH 8 */
+  .faq-list { display: flex; flex-direction: column; gap: 10px; }
+  .faq-item { background: var(--panel-soft); border: 1px solid var(--line); border-radius: 13px; padding: 12px 16px; }
+  .faq-item summary { cursor: pointer; font-size: 15.5px; color: var(--text); list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .faq-item summary::after { content: "▾"; color: var(--accent); transition: transform 0.16s; }
+  .faq-item[open] summary::after { transform: rotate(180deg); }
+  .faq-ans { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14.5px; color: var(--text2); }
+
+  .page-footer { text-align: center; padding: 20px 12px 6px; color: var(--text3); font-size: 13.5px; border-top: 1px solid var(--line); }
+  .page-footer a { color: var(--accent); text-decoration: none; }
+
+  @media (max-width: 1024px) {
+    .layout { grid-template-columns: 1fr; padding: 18px 14px 60px; }
+    .toc-rail { position: static; }
+    .toc-list { flex-direction: row; flex-wrap: wrap; }
+    .hero-grid, .explorer-grid, .pair-grid, .voice-setup-grid, .tv-grid { grid-template-columns: 1fr; }
+    .hero-highlights, .engine-compare, .feature-3, .power-3, .tray-grid, .callout-strip, .api-steps-2 { grid-template-columns: 1fr; }
+    .story-3 { grid-template-columns: 1fr; gap: 10px; }
+    .story-arrow { transform: rotate(90deg); }
+    .mapping-board-wrap { grid-template-columns: 1fr; height: auto; gap: 12px; }
+    .wire-svg { display: none; }
+    .card-col { gap: 8px; }
+    .card-col.left-col { padding: 0; }
+    .remote-stage { order: -1; }
+    .key-chips-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  @page { size: A4 portrait; margin: 10mm; }
+  @media print {
+    body { background: #FFFFFF !important; }
+    .top-ribbon, .topbar, .toc-rail { display: none !important; }
+    .layout { display: block; padding: 0; max-width: none; }
+    .chapter, .hero-cover { box-shadow: none !important; break-inside: avoid; margin-bottom: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="ic-link" viewBox="0 0 20 20"><path d="M8.25 6.5H6.5a3.5 3.5 0 0 0 0 7h1.75M11.75 6.5h1.75a3.5 3.5 0 0 1 0 7h-1.75M7.25 10h5.5"/></symbol>
+  <symbol id="ic-keys" viewBox="0 0 20 20"><path d="M5 5h10a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1 -2.5 2.5h-10a2.5 2.5 0 0 1 -2.5 -2.5v-5a2.5 2.5 0 0 1 2.5 -2.5zM6 8.5h.01M10 8.5h.01M14 8.5h.01M6.5 12h7"/></symbol>
+  <symbol id="ic-mic" viewBox="0 0 20 20"><path d="M10 2.5a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1 -5 0v-4a2.5 2.5 0 0 1 2.5 -2.5zM4.75 9.5a5.25 5.25 0 0 0 10.5 0M10 14.75v2.75"/></symbol>
+  <symbol id="ic-guide" viewBox="0 0 20 20"><path d="M10 3v2.2M10 14.8V17M3 10h2.2M14.8 10H17M10 6.2l1.2 2.6L14 10l-2.8 1.2L10 13.8l-1.2-2.6L6 10l2.8-1.2z"/></symbol>
+  <symbol id="ic-tap1" viewBox="0 0 20 20"><path d="M10 4.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0 -11zM10 8.8a1.2 1.2 0 1 0 0 2.4a1.2 1.2 0 1 0 0 -2.4z"/></symbol>
+  <symbol id="ic-tap2" viewBox="0 0 20 20"><path d="M6.3 6.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0 -7zM6.3 10h.01M13.7 6.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0 -7zM13.7 10h.01"/></symbol>
+  <symbol id="ic-hold" viewBox="0 0 20 20"><path d="M6.5 6.5h7a3.5 3.5 0 0 1 0 7h-7a3.5 3.5 0 0 1 0 -7zM6.8 10h6.4"/></symbol>
+  <symbol id="ic-ban" viewBox="0 0 20 20"><path d="M10 3.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0 -13zM5.4 5.4l9.2 9.2"/></symbol>
+</svg>
+
+<div class="top-ribbon"></div>
+
+<header class="topbar">
+  <a class="tb-brand" href="#top">
+    <img src="./assets/brand-mark-dark.svg" alt="響">
+    <span>HiBiKi AI</span>
+    <span class="vip-badge" data-i18n="tbBadge">完整圖解使用手冊 · v0.1.4</span>
+  </a>
+  <div class="tb-actions">
+    <div class="lang-switch" role="group" aria-label="Language Switcher">
+      <button class="lang-btn active" data-lang-btn="zh-TW" onclick="setLang('zh-TW')">繁中</button>
+      <button class="lang-btn" data-lang-btn="zh-CN" onclick="setLang('zh-CN')">简中</button>
+      <button class="lang-btn" data-lang-btn="en" onclick="setLang('en')">EN</button>
+      <button class="lang-btn" data-lang-btn="ja" onclick="setLang('ja')">日本語</button>
+    </div>
+    <button class="tb-btn" id="themeBtn" onclick="toggleTheme()">🌙 深色閱讀</button>
+    <button class="tb-btn" onclick="window.print()" data-i18n="tbPrint">🖨️ 列印 / 存 PDF</button>
+    <a class="tb-btn primary" href="https://github.com/rayriderdev/hibiki-remote/releases/latest" target="_blank" rel="noopener" data-i18n="tbDownload">⬇ 下載最新版</a>
+  </div>
+</header>
+
+<div class="layout" id="top">
+
+  <aside class="toc-rail">
+    <div class="toc-title" data-i18n="tocTitle">手冊章節導覽</div>
+    <nav class="toc-list">
+      <a class="toc-link active" href="#ch1"><span class="toc-num">1</span><span data-i18n="toc1">認識 G9N9N 遙控器</span></a>
+      <a class="toc-link" href="#ch2"><span class="toc-num">2</span><span data-i18n="toc2">藍牙配對與程式連線</span></a>
+      <a class="toc-link" href="#ch3"><span class="toc-num">3</span><span data-i18n="toc3">選擇 AI 語音引擎</span></a>
+      <a class="toc-link" href="#ch4"><span class="toc-num">4</span><span data-i18n="toc4">開始說話、翻譯與修句</span></a>
+      <a class="toc-link" href="#ch5"><span class="toc-num">5</span><span data-i18n="toc5">自訂按鍵與鍵盤巨集</span></a>
+      <a class="toc-link" href="#ch6"><span class="toc-num">6</span><span data-i18n="toc6">電視風格大字字幕</span></a>
+      <a class="toc-link" href="#ch7"><span class="toc-num">7</span><span data-i18n="toc7">省電模式與系統匣燈號</span></a>
+      <a class="toc-link" href="#ch8"><span class="toc-num">8</span><span data-i18n="toc8">一分鐘排錯 FAQ</span></a>
+    </nav>
+    <div class="toc-foot" data-i18n-html="tocFoot">✦ 手冊內所有遙控器與介面皆可<strong>直接點擊互動體驗</strong>。</div>
+  </aside>
+
+  <main class="content">
+
+    <!-- 封面 Hero -->
+    <section class="hero-cover">
+      <div class="hero-grid">
+        <div>
+          <div class="hero-kicker">
+            <span class="vip-badge" data-i18n="heroKicker">Google TV 遙控器（G9N9N）專屬指南</span>
+            <span class="pill ok" data-i18n="heroNoVbc">免虛擬音效卡</span>
+          </div>
+          <h1 data-i18n="heroH1">拿起小白遙控器，動口就能打字、翻譯與操控電腦</h1>
+          <p class="hero-lead" data-i18n="heroLead">
+            這份手冊完全寫給一般使用者——沒有複雜術語，只要跟著每一張實物與介面上的「紅／紫標註點」一步步操作，三分鐘就能讓手上的 Google TV 遙控器變身無線 AI 語音打字機。
+          </p>
+          <div class="hero-roadmap">
+            <a class="rm-pill" href="#ch2"><span class="rm-dot">1</span><span data-i18n="rm1">藍牙配對</span></a>
+            <a class="rm-pill" href="#ch3"><span class="rm-dot">2</span><span data-i18n="rm2">設定 AI 引擎</span></a>
+            <a class="rm-pill" href="#ch4"><span class="rm-dot">3</span><span data-i18n="rm3">按住說話出字</span></a>
+            <a class="rm-pill" href="#ch5"><span class="rm-dot">4</span><span data-i18n="rm4">客製順手按鍵</span></a>
+          </div>
+        </div>
+        <div class="hero-visual-pod">
+          <img src="./assets/Chromecast-remote-photo.png" alt="Google TV Remote G9N9N">
+          <span class="pill acc" data-i18n="heroRemoteBadge">Google TV 遙控器 · G9N9N</span>
+        </div>
+      </div>
+
+      <div class="hero-highlights">
+        <div class="hl-box"><div class="ic">🎙️</div><div class="t" data-i18n="hl1t">按住說話、放開打字</div><div class="d" data-i18n="hl1d">直接打進 LINE、Word、瀏覽器，免安裝虛擬音效卡。</div></div>
+        <div class="hl-box"><div class="ic">🌐</div><div class="t" data-i18n="hl2t">說中文即時翻英日文</div><div class="d" data-i18n="hl2d">內建繁中、簡中、英文、日文跨語輸出，遙控器一鍵切換。</div></div>
+        <div class="hl-box"><div class="ic">📺</div><div class="t" data-i18n="hl3t">電視風格雙語大字字幕</div><div class="d" data-i18n="hl3d">沒有文字輸入框時也能像看電視一樣在螢幕直接顯示大字幕。</div></div>
+        <div class="hl-box"><div class="ic">⚡</div><div class="t" data-i18n="hl4t">15 顆鍵自由玩出花樣</div><div class="d" data-i18n="hl4d">單擊、雙擊、長按各自獨立，還能一鍵選字與執行鍵盤巨集。</div></div>
+      </div>
+    </section>
+
+    <!-- 第 1 章 -->
+    <section class="chapter" id="ch1">
+      <div class="ch-head">
+        <span class="ch-tag" data-i18n="ch1Tag">第 1 章</span>
+        <h2 data-i18n="ch1Title">認識你手上的 G9N9N 遙控器</h2>
+        <span class="ch-sub" data-i18n="ch1Sub">點擊遙控器上的圓點或右側按鍵，立即看懂每一顆鍵！</span>
+      </div>
+
+      <div class="explorer-grid">
+        <div class="remote-explorer-stage" id="explorerStage">
+          <img id="explorerImg" src="./assets/Chromecast-remote-photo.png" alt="G9N9N" onload="placeExplorerDots()">
+          <div class="hotspot-layer" id="explorerHotspots"></div>
+        </div>
+
+        <div>
+          <div class="explorer-detail-card">
+            <div class="ed-head">
+              <span class="ed-name" id="edName"></span>
+              <span class="pill acc" id="edDefault"></span>
+            </div>
+            <div class="ed-desc" id="edDesc"></div>
+          </div>
+
+          <div class="key-chips-grid" id="explorerChips"></div>
+
+          <div class="vip-note">
+            <span class="star">✦</span>
+            <span data-i18n-html="ch1Note"><strong>小知識：</strong>遙控器底部正中央有一顆隱藏的<strong>白色 LED 指示燈</strong>（配對時會閃爍）；電源鍵與訊號源鍵中間的橫向小孔則是<strong>麥克風收音孔</strong>，說話時手指請避開它，收音會更清晰！</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 第 2 章 -->
+    <section class="chapter" id="ch2">
+      <div class="ch-head">
+        <span class="ch-tag" data-i18n="ch2Tag">第 2 章</span>
+        <h2 data-i18n="ch2Title">藍牙配對與啟動 HiBiKi AI</h2>
+        <span class="ch-sub" data-i18n="ch2Sub">第一次使用只需 3 分鐘，之後開機自動連上</span>
+      </div>
+
+      <div class="pair-grid">
+        <div class="pair-diagram">
+          <img src="./assets/Chromecast-remote-photo.png" alt="Pairing buttons">
+          <svg class="pair-svg" viewBox="0 0 295 348">
+            <circle cx="123" cy="130" r="14.5" fill="rgba(225,29,72,0.14)" stroke="#E11D48" stroke-width="2.4"/>
+            <circle cx="123" cy="170" r="14.5" fill="rgba(225,29,72,0.14)" stroke="#E11D48" stroke-width="2.4"/>
+            <path d="M 106 130 L 92 130 L 92 170 L 106 170" fill="none" stroke="#E11D48" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="92" y1="150" x2="78" y2="150" stroke="#E11D48" stroke-width="2.2"/>
+            <rect x="4" y="129" width="76" height="42" rx="9" fill="#E11D48"/>
+            <text id="svgPair1" x="42" y="147" text-anchor="middle" fill="#FFFFFF" font-size="11" font-family="WDXL Lubrifont TC, Microsoft JhengHei UI, sans-serif">同時長按</text>
+            <text id="svgPair2" x="42" y="163" text-anchor="middle" fill="#FFE4E6" font-size="11.5" font-family="WDXL Lubrifont TC, Microsoft JhengHei UI, sans-serif">← ＋ ⌂ 3 秒</text>
+
+            <circle cx="147" cy="292" r="6.5" fill="rgba(176,132,59,0.22)" stroke="#B0843B" stroke-width="1.8"/>
+            <circle cx="147" cy="292" r="2.2" fill="#B0843B"/>
+            <path d="M 154 292 L 184 300 L 192 300" fill="none" stroke="#B0843B" stroke-width="1.6"/>
+            <rect x="188" y="286" width="102" height="27" rx="7" fill="#FCF8EE" stroke="#E6D3AE" stroke-width="1.2"/>
+            <text id="svgLed" x="239" y="303" text-anchor="middle" fill="#6B4F1D" font-size="10" font-family="WDXL Lubrifont TC, Microsoft JhengHei UI, sans-serif">白燈閃爍＝配對中</text>
+          </svg>
+        </div>
+
+        <div class="human-steps">
+          <div class="h-item"><div class="h-num">1</div><div><div class="h-title" data-i18n="ch2s1t">裝入兩顆 4 號（AAA）電池</div><div class="h-desc" data-i18n="ch2s1d">輕輕推開遙控器背蓋，依正負極裝好電池後蓋回。</div></div></div>
+          <div class="h-item focus"><div class="h-num">2</div><div><div class="h-title" data-i18n-html="ch2s2t">同時長按 <span class="kbd">返回 ←</span> ＋ <span class="kbd">首頁 ⌂</span> 約 3 秒</div><div class="h-desc" data-i18n-html="ch2s2d">看到遙控器最下方<strong>白色指示燈開始閃爍</strong>即可放開，表示已進入藍牙配對模式。</div></div></div>
+          <div class="h-item"><div class="h-num">3</div><div><div class="h-title" data-i18n="ch2s3t">在 Windows 藍牙點擊「Chromecast Remote」</div><div class="h-desc" data-i18n-html="ch2s3d">打開電腦 <strong>設定 › 藍牙與裝置 › 新增裝置 › 藍牙</strong>，點選清單中的 <strong>Chromecast Remote</strong> 完成配對。</div></div></div>
+          <div class="h-item"><div class="h-num">4</div><div><div class="h-title" data-i18n="ch2s4t">解壓縮並開啟 HiBiKi AI（免安裝便攜版）</div><div class="h-desc" data-i18n-html="ch2s4d">到 GitHub 下載最新的 <code>Portable.zip</code> 解壓縮到任意資料夾，雙擊 <strong>Hibiki.exe</strong> 即可啟動。首次打開可點左側「<strong>首次啟動</strong>」分頁，照著清單逐一打勾確認所有條件！</div></div></div>
+        </div>
+      </div>
+
+      <div class="mini-win">
+        <div class="mini-side">
+          <img class="logo" src="./assets/brand-mark-dark.svg" alt="響">
+          <div class="mini-nav active"><svg><use href="#ic-link"/></svg><span data-i18n="navDevice">裝置</span></div>
+          <div class="mini-nav"><svg><use href="#ic-keys"/></svg><span data-i18n="navButtons">按鍵</span></div>
+          <div class="mini-nav"><svg><use href="#ic-mic"/></svg><span data-i18n="navVoice">語音</span></div>
+          <div class="mini-nav"><svg><use href="#ic-guide"/></svg><span data-i18n="navFirstRun">首次啟動</span></div>
+          <div class="mini-bat-box hl-ring-green">
+            <div class="mini-ring">
+              <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="rgba(22,163,74,0.22)" stroke-width="3.2"/><circle cx="18" cy="18" r="14" fill="none" stroke="#16A34A" stroke-width="3.2" stroke-dasharray="77 88" stroke-linecap="round"/></svg>
+              88%
+            </div>
+            <div class="mini-conn"><span class="dot-g"></span><span data-i18n="uiConnected">已連線</span></div>
+            <div style="font-size:10px;color:var(--text3);" data-i18n="uiPowerNormal">省電：普通</div>
+          </div>
+        </div>
+
+        <div class="mini-main">
+          <div class="mini-topbar"><span>HiBiKi AI</span><span style="color:var(--text3);">─ &nbsp; ✕</span></div>
+          <div class="mini-pg-title" data-i18n="navDevice">裝置</div>
+
+          <div class="mini-hero">
+            <div class="mini-hero-remote"><img src="./assets/Chromecast-remote-photo.png" alt="G9N9N"></div>
+            <div class="mini-hero-right">
+              <div class="mini-hero-model" data-i18n="uiHeroModel">Google TV 遙控器（G9N9N）</div>
+              <div class="mini-hero-btns">
+                <span class="mbtn hero" data-i18n="uiRecheck">↻ 重新檢查</span>
+                <span class="mbtn hero flat" data-i18n="uiBtSettings">藍牙設定 ↗</span>
+                <span class="mbtn hero hl-ring" style="background:rgba(225,29,72,0.28);border-color:#FDA4AF;" data-i18n="uiSelectDev">選擇裝置</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mini-tiles">
+            <div class="mini-tile"><span data-i18n="uiTileKey">按鍵接收</span><span class="pill ok" data-i18n="uiReady">已就緒</span></div>
+            <div class="mini-tile hl-ring-violet"><span data-i18n="uiTileSvc">遙控器服務</span><span class="pill ok" data-i18n="uiRunning">運行中</span></div>
+            <div class="mini-tile"><span data-i18n="uiTileUpd">檢查更新（GitHub）</span><span class="pill acc">v0.1.4</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout-strip">
+        <div class="cs-box"><span class="pin green" style="padding:2px 8px;font-size:11.5px;">1</span><span data-i18n-html="ch2c1">看左下角是否顯示<strong>綠色 ● 已連線</strong>與目前電量％數，代表遙控器已成功接上。</span></div>
+        <div class="cs-box"><span class="pin" style="padding:2px 8px;font-size:11.5px;">2</span><span data-i18n-html="ch2c2">若畫面還沒顯示 G9N9N，點右上角<strong>「選擇裝置」</strong>勾選 Google TV 遙控器即可。</span></div>
+        <div class="cs-box"><span class="pin violet" style="padding:2px 8px;font-size:11.5px;">3</span><span data-i18n-html="ch2c3">確認<strong>「遙控器服務」</strong>亮起綠色<strong>運行中</strong>；日後也能直接點右側「檢查更新」抓 GitHub 最新版。</span></div>
+      </div>
+    </section>
+
+    <!-- 第 3 章 -->
+    <section class="chapter" id="ch3">
+      <div class="ch-head">
+        <span class="ch-tag" data-i18n="ch3Tag">第 3 章</span>
+        <h2 data-i18n="ch3Title">選擇你的 AI 語音大腦（國語 / 廣東話 / 台語攻略）</h2>
+        <span class="ch-sub" data-i18n="ch3Sub">點擊下方三張卡片，立即體驗不同引擎怎麼設定</span>
+      </div>
+
+      <div class="engine-compare">
+        <div class="eng-card active" onclick="pickEngine('gemini', this)">
+          <div class="eng-top"><span class="eng-name">Google Gemini</span><span class="pill ok" data-i18n="engGemBadge">國語最推薦</span></div>
+          <div class="eng-desc" data-i18n-html="engGemDesc">免費額度充足、標點符號自然、跨語言翻譯極強。中文以<strong>標準國語</strong>表現最佳。</div>
+        </div>
+        <div class="eng-card" onclick="pickEngine('groq', this)">
+          <div class="eng-top"><span class="eng-name">Groq Whisper</span><span class="pill acc" data-i18n="engGroqBadge">廣東話首選</span></div>
+          <div class="eng-desc" data-i18n-html="engGroqDesc">回應速度超快、支援免費額度，<strong>國語、廣東話（粵語）與多語混講</strong>皆可轉繁體輸出。</div>
+        </div>
+        <div class="eng-card" onclick="pickEngine('local', this)">
+          <div class="eng-top"><span class="eng-name" data-i18n="engLocName">本機離線 Breeze-ASR-26</span><span class="pill" data-i18n="engLocBadge">免網路 / 台語</span></div>
+          <div class="eng-desc" data-i18n-html="engLocDesc">完全不需 API 金鑰、斷網也能用！對<strong>台灣國語、台語與中英夾雜</strong>特別友善。</div>
+        </div>
+      </div>
+
+      <div class="voice-setup-grid">
+        <div class="mini-modal">
+          <div class="mini-modal-head">
+            <h4 data-i18n="uiVoiceModalTitle">語音辨識設定</h4>
+            <span data-i18n="uiVoiceModalSub">點左側「語音」› 點第一列「設定…」</span>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px;gap:8px;flex-wrap:wrap;">
+            <span data-i18n="uiLocalModelRow">本地離線模型（Breeze-ASR-26 · 約 1.56GB）</span>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="pill" id="localPill"></span>
+              <span class="mbtn" data-i18n="uiInstallAddon">一鍵安裝外掛</span>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:4px;">
+            <div style="display:flex;align-items:center;gap:7px;">
+              <span style="font-size:15px;" data-i18n="uiCloudVoiceLabel">雲端 AI 語音打字</span>
+              <span class="pill ok hl-ring-green" id="cloudReadyPill"></span>
+            </div>
+            <div class="m-chips hl-ring-violet" id="modalProviderChips">
+              <button class="m-chip active" onclick="pickEngine('gemini')">Gemini</button>
+              <button class="m-chip" onclick="pickEngine('groq')">Groq</button>
+              <button class="m-chip" onclick="pickEngine('openai')">OpenAI</button>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:7px;align-items:center;">
+            <div class="m-field" id="cloudKeyField"></div>
+            <span class="mbtn primary hl-ring" data-i18n="uiSave">保存</span>
+          </div>
+
+          <div style="display:flex;gap:7px;align-items:center;">
+            <div class="m-field" style="background:var(--panel);color:var(--text);" id="cloudModelField"></div>
+          </div>
+
+          <div class="dialect-box" id="engineDialectNote"></div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--line);flex-wrap:wrap;gap:6px;">
+            <span class="mbtn hl-ring-violet" id="createVoiceBtn" style="background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-deep);"></span>
+            <span class="mbtn primary" data-i18n="uiClose">關閉</span>
+          </div>
+        </div>
+
+        <div class="human-steps">
+          <div class="h-item"><div class="h-num">1</div><div><div class="h-title" data-i18n="ch3s1t">到左側「語音」頁，點擊「設定…」</div><div class="h-desc" data-i18n-html="ch3s1d">在跳出的「語音辨識」視窗中，依你的常用語言挑選 <strong>Gemini</strong>（國語）、<strong>Groq</strong>（廣東話）或 <strong>OpenAI</strong>。每家金鑰分開儲存，互不干擾。</div></div></div>
+          <div class="h-item focus"><div class="h-num">2</div><div><div class="h-title" data-i18n="ch3s2t">貼上 API 金鑰，按下「保存」</div><div class="h-desc" data-i18n-html="ch3s2d">模型保持預設的<strong>（推薦）專用轉錄模型</strong>即可，按下保存後看到綠色 <strong>「已就緒」</strong> 徽章就代表設定完成！</div></div></div>
+          <div class="h-item"><div class="h-num">3</div><div><div class="h-title" data-i18n="ch3s3t">點左下角「+ 建立雲端語音鍵」</div><div class="h-desc" data-i18n-html="ch3s3d">點一下就會自動建立好語音鍵並連上遙控器。若想要完全免網路，也可以直接點上方的「<strong>安裝</strong>」，一鍵把輕量版升級成內建離線模型的完全版！</div></div></div>
+        </div>
+      </div>
+
+      <details class="guide-fold">
+        <summary>
+          <span data-i18n="ch3ApiSummary">🔑 還沒有 API 金鑰？點我看 2 分鐘免費申請步驟（Google Gemini & Groq）</span>
+          <span style="font-size:13px;color:var(--text3);" data-i18n="clickExpand">點擊展開 ▾</span>
+        </summary>
+        <div class="api-steps-2">
+          <div data-i18n-html="ch3ApiGem"></div>
+          <div data-i18n-html="ch3ApiGroq"></div>
+        </div>
+      </details>
+    </section>
+
+    <!-- 第 4 章 -->
+    <section class="chapter" id="ch4">
+      <div class="ch-head">
+        <span class="ch-tag" data-i18n="ch4Tag">第 4 章</span>
+        <h2 data-i18n="ch4Title">開始說話打字！翻譯、修句與常用字字典</h2>
+        <span class="ch-sub" data-i18n="ch4Sub">任何能打字的地方都能直接用遙控器口說輸入</span>
+      </div>
+
+      <div class="story-3">
+        <div class="story-box">
+          <div class="mic-zoom-circle">
+            <img src="./assets/Chromecast-remote-photo.png" alt="Hold black mic button">
+            <div class="mic-target-ring"></div>
+          </div>
+          <div>
+            <div style="font-size:15.5px;color:var(--pin);" data-i18n="st1t">① 按住黑色語音鍵</div>
+            <div style="font-size:13px;color:var(--text2);" data-i18n-html="st1d">點一下 LINE / Word / 瀏覽器輸入框，<strong>按住不放</strong>直接講話</div>
+          </div>
+        </div>
+
+        <div class="story-arrow">➜</div>
+
+        <div class="story-box">
+          <div class="voice-capsule">
+            <span class="vc-lang" data-i18n="stLangPill">繁體中文</span>
+            <div class="vc-bars"><span></span><span></span><span></span><span></span><span></span></div>
+            <span style="font-size:13px;color:#E9D5FF;" data-i18n="stListening">聆聽中…</span>
+          </div>
+          <div>
+            <div style="font-size:15.5px;color:var(--accent-deep);" data-i18n="st2t">② 講完放開按鍵</div>
+            <div style="font-size:13px;color:var(--text2);" data-i18n="st2d">螢幕上方浮現紫色波形氣泡，講完自然放開即可</div>
+          </div>
+        </div>
+
+        <div class="story-arrow">➜</div>
+
+        <div class="story-box" style="border-color:rgba(22,163,74,0.42);">
+          <div class="chat-mock">
+            <div class="chat-bar"><span data-i18n="stChatApp">LINE / 記事本</span><span style="color:var(--success-text);" data-i18n="stTyped">● 已輸入</span></div>
+            <div style="font-size:15px;color:var(--text);"><span data-i18n="stSampleText">下午三點在會議室見，謝謝！</span><span style="display:inline-block;width:2px;height:15px;background:var(--accent);vertical-align:-2px;margin-left:2px;"></span></div>
+          </div>
+          <span class="pin green" style="padding:3px 12px;" data-i18n="stDone">✓ 文字瞬間自動打出！</span>
+        </div>
+      </div>
+
+      <div class="feature-3">
+        <div class="f-card"><h4 data-i18n="ch4f1t">🌐 說中文，直接打出英／日文</h4><p data-i18n-html="ch4f1d">在「語音」頁可選輸出語言（<strong>繁體中文、簡體中文、English、日本語、原文</strong>）。把遙控器某鍵綁成「<strong>語種輸出切換</strong>」，按一下就會輪流切換並彈出氣泡提示，跟外國客戶聊天超方便！</p></div>
+        <div class="f-card"><h4 data-i18n="ch4f2t">✨ 講錯了？「語音修改上一句」</h4><p data-i18n-html="ch4f2d">不用慢慢按退格！按一下遙控器的「<strong>修正上句</strong>」鍵，螢幕會跳出 30 秒黃色待命提示，這時按住語音鍵說「<em>把三點改成四點半</em>」或「<em>語氣改正式一點</em>」，AI 會直接原地幫你改好！</p></div>
+        <div class="f-card"><h4 data-i18n="ch4f3t">📖 常用字字典（專有名詞不打錯）</h4><p data-i18n-html="ch4f3d">遇到姓名、公司名或術語常被聽錯？在「語音辨識設定 › <strong>常用字字典…</strong>」新增詞彙與常見誤認別名（例：正確「HiBiKi AI」、誤認「希比奇」），系統會自動精準替換。</p></div>
+      </div>
+
+      <div class="vip-note">
+        <span class="star">✦</span>
+        <span data-i18n-html="ch4Note"><strong>文字輸入小技巧：</strong>預設為「直接輸入」，若遇到少數特殊遊戲或遠端桌面吃不到字，到「語音辨識設定」把文字輸入方式改成<strong>「剪貼簿貼上」</strong>就能順利上字！</span>
+      </div>
+    </section>
+
+    <!-- 第 5 章 -->
+    <section class="chapter" id="ch5">
+      <div class="ch-head">
+        <span class="ch-tag" data-i18n="ch5Tag">第 5 章</span>
+        <h2 data-i18n="ch5Title">把遙控器變成神隊友：自訂按鍵、選字與巨集</h2>
+        <span class="ch-sub" data-i18n="ch5Sub">點擊下方任一張卡片，感受實機的紫色貝茲連線！</span>
+      </div>
+
+      <div class="gesture-legend">
+        <div class="gl-item"><svg stroke="currentColor" fill="none" stroke-width="1.6"><use href="#ic-tap1"/></svg><span data-i18n-html="gl1"><strong>單擊</strong>：短按一下（沒設雙擊/長按時按住會連發）</span></div>
+        <div class="gl-item"><svg stroke="currentColor" fill="none" stroke-width="1.6"><use href="#ic-tap2"/></svg><span data-i18n-html="gl2"><strong>雙擊</strong>：快速連按兩下</span></div>
+        <div class="gl-item"><svg stroke="currentColor" fill="none" stroke-width="1.6"><use href="#ic-hold"/></svg><span data-i18n-html="gl3"><strong>長按</strong>：按住約半秒觸發</span></div>
+        <div class="gl-item"><span data-i18n-html="gl4"><strong>—</strong>：尚未設定</span></div>
+        <div class="gl-item"><svg stroke="currentColor" fill="none" stroke-width="1.6"><use href="#ic-ban"/></svg><span data-i18n-html="gl5"><strong>停用</strong>：停用此按鍵</span></div>
+      </div>
+
+      <div class="board-shell">
+        <div class="mapping-board-wrap" id="manualBoardWrap">
+          <svg class="wire-svg" id="manualWireSvg"></svg>
+
+          <div class="card-col left-col">
+            <div class="m-card" data-btn="up" data-side="left" onclick="selectManualCard(this)">
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap1"/></svg><div class="g-val" data-mcard="up_1">↑</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap2"/></svg><div class="g-val empty">—</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-hold"/></svg><div class="g-val empty">—</div></div>
+            </div>
+            <div class="m-card" data-btn="left" data-side="left" onclick="selectManualCard(this)">
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap1"/></svg><div class="g-val" data-mcard="left_1">←</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap2"/></svg><div class="g-val empty">—</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-hold"/></svg><div class="g-val empty">—</div></div>
+            </div>
+            <div class="m-card" data-btn="down" data-side="left" onclick="selectManualCard(this)">
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap1"/></svg><div class="g-val" data-mcard="down_1">↓</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap2"/></svg><div class="g-val empty">—</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-hold"/></svg><div class="g-val empty">—</div></div>
+            </div>
+            <div class="m-card" data-btn="back" data-side="left" onclick="selectManualCard(this)">
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap1"/></svg><div class="g-val" data-mcard="back_1">Del</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap2"/></svg><div class="g-val empty">—</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-hold"/></svg><div class="g-val empty">—</div></div>
+            </div>
+            <div class="m-card" data-btn="home" data-side="left" onclick="selectManualCard(this)">
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap1"/></svg><div class="g-val" data-mcard="home_1">顯示桌面</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap2"/></svg><div class="g-val empty">—</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-hold"/></svg><div class="g-val empty">—</div></div>
+            </div>
+            <div class="m-card" data-btn="youtube" data-side="left" onclick="selectManualCard(this)">
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap1"/></svg><div class="g-val" data-mcard="youtube_1">選字模式</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap2"/></svg><div class="g-val empty">—</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-hold"/></svg><div class="g-val empty">—</div></div>
+            </div>
+            <div class="m-card" data-btn="power" data-side="left" onclick="selectManualCard(this)">
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap1"/></svg><div class="g-val" data-mcard="power_1">Esc</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap2"/></svg><div class="g-val empty">—</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-hold"/></svg><div class="g-val empty">—</div></div>
+            </div>
+          </div>
+
+          <div class="remote-stage">
+            <img id="manualRemoteImg" src="./assets/Chromecast-remote-photo.png" alt="G9N9N" onload="drawManualWires()">
+          </div>
+
+          <div class="card-col right-col">
+            <div class="m-card" data-btn="ok" data-side="right" onclick="selectManualCard(this)">
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap1"/></svg><div class="g-val" data-mcard="ok_1">Enter</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap2"/></svg><div class="g-val empty">—</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-hold"/></svg><div class="g-val empty">—</div></div>
+            </div>
+            <div class="m-card" data-btn="right" data-side="right" onclick="selectManualCard(this)">
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap1"/></svg><div class="g-val" data-mcard="right_1">→</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap2"/></svg><div class="g-val empty">—</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-hold"/></svg><div class="g-val empty">—</div></div>
+            </div>
+            <div class="m-card" data-btn="vol_up" data-side="right" onclick="selectManualCard(this)">
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap1"/></svg><div class="g-val" data-mcard="vol_up_1">Vol +</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap2"/></svg><div class="g-val empty">—</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-hold"/></svg><div class="g-val empty">—</div></div>
+            </div>
+            <div class="m-card" data-btn="vol_down" data-side="right" onclick="selectManualCard(this)">
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap1"/></svg><div class="g-val" data-mcard="vol_down_1">Vol −</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap2"/></svg><div class="g-val empty">—</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-hold"/></svg><div class="g-val empty">—</div></div>
+            </div>
+            <div class="m-card voice-card selected" data-btn="mic" data-side="right" onclick="selectManualCard(this)">
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap1"/></svg><div class="g-val" data-mcard="mic_1">雲端AI繁中語音</div></div>
+              <div class="g-cell">
+                <div style="display:flex;align-items:center;gap:3px;height:13px;color:var(--text3);font-size:11px;">⊙⊙ / ⬭</div>
+                <div class="g-val" style="color:var(--text3);" data-mcard="mic_2">語音模式下暫停</div>
+              </div>
+            </div>
+            <div class="m-card" data-btn="mute" data-side="right" onclick="selectManualCard(this)">
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap1"/></svg><div class="g-val" data-mcard="mute_1">修正上句</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap2"/></svg><div class="g-val empty">—</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-hold"/></svg><div class="g-val empty">—</div></div>
+            </div>
+            <div class="m-card" data-btn="netflix" data-side="right" onclick="selectManualCard(this)">
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap1"/></svg><div class="g-val" data-mcard="netflix_1">語種輸出切換</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap2"/></svg><div class="g-val" data-mcard="netflix_2">開啟/關閉字幕</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-hold"/></svg><div class="g-val empty">—</div></div>
+            </div>
+            <div class="m-card" data-btn="input" data-side="right" onclick="selectManualCard(this)">
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap1"/></svg><div class="g-val" data-mcard="input_1">巨集 · 常用簽名</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-tap2"/></svg><div class="g-val empty">—</div></div>
+              <div class="g-cell"><svg class="g-icon" stroke="currentColor" fill="none" stroke-width="1.55"><use href="#ic-hold"/></svg><div class="g-val empty">—</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="board-tip-bar">
+          <span id="manualCardTip"></span>
+          <span class="pill acc" data-i18n="clickCardHint">點任意卡片切換說明</span>
+        </div>
+      </div>
+
+      <div class="feature-3">
+        <div class="f-card"><h4 data-i18n="ch5f1t">⇧ 單手「選字模式」</h4><p data-i18n="ch5f1d">按一下啟動 Shift 鎖定，接著用遙控器方向盤就能輕鬆圈選一段文字；按退格刪除、複製（Ctrl+C）或再按一次即自動解除。</p></div>
+        <div class="f-card"><h4 data-i18n="ch5f2t">🎹 鍵盤巨集（一鍵連招）</h4><p data-i18n-html="ch5f2d">點按鍵頁右下角「<strong>管理鍵盤巨集…</strong>」，可以把「組合鍵 ＋ 固定文字 ＋ 等待毫秒」串成一組步驟（例如一鍵貼上電子郵件簽名檔或自動存檔）。</p></div>
+        <div class="f-card"><h4 data-i18n="ch5f3t">🌍 依軟體自動換按鍵</h4><p data-i18n-html="ch5f3d">點按鍵頁右上角地球圖示旁的「<strong>＋</strong>」，可幫 Chrome、簡報、YouTube 各自建立專屬按鍵組，切換視窗時會自動切換！底部也支援<strong>匯入／匯出</strong>備份。</p></div>
+      </div>
+    </section>
+
+    <!-- 第 6 章 -->
+    <section class="chapter" id="ch6">
+      <div class="ch-head">
+        <span class="ch-tag" data-i18n="ch6Tag">第 6 章</span>
+        <h2 data-i18n="ch6Title">電視風格大字字幕（沒有游標也能看清楚）</h2>
+        <span class="ch-sub" data-i18n="ch6Sub">開會簡報、外語翻譯、接大電視時最實用的功能</span>
+      </div>
+
+      <p style="margin:0 0 16px;color:var(--text2);" data-i18n-html="ch6Intro"></p>
+
+      <div class="tv-grid">
+        <div class="tv-screen">
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;color:#94A3B8;gap:8px;">
+            <span data-i18n="tvScreenLabel">螢幕模擬畫面（完全不搶滑鼠點擊）</span>
+            <span id="tvMeta"></span>
+          </div>
+          <div class="tv-caption-box" id="tvCaptionBox" style="bottom:15%;">
+            <div class="tv-orig" id="tvOrig"></div>
+            <div class="tv-out" id="tvOut" style="font-size:32px;"></div>
+          </div>
+        </div>
+
+        <div class="tv-controls">
+          <div class="ctrl-row">
+            <label><span data-i18n="tvSizeLabel">字幕大小（實機支援 20 – 144 px）</span><strong id="szVal">32 px</strong></label>
+            <input type="range" min="20" max="44" value="32" oninput="updateTvPreview(this.value, null)">
+          </div>
+          <div class="ctrl-row">
+            <label><span data-i18n="tvPosLabel">螢幕高度比例（0% 最底 ～ 100% 最頂）</span><strong id="posVal">15%</strong></label>
+            <input type="range" min="5" max="75" step="5" value="15" oninput="updateTvPreview(null, this.value)">
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;font-size:14px;padding-top:4px;gap:8px;">
+            <span data-i18n="tvBilingualLabel">顯示「原文 ＋ 輸出」雙語對照</span>
+            <button class="tb-btn" id="bilingualBtn" onclick="toggleTvBilingual()"></button>
+          </div>
+          <div style="font-size:13px;color:var(--text3);" data-i18n="tvHint">實機另可自由挑選字幕顏色、外框描邊顏色、半透明黑底框與陰影。</div>
+        </div>
+      </div>
+
+      <table class="comp-table">
+        <thead>
+          <tr>
+            <th style="width:76px;" data-i18n="tblTime">時間</th>
+            <th data-i18n="tblOrig">你說的原文</th>
+            <th data-i18n="tblOut">AI 輸出結果（同步記錄於「語音」頁底部）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td style="color:var(--text3);">14:12</td><td data-i18n="tblR1a">今天天氣真好，我們下午去喝咖啡吧</td><td data-i18n="tblR1b">今日はいい天気ですね、午後コーヒーを飲みましょう</td></tr>
+          <tr><td style="color:var(--text3);">14:10</td><td data-i18n="tblR2a">幫我把簡報第三頁的標題放大一點</td><td data-i18n="tblR2b">幫我把簡報第三頁的標題放大一點</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 第 7 章 -->
+    <section class="chapter" id="ch7">
+      <div class="ch-head">
+        <span class="ch-tag" data-i18n="ch7Tag">第 7 章</span>
+        <h2 data-i18n="ch7Title">省電模式選擇與工作列圖示一眼辨識</h2>
+        <span class="ch-sub" data-i18n="ch7Sub">不用打開主程式，瞄一眼電腦右下角就知道現在正不正常</span>
+      </div>
+
+      <div class="power-3">
+        <div class="pwr-card" data-pwr="none" onclick="pickPowerCard(this, 'none')">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+            <strong style="font-size:16px;" data-i18n="pwrNoneT">不節能</strong><span class="pill" data-i18n="pwrNoneB">最即時</span>
+          </div>
+          <div style="font-size:13.5px;color:var(--text2);" data-i18n="pwrNoneD">遙控器與服務隨時保持待命、絕不自動休眠。適合重度打字族，耗電略高。</div>
+        </div>
+        <div class="pwr-card active" data-pwr="normal" onclick="pickPowerCard(this, 'normal')">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+            <strong style="font-size:16px;" data-i18n="pwrNormT">普通（預設）</strong><span class="pill ok" data-i18n="pwrNormB">最推薦</span>
+          </div>
+          <div style="font-size:13.5px;color:var(--text2);" data-i18n="pwrNormD">閒置較長時間才輕度省電，兼顧電池續航與拿起即用的順暢手感。</div>
+        </div>
+        <div class="pwr-card" data-pwr="aggressive" onclick="pickPowerCard(this, 'aggressive')">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+            <strong style="font-size:16px;" data-i18n="pwrAggT">積極</strong><span class="pill acc" data-i18n="pwrAggB">最省電</span>
+          </div>
+          <div style="font-size:13.5px;color:var(--text2);" data-i18n="pwrAggD">短時間沒按就會快速進入省電休眠，電池撐最久；喚醒時請先按一下稍等 1 秒。</div>
+        </div>
+      </div>
+
+      <div class="tray-grid">
+        <div class="tray-box">
+          <img src="./assets/remote-mic-tray.png" alt="Normal tray icon">
+          <span class="pill ok" data-i18n="trayOkBadge">正常服務中</span>
+          <div class="tooltip-sim" id="trayOkTooltip"></div>
+          <div style="font-size:13px;color:var(--text2);" data-i18n="trayOkDesc">看到紫色「響」圖示代表一切正常，隨時可按遙控器說話。</div>
+        </div>
+
+        <div class="tray-box" style="border-color:var(--pin-line);">
+          <img src="./assets/remote-mic-stopped.png" alt="Stopped tray icon">
+          <span class="pill err" data-i18n="trayErrBadge">服務停止 / 遙控器斷線</span>
+          <div class="tooltip-sim" id="trayErrTooltip"></div>
+          <div style="font-size:13px;color:var(--text2);" data-i18n-html="trayErrDesc">圖示變灰並出現<strong>紅色叉叉</strong>時，代表已休眠斷線或服務停止——右鍵選「重新連線」即可！</div>
+        </div>
+
+        <div class="tray-menu">
+          <div style="padding:6px 10px;font-size:12.5px;color:var(--text3);display:flex;align-items:center;gap:6px;">
+            <span class="dot-g"></span><span data-i18n="tmHead">右鍵選單預覽</span>
+          </div>
+          <div class="tm-sep"></div>
+          <div class="tm-item" data-i18n="tmOpen">打開 HiBiKi AI</div>
+          <div class="tm-item" data-i18n="tmStop">關閉服務</div>
+          <div class="tm-item" data-i18n="tmReconn">重新連線</div>
+          <div class="tm-sep"></div>
+          <div class="tm-item" style="color:var(--error);" data-i18n="tmQuit">完全結束</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 第 8 章 -->
+    <section class="chapter" id="ch8">
+      <div class="ch-head">
+        <span class="ch-tag" data-i18n="ch8Tag">第 8 章</span>
+        <h2 data-i18n="ch8Title">一分鐘排錯 FAQ（常見問題速查）</h2>
+        <span class="ch-sub" data-i18n="ch8Sub">遇到小狀況免緊張，99% 都能 30 秒解決</span>
+      </div>
+
+      <div class="faq-list">
+        <details class="faq-item" open><summary data-i18n="q1"></summary><div class="faq-ans" data-i18n-html="a1"></div></details>
+        <details class="faq-item" open><summary data-i18n="q2"></summary><div class="faq-ans" data-i18n-html="a2"></div></details>
+        <details class="faq-item" open><summary data-i18n="q3"></summary><div class="faq-ans" data-i18n-html="a3"></div></details>
+        <details class="faq-item"><summary data-i18n="q4"></summary><div class="faq-ans" data-i18n-html="a4"></div></details>
+        <details class="faq-item"><summary data-i18n="q5"></summary><div class="faq-ans" data-i18n-html="a5"></div></details>
+        <details class="faq-item"><summary data-i18n="q6"></summary><div class="faq-ans" data-i18n-html="a6"></div></details>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      <div data-i18n-html="footLine"><strong>HiBiKi AI（響 / Hibiki-Remote v0.1.4）</strong> · Google TV 遙控器 G9N9N 完整圖解使用手冊</div>
+      <div style="margin-top:4px;">
+        <a href="https://github.com/rayriderdev/hibiki-remote" target="_blank" rel="noopener" data-i18n="footRepo">GitHub 專案首頁</a>
+        &nbsp;·&nbsp;
+        <a href="https://github.com/rayriderdev/hibiki-remote/releases/latest" target="_blank" rel="noopener" data-i18n="footRel">下載最新版本</a>
+        &nbsp;·&nbsp;
+        <a href="./響－使用說明書.html" data-i18n="footHome">完整技術版說明書</a>
+      </div>
+    </footer>
+
+  </main>
+</div>
+
+<script>
+  // ═══════════════════════════════════════════════════════════════════════
+  // 四語完整字典：繁體中文 (zh-TW) / 简体中文 (zh-CN) / English (en) / 日本語 (ja)
+  // ═══════════════════════════════════════════════════════════════════════
+  const I18N = {
+    "zh-TW": {
+      htmlLang: "zh-Hant-TW",
+      pageTitle: "HiBiKi AI（響）× Google TV 遙控器 G9N9N — 完整圖解使用手冊",
+      tbBadge: "完整圖解使用手冊 · v0.1.4",
+      tbThemeDark: "🌙 深色閱讀",
+      tbThemeLight: "☀️ 瓷白模式",
+      tbPrint: "🖨️ 列印 / 存 PDF",
+      tbDownload: "⬇ 下載最新版",
+      tocTitle: "手冊章節導覽",
+      toc1: "認識 G9N9N 遙控器",
+      toc2: "藍牙配對與程式連線",
+      toc3: "選擇 AI 語音引擎",
+      toc4: "開始說話、翻譯與修句",
+      toc5: "自訂按鍵與鍵盤巨集",
+      toc6: "電視風格大字字幕",
+      toc7: "省電模式與系統匣燈號",
+      toc8: "一分鐘排錯 FAQ",
+      tocFoot: "✦ 手冊內所有遙控器與介面皆可<strong>直接點擊互動體驗</strong>。",
+      heroKicker: "Google TV 遙控器（G9N9N）專屬指南",
+      heroNoVbc: "免虛擬音效卡",
+      heroH1: "拿起小白遙控器，動口就能打字、翻譯與操控電腦",
+      heroLead: "這份手冊完全寫給一般使用者——沒有複雜術語，只要跟著每一張實物與介面上的「紅／紫標註點」一步步操作，三分鐘就能讓手上的 Google TV 遙控器變身無線 AI 語音打字機。",
+      rm1: "藍牙配對", rm2: "設定 AI 引擎", rm3: "按住說話出字", rm4: "客製順手按鍵",
+      heroRemoteBadge: "Google TV 遙控器 · G9N9N",
+      hl1t: "按住說話、放開打字", hl1d: "直接打進 LINE、Word、瀏覽器，免安裝虛擬音效卡。",
+      hl2t: "說中文即時翻英日文", hl2d: "內建繁中、簡中、英文、日文跨語輸出，遙控器一鍵切換。",
+      hl3t: "電視風格雙語大字字幕", hl3d: "沒有文字輸入框時也能像看電視一樣在螢幕直接顯示大字幕。",
+      hl4t: "15 顆鍵自由玩出花樣", hl4d: "單擊、雙擊、長按各自獨立，還能一鍵選字與執行鍵盤巨集。",
+      ch1Tag: "第 1 章", ch1Title: "認識你手上的 G9N9N 遙控器", ch1Sub: "點擊遙控器上的圓點或右側按鍵，立即看懂每一顆鍵！",
+      edPrefix: "預設／推薦：",
+      ch1Note: "<strong>小知識：</strong>遙控器底部正中央有一顆隱藏的<strong>白色 LED 指示燈</strong>（配對時會閃爍）；電源鍵與訊號源鍵中間的橫向小孔則是<strong>麥克風收音孔</strong>，說話時手指請避開它，收音會更清晰！",
+      ch2Tag: "第 2 章", ch2Title: "藍牙配對與啟動 HiBiKi AI", ch2Sub: "第一次使用只需 3 分鐘，之後開機自動連上",
+      svgPair1: "同時長按", svgPair2: "← ＋ ⌂ 3 秒", svgLed: "白燈閃爍＝配對中",
+      ch2s1t: "裝入兩顆 4 號（AAA）電池", ch2s1d: "輕輕推開遙控器背蓋，依正負極裝好電池後蓋回。",
+      ch2s2t: "同時長按 <span class='kbd'>返回 ←</span> ＋ <span class='kbd'>首頁 ⌂</span> 約 3 秒", ch2s2d: "看到遙控器最下方<strong>白色指示燈開始閃爍</strong>即可放開，表示已進入藍牙配對模式。",
+      ch2s3t: "在 Windows 藍牙點擊「Chromecast Remote」", ch2s3d: "打開電腦 <strong>設定 › 藍牙與裝置 › 新增裝置 › 藍牙</strong>，點選清單中的 <strong>Chromecast Remote</strong> 完成配對。",
+      ch2s4t: "解壓縮並開啟 HiBiKi AI（免安裝便攜版）", ch2s4d: "到 GitHub 下載最新的 <code>Portable.zip</code> 解壓縮到任意資料夾，雙擊 <strong>Hibiki.exe</strong> 即可啟動。首次打開可點左側「<strong>首次啟動</strong>」分頁，照著清單逐一打勾確認所有條件！",
+      navDevice: "裝置", navButtons: "按鍵", navVoice: "語音", navFirstRun: "首次啟動",
+      uiConnected: "已連線", uiPowerNormal: "省電：普通", uiHeroModel: "Google TV 遙控器（G9N9N）",
+      uiRecheck: "↻ 重新檢查", uiBtSettings: "藍牙設定 ↗", uiSelectDev: "選擇裝置",
+      uiTileKey: "按鍵接收", uiTileSvc: "遙控器服務", uiTileUpd: "檢查更新（GitHub）",
+      uiReady: "已就緒", uiRunning: "運行中",
+      ch2c1: "看左下角是否顯示<strong>綠色 ● 已連線</strong>與目前電量％數，代表遙控器已成功接上。",
+      ch2c2: "若畫面還沒顯示 G9N9N，點右上角<strong>「選擇裝置」</strong>勾選 Google TV 遙控器即可。",
+      ch2c3: "確認<strong>「遙控器服務」</strong>亮起綠色<strong>運行中</strong>；日後也能直接點右側「檢查更新」抓 GitHub 最新版。",
+      ch3Tag: "第 3 章", ch3Title: "選擇你的 AI 語音大腦（國語 / 廣東話 / 台語攻略）", ch3Sub: "點擊下方三張卡片，立即體驗不同引擎怎麼設定",
+      engGemBadge: "國語最推薦", engGemDesc: "免費額度充足、標點符號自然、跨語言翻譯極強。中文以<strong>標準國語</strong>表現最佳。",
+      engGroqBadge: "廣東話首選", engGroqDesc: "回應速度超快、支援免費額度，<strong>國語、廣東話（粵語）與多語混講</strong>皆可轉繁體輸出。",
+      engLocName: "本機離線 Breeze-ASR-26", engLocBadge: "免網路 / 台語", engLocDesc: "完全不需 API 金鑰、斷網也能用！對<strong>台灣國語、台語與中英夾雜</strong>特別友善。",
+      uiVoiceModalTitle: "語音辨識設定", uiVoiceModalSub: "點左側「語音」› 點第一列「設定…」",
+      uiLocalModelRow: "本地離線模型（Breeze-ASR-26 · 約 1.56GB）", uiInstallAddon: "一鍵安裝外掛",
+      uiCloudVoiceLabel: "雲端 AI 語音打字", uiSave: "保存", uiClose: "關閉",
+      ch3s1t: "到左側「語音」頁，點擊「設定…」", ch3s1d: "在跳出的「語音辨識」視窗中，依你的常用語言挑選 <strong>Gemini</strong>（國語）、<strong>Groq</strong>（廣東話）或 <strong>OpenAI</strong>。每家金鑰分開儲存，互不干擾。",
+      ch3s2t: "貼上 API 金鑰，按下「保存」", ch3s2d: "模型保持預設的<strong>（推薦）專用轉錄模型</strong>即可，按下保存後看到綠色 <strong>「已就緒」</strong> 徽章就代表設定完成！",
+      ch3s3t: "點左下角「+ 建立雲端語音鍵」", ch3s3d: "點一下就會自動建立好語音鍵並連上遙控器。若想要完全免網路，也可以直接點上方的「<strong>安裝</strong>」，一鍵把輕量版升級成內建離線模型的完全版！",
+      ch3ApiSummary: "🔑 還沒有 API 金鑰？點我看 2 分鐘免費申請步驟（Google Gemini & Groq）", clickExpand: "點擊展開 ▾",
+      ch3ApiGem: "<strong>Google Gemini（免費申請，國語最準）</strong><ol style='margin:6px 0 0;padding-left:20px;'><li>用 Google 帳號登入 <a href='https://aistudio.google.com/apikey' target='_blank' rel='noopener' style='color:var(--accent);'>Google AI Studio</a>。</li><li>點擊「<strong>建立 API 金鑰（Create API Key）</strong>」。</li><li>複製 <code>AIza...</code> 開頭的字串，貼回 HiBiKi AI 按「保存」即可！</li></ol>",
+      ch3ApiGroq: "<strong>Groq（免費申請，廣東話超順）</strong><ol style='margin:6px 0 0;padding-left:20px;'><li>登入 <a href='https://console.groq.com/keys' target='_blank' rel='noopener' style='color:var(--accent);'>Groq Console</a>（支援 Google 帳號登入）。</li><li>點擊「<strong>Create API Key</strong>」輸入任意名稱建立金鑰。</li><li>複製 <code>gsk_...</code> 開頭的字串，貼回 HiBiKi AI 按「保存」即可！</li></ol>",
+      ch4Tag: "第 4 章", ch4Title: "開始說話打字！翻譯、修句與常用字字典", ch4Sub: "任何能打字的地方都能直接用遙控器口說輸入",
+      st1t: "① 按住黑色語音鍵", st1d: "點一下 LINE / Word / 瀏覽器輸入框，<strong>按住不放</strong>直接講話",
+      stLangPill: "繁體中文", stListening: "聆聽中…",
+      st2t: "② 講完放開按鍵", st2d: "螢幕上方浮現紫色波形氣泡，講完自然放開即可",
+      stChatApp: "LINE / 記事本", stTyped: "● 已輸入", stSampleText: "下午三點在會議室見，謝謝！", stDone: "✓ 文字瞬間自動打出！",
+      ch4f1t: "🌐 說中文，直接打出英／日文", ch4f1d: "在「語音」頁可選輸出語言（<strong>繁體中文、簡體中文、English、日本語、原文</strong>）。把遙控器某鍵綁成「<strong>語種輸出切換</strong>」，按一下就會輪流切換並彈出氣泡提示，跟外國客戶聊天超方便！",
+      ch4f2t: "✨ 講錯了？「語音修改上一句」", ch4f2d: "不用慢慢按退格！按一下遙控器的「<strong>修正上句</strong>」鍵，螢幕會跳出 30 秒黃色待命提示，這時按住語音鍵說「<em>把三點改成四點半</em>」或「<em>語氣改正式一點</em>」，AI 會直接原地幫你改好！",
+      ch4f3t: "📖 常用字字典（專有名詞不打錯）", ch4f3d: "遇到姓名、公司名或術語常被聽錯？在「語音辨識設定 › <strong>常用字字典…</strong>」新增詞彙與常見誤認別名（例：正確「HiBiKi AI」、誤認「希比奇」），系統會自動精準替換。",
+      ch4Note: "<strong>文字輸入小技巧：</strong>預設為「直接輸入」，若遇到少數特殊遊戲或遠端桌面吃不到字，到「語音辨識設定」把文字輸入方式改成<strong>「剪貼簿貼上」</strong>就能順利上字！",
+      ch5Tag: "第 5 章", ch5Title: "把遙控器變成神隊友：自訂按鍵、選字與巨集", ch5Sub: "點擊下方任一張卡片，感受實機的紫色貝茲連線！",
+      gl1: "<strong>單擊</strong>：短按一下（沒設雙擊/長按時按住會連發）", gl2: "<strong>雙擊</strong>：快速連按兩下", gl3: "<strong>長按</strong>：按住約半秒觸發", gl4: "<strong>—</strong>：尚未設定", gl5: "<strong>停用</strong>：停用此按鍵",
+      clickCardHint: "點任意卡片切換說明",
+      ch5f1t: "⇧ 單手「選字模式」", ch5f1d: "按一下啟動 Shift 鎖定，接著用遙控器方向盤就能輕鬆圈選一段文字；按退格刪除、複製（Ctrl+C）或再按一次即自動解除。",
+      ch5f2t: "🎹 鍵盤巨集（一鍵連招）", ch5f2d: "點按鍵頁右下角「<strong>管理鍵盤巨集…</strong>」，可以把「組合鍵 ＋ 固定文字 ＋ 等待毫秒」串成一組步驟（例如一鍵貼上電子郵件簽名檔或自動存檔）。",
+      ch5f3t: "🌍 依軟體自動換按鍵", ch5f3d: "點按鍵頁右上角地球圖示旁的「<strong>＋</strong>」，可幫 Chrome、簡報、YouTube 各自建立專屬按鍵組，切換視窗時會自動切換！底部也支援<strong>匯入／匯出</strong>備份。",
+      ch6Tag: "第 6 章", ch6Title: "電視風格大字字幕（沒有游標也能看清楚）", ch6Sub: "開會簡報、外語翻譯、接大電視時最實用的功能",
+      ch6Intro: "在「語音」頁打開<strong>「電視字幕」</strong>開關，或透過遙控器快速鍵切換。當螢幕上<strong>沒有文字輸入游標</strong>（或設為「總是顯示」）時，你剛說的話就會像電視節目一樣，以超清晰大字直接浮現在螢幕上方！你可以拉動右側滑桿親自試試效果：",
+      tvScreenLabel: "螢幕模擬畫面（完全不搶滑鼠點擊）", tvMetaFmt: (s,p)=>`字體 ${s}px · 高度 ${p}%`,
+      tvOrigSample: "今天天氣真好，我們下午去喝咖啡吧", tvOutSample: "今日はいい天気ですね、午後コーヒーを飲みましょう",
+      tvSizeLabel: "字幕大小（實機支援 20 – 144 px）", tvPosLabel: "螢幕高度比例（0% 最底 ～ 100% 最頂）",
+      tvBilingualLabel: "顯示「原文 ＋ 輸出」雙語對照", tvOn: "✓ 已開啟", tvOff: "已關閉",
+      tvHint: "實機另可自由挑選字幕顏色、外框描邊顏色、半透明黑底框與陰影。",
+      tblTime: "時間", tblOrig: "你說的原文", tblOut: "AI 輸出結果（同步記錄於「語音」頁底部）",
+      tblR1a: "今天天氣真好，我們下午去喝咖啡吧", tblR1b: "今日はいい天気ですね、午後コーヒーを飲みましょう",
+      tblR2a: "幫我把簡報第三頁的標題放大一點", tblR2b: "幫我把簡報第三頁的標題放大一點",
+      ch7Tag: "第 7 章", ch7Title: "省電模式選擇與工作列圖示一眼辨識", ch7Sub: "不用打開主程式，瞄一眼電腦右下角就知道現在正不正常",
+      pwrNoneT: "不節能", pwrNoneB: "最即時", pwrNoneD: "遙控器與服務隨時保持待命、絕不自動休眠。適合重度打字族，耗電略高。",
+      pwrNormT: "普通（預設）", pwrNormB: "最推薦", pwrNormD: "閒置較長時間才輕度省電，兼顧電池續航與拿起即用的順暢手感。",
+      pwrAggT: "積極", pwrAggB: "最省電", pwrAggD: "短時間沒按就會快速進入省電休眠，電池撐最久；喚醒時請先按一下稍等 1 秒。",
+      pwrNames: { none: "不節能", normal: "普通", aggressive: "積極" },
+      trayOkBadge: "正常服務中", trayOkTip: p => `HiBiKi AI：G9N9N · 正常<br>省電：${p}`,
+      trayOkDesc: "看到紫色「響」圖示代表一切正常，隨時可按遙控器說話。",
+      trayErrBadge: "服務停止 / 遙控器斷線", trayErrTip: "HiBiKi AI：G9N9N · 未連線<br>省電：積極",
+      trayErrDesc: "圖示變灰並出現<strong>紅色叉叉</strong>時，代表已休眠斷線或服務停止——右鍵選「重新連線」即可！",
+      tmHead: "右鍵選單預覽", tmOpen: "打開 HiBiKi AI", tmStop: "關閉服務", tmReconn: "重新連線", tmQuit: "完全結束",
+      ch8Tag: "第 8 章", ch8Title: "一分鐘排錯 FAQ（常見問題速查）", ch8Sub: "遇到小狀況免緊張，99% 都能 30 秒解決",
+      q1: "Q1：按了遙控器上的黑色語音鍵，螢幕卻沒有出現波形氣泡？",
+      a1: "請依序檢查 3 件事：① 看電腦右下角工作列「響」圖示有沒有出現<strong>紅色叉叉</strong>（若有，先隨便按一下遙控器喚醒，或右鍵點「重新連線」）；② 打開「語音 › 設定…」確認雲端引擎已顯示綠色<strong>「已就緒」</strong>；③ 到「按鍵」頁確認黑色麥克風鍵已綁定<strong>「雲端AI繁中語音」</strong>或離線語音鍵。",
+      q2: "Q2：有看到紫色波形氣泡，但放開後文字沒有打出來？",
+      a2: "先確認滑鼠游標確實點在可以打字的輸入框裡面（如果沒游標，文字會改以「電視字幕」顯示）。如果確定有游標仍打不進特定軟體，請到「語音 › 設定…」將文字輸入方式改為<strong>「剪貼簿貼上」</strong>即可解決。",
+      q3: "Q3：我常講廣東話或台語，辨識結果不太對怎麼辦？",
+      a3: "不同 AI 引擎擅長的語言不一樣：<strong>Google Gemini</strong> 最擅長標準國語與外語翻譯；講<strong>廣東話（粵語）</strong>請在語音設定切換為 <strong>Groq（whisper-large-v3-turbo）</strong>；講<strong>台語</strong>則最推薦一鍵安裝<strong>本機離線 Breeze-ASR-26</strong> 模型！",
+      q4: "Q4：遙控器放著一段時間沒用，拿起來第一次按沒反應？",
+      a4: "這是正常的藍牙省電休眠現象。隨意按一下方向鍵喚醒約 1 秒就會自動連回；如果希望遙控器永遠隨時待命不休眠，到「裝置」頁把節電模式調成<strong>「不節能」</strong>即可。",
+      q5: "Q5：按了右上角「✕」關閉視窗後，程式跑去哪裡了？",
+      a5: "關閉視窗後 HiBiKi AI 會安靜地縮到 Windows 右下角工作列的系統匣（有時藏在「⌃」箭頭裡），背景繼續為你服務。點一下「響」圖示就能重新打開設定視窗；若想徹底關閉，對圖示按右鍵選「完全結束」。",
+      q6: "Q6：如何把我的按鍵設定搬到另一台電腦？",
+      a6: "到「按鍵」頁左下角點擊<strong>「匯入/匯出」</strong>即可把整組設定存成一個檔案，拿到新電腦再匯入即可完整還原。由於安全隱私設計，API 金鑰與藍牙裝置位址不會寫進匯出檔，在新電腦重新貼上金鑰即可。",
+      footLine: "<strong>HiBiKi AI（響 / Hibiki-Remote v0.1.4）</strong> · Google TV 遙控器 G9N9N 完整圖解使用手冊",
+      footRepo: "GitHub 專案首頁", footRel: "下載最新版本", footHome: "完整技術版說明書",
+      mcards: {
+        up_1:"↑", left_1:"←", down_1:"↓", back_1:"Del", home_1:"顯示桌面", youtube_1:"選字模式", power_1:"Esc",
+        ok_1:"Enter", right_1:"→", vol_up_1:"Vol +", vol_down_1:"Vol −", mic_1:"雲端AI繁中語音", mic_2:"語音模式下暫停",
+        mute_1:"修正上句", netflix_1:"語種輸出切換", netflix_2:"開啟/關閉字幕", input_1:"巨集 · 常用簽名"
+      },
+      mcardTips: {
+        up:"方向上（↑）：瀏覽網頁、清單上移，開「選字模式」時會自動變成向上圈選文字！",
+        left:"方向左（←）：游標左移或影片倒轉；按住不放會持續連發。",
+        down:"方向下（↓）：往下捲動或選單下移。",
+        back:"返回鍵：設為退格刪字（Backspace / Del），口說打字後順手修掉多餘字元超方便。",
+        home:"首頁鍵：一鍵「顯示桌面」（縮小所有視窗回到乾淨桌面）。",
+        youtube:"YouTube 鍵範例：綁成「選字模式（Shift 鎖定）」——按一下就能單手用方向盤圈選文字！",
+        power:"電源鍵：預設「Esc」，用來關閉彈窗或取消選取（不會關掉電腦電源，請放心按）。",
+        ok:"中央確定鍵：預設「Enter」，說完話點一下立刻送出訊息或換行。",
+        right:"方向右（→）：游標右移或影片快轉。",
+        vol_up:"右側邊音量 ＋：直接調大電腦系統音量，按住連續調整。",
+        vol_down:"右側邊音量 −：直接調小電腦系統音量。",
+        mic:"黑色語音鍵（主角鍵）：綁定語音模式後直接按住說話，此鍵的雙擊與長按會自動暫停避免誤觸！",
+        mute:"靜音鍵範例：預設是電腦靜音，也非常推薦改成「修正上句」，講錯一按立刻改！",
+        netflix:"Netflix 鍵範例：單擊切換輸出語種（繁中/英文/日文），雙擊開關電視大字字幕——一鍵兩用！",
+        input:"訊號源鍵範例：綁定一組「鍵盤巨集」，按一下自動打完一長串常用文字或連續快捷鍵！"
+      },
+      engines: {
+        gemini: { pill:"已就緒", pillCls:"pill ok hl-ring-green", key:"AIzaSy••••••••••••••••••••••••", model:"（推薦）gemini-3.5-transcribe  ▾", dialect:"<strong>方言小提示：</strong>Google 模型中文以標準國語為主（尤其專用轉錄模型），廣東話／台語較弱；講廣東話建議切換到 Groq，講台語建議安裝本機離線 Breeze-ASR-26。", btn:"+ 建立雲端語音鍵", localPill:"未安裝", localCls:"pill" },
+        groq: { pill:"已就緒", pillCls:"pill ok hl-ring-green", key:"gsk_••••••••••••••••••••••••••", model:"（推薦）whisper-large-v3-turbo  ▾", dialect:"<strong>方言小提示：</strong>Groq Whisper 速度極快，支援國語、<strong>廣東話（粵語）</strong>及多語混講並轉繁體輸出；講台語建議搭配本機離線模型效果最佳。", btn:"+ 建立雲端語音鍵", localPill:"未安裝", localCls:"pill" },
+        openai: { pill:"未設定", pillCls:"pill", key:"輸入 OpenAI API 金鑰（sk-...）", model:"（推薦）gpt-4o-mini-transcribe  ▾", dialect:"<strong>方言小提示：</strong>每家供應商的 API 金鑰各自獨立保存，未填入 OpenAI 金鑰時會如實顯示「未設定」，不會誤亮綠燈。", btn:"+ 建立雲端語音鍵", localPill:"未安裝", localCls:"pill" },
+        local: { pill:"可離線免金鑰", pillCls:"pill acc", key:"（本機離線模式不需填寫雲端 API 金鑰）", model:"本機模型：MediaTek Breeze-ASR-26（繁體中文）", dialect:"<strong>方言小提示：</strong>點上方「一鍵安裝外掛」自動從 GitHub 下載約 1.56GB 離線模型，完成後斷網也能用，對<strong>台灣國語、台語與中英夾雜</strong>特別友善！", btn:"+ 建立離線語音鍵", localPill:"已就緒", localCls:"pill ok hl-ring-green" }
+      },
+      keys: {
+        mic:{ name:"黑色語音鍵（Assistant）", def:"按住說話打字", desc:"最核心的主角鍵！<strong>按住不放直接說話，放開就會自動把文字打在電腦游標處</strong>。收音小孔藏在下方電源鍵與訊號源鍵正中間。" },
+        ok:{ name:"中央大圓確定鍵（OK）", def:"Enter 送出 / 換行", desc:"說完話順手按一下就能送出 LINE 訊息、換行，或在選單中確認點選。" },
+        up:{ name:"方向盤・上（↑）", def:"游標上移 / 上捲", desc:"移動輸入游標或捲動頁面；開啟「選字模式」後會自動變成向上圈選文字。" },
+        down:{ name:"方向盤・下（↓）", def:"游標下移 / 下捲", desc:"向下捲動網頁、文件或選單，按住不放會流暢連發。" },
+        left:{ name:"方向盤・左（←）", def:"游標左移", desc:"往左移動文字游標，或搭配「選字模式」單手向左圈選修改文字。" },
+        right:{ name:"方向盤・右（→）", def:"游標右移", desc:"往右移動文字游標，看影片時也能依軟體自訂成快轉。" },
+        back:{ name:"返回鍵（←）", def:"退格刪字 / 配對鍵", desc:"預設為退格刪字（Backspace），口說完順手刪字超直覺；<strong>與首頁鍵同時長按 3 秒</strong>可進入藍牙配對。" },
+        home:{ name:"首頁鍵（⌂）", def:"顯示桌面 / 配對鍵", desc:"按一下立刻縮小所有視窗回到乾淨桌面；<strong>與返回鍵同時長按 3 秒</strong>可進入藍牙配對。" },
+        mute:{ name:"靜音鍵（🔇）", def:"系統靜音 / 推薦改「修正上句」", desc:"出廠預設控制電腦靜音，許多用戶會改成<strong>「修正上句」</strong>，講錯話按一下就能口說修改！" },
+        vol_up:{ name:"右側邊・音量 ＋", def:"電腦音量調大", desc:"藏在遙控器右側邊緣上半部，按一下或長按就能直接調整 Windows 系統音量。" },
+        vol_down:{ name:"右側邊・音量 −", def:"電腦音量調小", desc:"藏在遙控器右側邊緣下半部，單手調整音量超順手。" },
+        youtube:{ name:"YouTube 鍵", def:"自由自訂（推薦「選字模式」）", desc:"出廠留空讓你自由發揮！很適合設成<strong>「選字模式」</strong>或一鍵開啟瀏覽器。" },
+        netflix:{ name:"Netflix 鍵", def:"自由自訂（推薦「語種切換 / 字幕」）", desc:"出廠留空，推薦設成單擊<strong>「語種輸出切換」</strong>、雙擊<strong>「開啟/關閉字幕」</strong>一鍵兩用！" },
+        power:{ name:"電源鍵（⏻）", def:"Esc 取消鍵", desc:"預設對應鍵盤 <strong>Esc</strong>（關閉彈窗或取消操作），並不會把你的電腦關機，請放心按。" },
+        input:{ name:"訊號源鍵（⎆）", def:"自由自訂（推薦「鍵盤巨集」）", desc:"出廠留空，非常適合綁定常用<strong>鍵盤巨集</strong>（例如一鍵貼上常用回覆或簽名檔）。" }
+      }
+    },
+
+    "zh-CN": {
+      htmlLang: "zh-Hans-CN",
+      pageTitle: "HiBiKi AI（响）× Google TV 遥控器 G9N9N — 完整图解使用手册",
+      tbBadge: "完整图解使用手册 · v0.1.4",
+      tbThemeDark: "🌙 深色阅读",
+      tbThemeLight: "☀️ 瓷白模式",
+      tbPrint: "🖨️ 打印 / 存 PDF",
+      tbDownload: "⬇ 下载最新版",
+      tocTitle: "手册章节导览",
+      toc1: "认识 G9N9N 遥控器",
+      toc2: "蓝牙配对与程序连接",
+      toc3: "选择 AI 语音引擎",
+      toc4: "开始说话、翻译与修句",
+      toc5: "自定义按键与键盘宏",
+      toc6: "电视风格大字字幕",
+      toc7: "省电模式与托盘图标",
+      toc8: "一分钟排错 FAQ",
+      tocFoot: "✦ 手册内所有遥控器与界面均可<strong>直接点击互动体验</strong>。",
+      heroKicker: "Google TV 遥控器（G9N9N）专属指南",
+      heroNoVbc: "免虚拟声卡",
+      heroH1: "拿起小白遥控器，动口就能打字、翻译与操控电脑",
+      heroLead: "这份手册完全写给普通用户——没有晦涩术语，只需跟着每张实物与界面上的“红／紫标注点”一步步操作，三分钟就能把 Google TV 遥控器变成无线 AI 语音打字机。",
+      rm1: "蓝牙配对", rm2: "设置 AI 引擎", rm3: "按住说话出字", rm4: "定制顺手按键",
+      heroRemoteBadge: "Google TV 遥控器 · G9N9N",
+      hl1t: "按住说话、松开打字", hl1d: "直接打进微信、Word、浏览器，无需安装虚拟声卡。",
+      hl2t: "说中文实时翻英日文", hl2d: "内置简中、繁中、英文、日文跨语输出，遥控器一键切换。",
+      hl3t: "电视风格双语大字字幕", hl3d: "没有输入框时也能像看电视一样在屏幕上直接显示大字幕。",
+      hl4t: "15 颗按键自由定制", hl4d: "单击、双击、长按各自独立，还能一键选字与运行键盘宏。",
+      ch1Tag: "第 1 章", ch1Title: "认识你手上的 G9N9N 遥控器", ch1Sub: "点击遥控器上的圆点或右侧按键，立刻看懂每一颗键！",
+      edPrefix: "默认／推荐：",
+      ch1Note: "<strong>小知识：</strong>遥控器底部正中央有一颗隐藏的<strong>白色 LED 指示灯</strong>（配对时会闪烁）；电源键与信号源键中间的横向小孔是<strong>麦克风收音孔</strong>，说话时手指请避开它，收音更清晰！",
+      ch2Tag: "第 2 章", ch2Title: "蓝牙配对与启动 HiBiKi AI", ch2Sub: "首次使用只需 3 分钟，之后开机自动连上",
+      svgPair1: "同时长按", svgPair2: "← ＋ ⌂ 3 秒", svgLed: "白灯闪烁＝配对中",
+      ch2s1t: "装入两节 7 号（AAA）电池", ch2s1d: "轻轻推开遥控器背盖，按正负极装好电池后盖回。",
+      ch2s2t: "同时长按 <span class='kbd'>返回 ←</span> ＋ <span class='kbd'>主页 ⌂</span> 约 3 秒", ch2s2d: "看到遥控器最下方<strong>白色指示灯开始闪烁</strong>即可松开，表示已进入蓝牙配对模式。",
+      ch2s3t: "在 Windows 蓝牙点击“Chromecast Remote”", ch2s3d: "打开电脑 <strong>设置 › 蓝牙和其他设备 › 添加设备 › 蓝牙</strong>，点击列表中的 <strong>Chromecast Remote</strong> 完成配对。",
+      ch2s4t: "解压并打开 HiBiKi AI（免安装便携版）", ch2s4d: "在 GitHub 下载最新 <code>Portable.zip</code> 解压到任意文件夹，双击 <strong>Hibiki.exe</strong> 即可运行。首次打开可点击左侧“<strong>首次启动</strong>”页，按清单逐项勾选检查！",
+      navDevice: "设备", navButtons: "按键", navVoice: "语音", navFirstRun: "首次启动",
+      uiConnected: "已连接", uiPowerNormal: "省电：普通", uiHeroModel: "Google TV 遥控器（G9N9N）",
+      uiRecheck: "↻ 重新检查", uiBtSettings: "蓝牙设置 ↗", uiSelectDev: "选择设备",
+      uiTileKey: "按键接收", uiTileSvc: "遥控器服务", uiTileUpd: "检查更新（GitHub）",
+      uiReady: "已就绪", uiRunning: "运行中",
+      ch2c1: "看左下角是否显示<strong>绿色 ● 已连接</strong>与当前电量百分比，代表遥控器已成功接通。",
+      ch2c2: "如果画面未显示 G9N9N，点击右上角<strong>“选择设备”</strong>勾选 Google TV 遥控器即可。",
+      ch2c3: "确认<strong>“遥控器服务”</strong>亮起绿色<strong>运行中</strong>；日后也可点右侧“检查更新”获取 GitHub 最新版。",
+      ch3Tag: "第 3 章", ch3Title: "选择你的 AI 语音大脑（普通话 / 粤语 / 闽南语攻略）", ch3Sub: "点击下方三张卡片，立即体验不同引擎怎么配置",
+      engGemBadge: "普通话最推荐", engGemDesc: "免费额度充足、标点自然、跨语言翻译极强。中文以<strong>标准普通话</strong>表现最佳。",
+      engGroqBadge: "粤语首选", engGroqDesc: "响应极快、支持免费额度，<strong>普通话、粤语（广东话）与多语混说</strong>均可流畅识别。",
+      engLocName: "本地离线 Breeze-ASR-26", engLocBadge: "免网络 / 方言", engLocDesc: "无需 API 密钥、断网也能用！对<strong>国语、闽南语（台语）与中英夹杂</strong>特别友好。",
+      uiVoiceModalTitle: "语音识别设置", uiVoiceModalSub: "点左侧“语音”› 点第一行“设置…”",
+      uiLocalModelRow: "本地离线模型（Breeze-ASR-26 · 约 1.56GB）", uiInstallAddon: "一键安装插件",
+      uiCloudVoiceLabel: "云端 AI 语音打字", uiSave: "保存", uiClose: "关闭",
+      ch3s1t: "进入左侧“语音”页，点击“设置…”", ch3s1d: "在弹出的“语音识别”窗口中，按常用语言选择 <strong>Gemini</strong>（普通话）、<strong>Groq</strong>（粤语）或 <strong>OpenAI</strong>。各家密钥独立保存，互不干扰。",
+      ch3s2t: "粘贴 API 密钥，点击“保存”", ch3s2d: "模型保持默认的<strong>（推荐）专用转录模型</strong>即可，保存后看到绿色 <strong>“已就绪”</strong> 徽章即完成！",
+      ch3s3t: "点击左下角“+ 创建云端语音键”", ch3s3d: "点一下就会自动建好语音键并连上遥控器。如需完全离线免联网，也可点上方“<strong>安装</strong>”，一键将轻量版升级为离线完全版！",
+      ch3ApiSummary: "🔑 还没有 API 密钥？点我看 2 分钟免费申请步骤（Google Gemini & Groq）", clickExpand: "点击展开 ▾",
+      ch3ApiGem: "<strong>Google Gemini（免费申请，普通话最准）</strong><ol style='margin:6px 0 0;padding-left:20px;'><li>用 Google 账号登录 <a href='https://aistudio.google.com/apikey' target='_blank' rel='noopener' style='color:var(--accent);'>Google AI Studio</a>。</li><li>点击“<strong>Create API Key</strong>”。</li><li>复制 <code>AIza...</code> 开头的密钥，贴回 HiBiKi AI 点击“保存”即可！</li></ol>",
+      ch3ApiGroq: "<strong>Groq（免费申请，粤语超顺）</strong><ol style='margin:6px 0 0;padding-left:20px;'><li>登录 <a href='https://console.groq.com/keys' target='_blank' rel='noopener' style='color:var(--accent);'>Groq Console</a>（支持 Google 账号登录）。</li><li>点击“<strong>Create API Key</strong>”输入任意名称创建密钥。</li><li>复制 <code>gsk_...</code> 开头的密钥，贴回 HiBiKi AI 点击“保存”即可！</li></ol>",
+      ch4Tag: "第 4 章", ch4Title: "开始说话打字！翻译、修句与常用词典", ch4Sub: "任何能打字的地方都能直接用遥控器口说输入",
+      st1t: "① 按住黑色语音键", st1d: "点一下微信 / Word / 浏览器输入框，<strong>按住不放</strong>直接说话",
+      stLangPill: "简体中文", stListening: "聆听中…",
+      st2t: "② 说完松开按键", st2d: "屏幕上方浮现紫色波形气泡，说完自然松开即可",
+      stChatApp: "微信 / 记事本", stTyped: "● 已输入", stSampleText: "下午三点在会议室见，谢谢！", stDone: "✓ 文字瞬间自动打出！",
+      ch4f1t: "🌐 说中文，直接打出英／日文", ch4f1d: "在“语音”页可选输出语言（<strong>简体中文、繁体中文、English、日本語、原文</strong>）。把遥控器某键绑定为“<strong>语种输出切换</strong>”，按一下即可轮流切换并弹出气泡提示！",
+      ch4f2t: "✨ 说错了？“语音修改上一句”", ch4f2d: "不用慢慢删字！按一下“<strong>修正上句</strong>”键，屏幕出现 30 秒黄色待命提示，此时按住语音键说“<em>把三点改成四点半</em>”或“<em>语气改正式一点</em>”，AI 会直接原地改好！",
+      ch4f3t: "📖 常用字词典（专有名词不打错）", ch4f3d: "人名、公司名或术语常被听错？在“语音识别设置 › <strong>常用字词典…</strong>”添加正确词与常见误认别名（如正确“HiBiKi AI”、误认“希比奇”），系统会自动精准替换。",
+      ch4Note: "<strong>文字输入小技巧：</strong>默认为“直接输入”，若遇到少数特殊游戏或远程桌面无法上字，到“语音识别设置”把文字输入方式改为<strong>“剪贴板粘贴”</strong>即可！",
+      ch5Tag: "第 5 章", ch5Title: "把遥控器变成神队友：自定义按键、选字与宏", ch5Sub: "点击下方任意一张卡片，体验实机的紫色贝塞尔连线！",
+      gl1: "<strong>单击</strong>：短按一下（未设双击/长按时按住会连发）", gl2: "<strong>双击</strong>：快速连按两下", gl3: "<strong>长按</strong>：按住约半秒触发", gl4: "<strong>—</strong>：尚未设置", gl5: "<strong>禁用</strong>：停用此按键",
+      clickCardHint: "点任意卡片切换说明",
+      ch5f1t: "⇧ 单手“选字模式”", ch5f1d: "按一下启动 Shift 锁定，接着用遥控器方向盘即可单手框选一段文字；按退格删除、复制（Ctrl+C）或再按一次自动退出。",
+      ch5f2t: "🎹 键盘宏（一键连招）", ch5f2d: "点按键页右下角“<strong>管理键盘宏…</strong>”，可将“组合键 ＋ 固定文本 ＋ 延时毫秒”串成一套步骤（例如一键输入常用签名档或保存并编译）。",
+      ch5f3t: "🌍 按软件自动切换按键", ch5f3d: "点按键页右上角地球图标旁的“<strong>＋</strong>”，可为 Chrome、PPT、YouTube 分别建立专属按键方案，切换窗口时自动切换！底部也支持<strong>导入／导出</strong>备份。",
+      ch6Tag: "第 6 章", ch6Title: "电视风格大字字幕（没有光标也能看清楚）", ch6Sub: "开会演示、外语翻译、接大电视时最实用的功能",
+      ch6Intro: "在“语音”页打开<strong>“电视字幕”</strong>开关，或用遥控器快捷键切换。当屏幕上<strong>没有文字输入光标</strong>（或设为“总是显示”）时，你刚说的话就会像电视节目一样，以超清晰大字直接浮现在屏幕上方！拖动右侧滑块亲自体验：",
+      tvScreenLabel: "屏幕模拟画面（完全不抢鼠标点击）", tvMetaFmt: (s,p)=>`字号 ${s}px · 高度 ${p}%`,
+      tvOrigSample: "今天天气真好，我们下午去喝咖啡吧", tvOutSample: "今日はいい天気ですね、午後コーヒーを飲みましょう",
+      tvSizeLabel: "字幕大小（实机支持 20 – 144 px）", tvPosLabel: "屏幕高度比例（0% 最底 ～ 100% 最顶）",
+      tvBilingualLabel: "显示“原文 ＋ 输出”双语对照", tvOn: "✓ 已开启", tvOff: "已关闭",
+      tvHint: "实机还可自由挑选字幕颜色、描边颜色、半透明黑底框与阴影。",
+      tblTime: "时间", tblOrig: "你说的原文", tblOut: "AI 输出结果（同步记录于“语音”页底部）",
+      tblR1a: "今天天气真好，我们下午去喝咖啡吧", tblR1b: "今日はいい天気ですね、午後コーヒーを飲みましょう",
+      tblR2a: "帮我把演示文稿第三页的标题放大一点", tblR2b: "帮我把演示文稿第三页的标题放大一点",
+      ch7Tag: "第 7 章", ch7Title: "省电模式选择与任务栏图标一眼辨识", ch7Sub: "不用打开主程序，瞄一眼电脑右下角就知道当前状态",
+      pwrNoneT: "不节能", pwrNoneB: "最即时", pwrNoneD: "遥控器与服务随时待命、绝不自动休眠。适合高频打字用户，耗电略高。",
+      pwrNormT: "普通（默认）", pwrNormB: "最推荐", pwrNormD: "闲置较长时间后才轻度省电，兼顾电池续航与拿起即用的流畅手感。",
+      pwrAggT: "积极", pwrAggB: "最省电", pwrAggD: "短时间无操作即进入省电休眠，续航最长；唤醒时请先按一下稍等 1 秒。",
+      pwrNames: { none: "不节能", normal: "普通", aggressive: "积极" },
+      trayOkBadge: "正常服务中", trayOkTip: p => `HiBiKi AI：G9N9N · 正常<br>省电：${p}`,
+      trayOkDesc: "看到紫色“响”图标代表一切正常，随时可按遥控器说话。",
+      trayErrBadge: "服务停止 / 遥控器断线", trayErrTip: "HiBiKi AI：G9N9N · 未连接<br>省电：积极",
+      trayErrDesc: "图标变灰并出现<strong>红色叉号</strong>时，代表已休眠断线或服务停止——右键选“重新连接”即可！",
+      tmHead: "右键菜单预览", tmOpen: "打开 HiBiKi AI", tmStop: "关闭服务", tmReconn: "重新连接", tmQuit: "完全退出",
+      ch8Tag: "第 8 章", ch8Title: "一分钟排错 FAQ（常见问题速查）", ch8Sub: "遇到小状况别紧张，99% 都能 30 秒解决",
+      q1: "Q1：按了遥控器上的黑色语音键，屏幕却没有出现波形气泡？",
+      a1: "请依次检查 3 件事：① 看电脑右下角托盘“响”图标有没有出现<strong>红色叉号</strong>（若有，先轻按一下遥控器唤醒，或右键点“重新连接”）；② 打开“语音 › 设置…”确认云端引擎已显示绿色<strong>“已就绪”</strong>；③ 到“按键”页确认黑色麦克风键已绑定<strong>“云端AI语音”</strong>或离线语音键。",
+      q2: "Q2：有看到紫色波形气泡，但松开后文字没有打出来？",
+      a2: "先确认鼠标光标确实点在可打字的输入框中（如果无光标，文字会改用“电视字幕”显示）。如果确认有光标仍打不进特定软件，请到“语音 › 设置…”将文字输入方式改为<strong>“剪贴板粘贴”</strong>即可解决。",
+      q3: "Q3：我常说粤语（广东话）或闽南语，识别不够准怎么办？",
+      a3: "不同 AI 引擎擅长的语言不同：<strong>Google Gemini</strong> 最擅长标准普通话与外语翻译；说<strong>粤语</strong>请在语音设置切换为 <strong>Groq（whisper-large-v3-turbo）</strong>；说<strong>闽南语（台语）</strong>最推荐一键安装<strong>本地离线 Breeze-ASR-26</strong> 模型！",
+      q4: "Q4：遥控器放了一段时间没用，拿起来第一次按没反应？",
+      a4: "这是正常的蓝牙省电休眠现象。随意按一下方向键唤醒约 1 秒就会自动重连；如果希望遥控器永远随时待命不休眠，到“设备”页将节能模式设为<strong>“不节能”</strong>即可。",
+      q5: "Q5：点了右上角“✕”关闭窗口后，程序去哪儿了？",
+      a5: "关闭窗口后 HiBiKi AI 会安静缩到 Windows 右下角任务栏托盘（有时藏在“⌃”箭头里），在后台继续服务。点击“响”图标即可再次打开设置；如需彻底退出，右键图标选“完全退出”。",
+      q6: "Q6：如何把我的按键配置迁移到另一台电脑？",
+      a6: "到“按键”页左下角点击<strong>“导入/导出”</strong>即可把整套配置存为一个文件，在新电脑导入即可完整恢复。出于安全隐私设计，API 密钥与蓝牙地址不会写入导出文件，在新电脑重新粘贴密钥即可。",
+      footLine: "<strong>HiBiKi AI（响 / Hibiki-Remote v0.1.4）</strong> · Google TV 遥控器 G9N9N 完整图解使用手册",
+      footRepo: "GitHub 项目首页", footRel: "下载最新版本", footHome: "完整技术版说明书",
+      mcards: {
+        up_1:"↑", left_1:"←", down_1:"↓", back_1:"Del", home_1:"显示桌面", youtube_1:"选字模式", power_1:"Esc",
+        ok_1:"Enter", right_1:"→", vol_up_1:"Vol +", vol_down_1:"Vol −", mic_1:"云端AI语音", mic_2:"语音模式下暂停",
+        mute_1:"修正上句", netflix_1:"语种输出切换", netflix_2:"开启/关闭字幕", input_1:"宏 · 常用签名"
+      },
+      mcardTips: {
+        up:"方向上（↑）：浏览网页、列表上移，开“选字模式”时会自动变成向上框选文字！",
+        left:"方向左（←）：光标左移或视频快退；按住不放会持续连发。",
+        down:"方向下（↓）：向下滚动或菜单下移。",
+        back:"返回键：设为退格删字（Backspace / Del），口说打字后顺手删掉多余字符超方便。",
+        home:"主页键：一键“显示桌面”（最小化所有窗口回到干净桌面）。",
+        youtube:"YouTube 键示例：绑定“选字模式（Shift 锁定）”——按一下就能单手用方向盘框选文字！",
+        power:"电源键：默认“Esc”，用来关闭弹窗或取消选取（不会关机，请放心按）。",
+        ok:"中央确定键：默认“Enter”，说完话点一下立刻发送消息或换行。",
+        right:"方向右（→）：光标右移或视频快进。",
+        vol_up:"右侧边音量 ＋：直接调大电脑系统音量，按住连续调整。",
+        vol_down:"右侧边音量 −：直接调小电脑系统音量。",
+        mic:"黑色语音键（主角键）：绑定语音模式后直接按住说话，此键的双击与长按会自动暂停以防误触！",
+        mute:"静音键示例：默认电脑静音，也非常推荐改为“修正上句”，说错一按立刻改！",
+        netflix:"Netflix 键示例：单击切换输出语种（简中/英文/日文），双击开关电视大字字幕——一键两用！",
+        input:"信号源键示例：绑定一组“键盘宏”，按一下自动输入一长串常用文本或连续快捷键！"
+      },
+      engines: {
+        gemini: { pill:"已就绪", pillCls:"pill ok hl-ring-green", key:"AIzaSy••••••••••••••••••••••••", model:"（推荐）gemini-3.5-transcribe  ▾", dialect:"<strong>方言提示：</strong>Google 模型中文以标准普通话为主（尤其专用转录模型），粤语／闽南语较弱；讲粤语建议切换至 Groq，讲闽南语建议安装本地离线 Breeze-ASR-26。", btn:"+ 创建云端语音键", localPill:"未安装", localCls:"pill" },
+        groq: { pill:"已就绪", pillCls:"pill ok hl-ring-green", key:"gsk_••••••••••••••••••••••••••", model:"（推荐）whisper-large-v3-turbo  ▾", dialect:"<strong>方言提示：</strong>Groq Whisper 速度极快，支持普通话、<strong>粤语（广东话）</strong>及多语混说并输出中文；讲闽南语建议搭配本地离线模型效果最佳。", btn:"+ 创建云端语音键", localPill:"未安装", localCls:"pill" },
+        openai: { pill:"未设置", pillCls:"pill", key:"输入 OpenAI API 密钥（sk-...）", model:"（推荐）gpt-4o-mini-transcribe  ▾", dialect:"<strong>方言提示：</strong>各家供应商的 API 密钥独立保存，未填 OpenAI 密钥时会如实显示“未设置”，不会误亮绿灯。", btn:"+ 创建云端语音键", localPill:"未安装", localCls:"pill" },
+        local: { pill:"可离线免密钥", pillCls:"pill acc", key:"（本地离线模式无需填写云端 API 密钥）", model:"本地模型：MediaTek Breeze-ASR-26", dialect:"<strong>方言提示：</strong>点上方“一键安装插件”自动从 GitHub 下载约 1.56GB 离线模型，完成后断网也能用，对<strong>普通话、闽南语与中英夹杂</strong>特别友好！", btn:"+ 创建离线语音键", localPill:"已就绪", localCls:"pill ok hl-ring-green" }
+      },
+      keys: {
+        mic:{ name:"黑色语音键（Assistant）", def:"按住说话打字", desc:"最核心的主角键！<strong>按住不放直接说话，松开就会自动把文字打在电脑光标处</strong>。收音小孔藏在下方电源键与信号源键正中间。" },
+        ok:{ name:"中央大圆确定键（OK）", def:"Enter 发送 / 换行", desc:"说完话顺手按一下就能发送消息、换行，或在菜单中确认点击。" },
+        up:{ name:"方向盘・上（↑）", def:"光标上移 / 上滚", desc:"移动输入光标或滚动页面；开启“选字模式”后会自动变成向上框选文字。" },
+        down:{ name:"方向盘・下（↓）", def:"光标下移 / 下滚", desc:"向下滚动网页、文档或菜单，按住不放会流畅连发。" },
+        left:{ name:"方向盘・左（←）", def:"光标左移", desc:"向左移动文字光标，或配合“选字模式”单手向左框选修改文字。" },
+        right:{ name:"方向盘・右（→）", def:"光标右移", desc:"向右移动文字光标，看视频时也可按软件自定义为快进。" },
+        back:{ name:"返回键（←）", def:"退格删字 / 配对键", desc:"默认为退格删字（Backspace），口说完顺手删字超直觉；<strong>与主页键同时长按 3 秒</strong>可进入蓝牙配对。" },
+        home:{ name:"主页键（⌂）", def:"显示桌面 / 配对键", desc:"按一下立刻最小化所有窗口回到干净桌面；<strong>与返回键同时长按 3 秒</strong>可进入蓝牙配对。" },
+        mute:{ name:"静音键（🔇）", def:"系统静音 / 推荐改“修正上句”", desc:"出厂默认控制电脑静音，很多用户会改成<strong>“修正上句”</strong>，说错话按一下就能口说修改！" },
+        vol_up:{ name:"右侧边・音量 ＋", def:"电脑音量调大", desc:"藏在遥控器右侧边缘上半部，按一下或长按就能直接调节 Windows 系统音量。" },
+        vol_down:{ name:"右侧边・音量 −", def:"电脑音量调小", desc:"藏在遥控器右侧边缘下半部，单手调音量超顺手。" },
+        youtube:{ name:"YouTube 键", def:"自由定制（推荐“选字模式”）", desc:"出厂留空让你自由发挥！很适合设为<strong>“选字模式”</strong>或一键打开浏览器。" },
+        netflix:{ name:"Netflix 键", def:"自由定制（推荐“语种切换 / 字幕”）", desc:"出厂留空，推荐设为单击<strong>“语种输出切换”</strong>、双击<strong>“开启/关闭字幕”</strong>一键两用！" },
+        power:{ name:"电源键（⏻）", def:"Esc 取消键", desc:"默认对应键盘 <strong>Esc</strong>（关闭弹窗或取消操作），不会把电脑关机，请放心按。" },
+        input:{ name:"信号源键（⎆）", def:"自由定制（推荐“键盘宏”）", desc:"出厂留空，非常适合绑定常用<strong>键盘宏</strong>（如一键输入常用回复或签名档）。" }
+      }
+    },
+
+    "en": {
+      htmlLang: "en",
+      pageTitle: "HiBiKi AI × Google TV Remote (G9N9N) — Complete Visual User Manual",
+      tbBadge: "Visual User Manual · v0.1.4",
+      tbThemeDark: "🌙 Dark Mode",
+      tbThemeLight: "☀️ Porcelain Mode",
+      tbPrint: "🖨️ Print / Save PDF",
+      tbDownload: "⬇ Latest Release",
+      tocTitle: "Table of Contents",
+      toc1: "Meet Your G9N9N Remote",
+      toc2: "Bluetooth Pairing & Setup",
+      toc3: "Choose Your AI Engine",
+      toc4: "Voice Typing, Translate & Edit",
+      toc5: "Custom Buttons & Macros",
+      toc6: "TV-Style Live Subtitles",
+      toc7: "Power Saving & Tray Icons",
+      toc8: "1-Minute Troubleshooting",
+      tocFoot: "✦ Every remote & UI mockup in this guide is <strong>interactive—click to try!</strong>",
+      heroKicker: "Google TV Remote (G9N9N) Human Guide",
+      heroNoVbc: "No Virtual Mic Needed",
+      heroH1: "Pick Up Your Remote. Speak Naturally. Type Anywhere on PC.",
+      heroLead: "Written 100% for everyday humans—zero technical jargon. Just follow the numbered crimson & violet pins on every visual, and turn your Google TV remote into a wireless AI voice keyboard in 3 minutes.",
+      rm1: "Pair Remote", rm2: "Pick AI Engine", rm3: "Hold & Speak", rm4: "Customize Keys",
+      heroRemoteBadge: "Google TV Remote · G9N9N",
+      hl1t: "Hold to Speak, Release to Type", hl1d: "Types directly into Slack, Word, browsers & chat—no virtual audio cable required.",
+      hl2t: "Speak & Translate Instantly", hl2d: "Output in Traditional/Simplified Chinese, English, or Japanese with one remote tap.",
+      hl3t: "TV-Style Big Subtitles", hl3d: "No text cursor on screen? Display crisp TV-like bilingual captions automatically.",
+      hl4t: "15 Buttons, Endless Tricks", hl4d: "Independent single-click, double-click, long-press, text selection & keyboard macros.",
+      ch1Tag: "Chapter 1", ch1Title: "Meet Your Google TV Remote (G9N9N)", ch1Sub: "Click any numbered dot or button card to see what it does!",
+      edPrefix: "Default / Tip: ",
+      ch1Note: "<strong>Good to know:</strong> A hidden <strong>white LED indicator</strong> sits near the bottom front edge (flashes when pairing). The tiny horizontal slot between Power and Input is the <strong>microphone pinhole</strong>—keep your finger clear of it for crystal-clear voice pickup!",
+      ch2Tag: "Chapter 2", ch2Title: "Bluetooth Pairing & Launching HiBiKi AI", ch2Sub: "Pair once in 3 minutes—auto-reconnects every time after",
+      svgPair1: "Hold Both", svgPair2: "← + ⌂ 3 sec", svgLed: "White LED = Pairing",
+      ch2s1t: "Insert two AAA batteries", ch2s1d: "Slide off the rear cover, insert two AAA batteries, and snap it back on.",
+      ch2s2t: "Hold <span class='kbd'>Back ←</span> + <span class='kbd'>Home ⌂</span> together for 3 sec", ch2s2d: "Release once the <strong>white LED at the bottom starts pulsing</strong>—your remote is now in Bluetooth pairing mode.",
+      ch2s3t: "Connect “Chromecast Remote” in Windows Bluetooth", ch2s3d: "Open Windows <strong>Settings › Bluetooth & devices › Add device › Bluetooth</strong> and click <strong>Chromecast Remote</strong>.",
+      ch2s4t: "Unzip & Launch HiBiKi AI (Portable Edition)", ch2s4d: "Download the latest <code>Portable.zip</code> from GitHub, unzip anywhere, and double-click <strong>Hibiki.exe</strong>. Open the <strong>First Run</strong> tab on the left for a quick guided checklist!",
+      navDevice: "Device", navButtons: "Buttons", navVoice: "Voice", navFirstRun: "First Run",
+      uiConnected: "Connected", uiPowerNormal: "Power: Normal", uiHeroModel: "Google TV Remote (G9N9N)",
+      uiRecheck: "↻ Recheck", uiBtSettings: "Bluetooth ↗", uiSelectDev: "Select Device",
+      uiTileKey: "Key Input", uiTileSvc: "Remote Service", uiTileUpd: "Check Updates (GitHub)",
+      uiReady: "Ready", uiRunning: "Running",
+      ch2c1: "Check the bottom-left corner for the <strong>green ● Connected</strong> status and battery percentage.",
+      ch2c2: "If G9N9N isn't shown automatically, click <strong>Select Device</strong> and pick Google TV Remote.",
+      ch2c3: "Make sure <strong>Remote Service</strong> shows green <strong>Running</strong>. Click Check Updates anytime for the latest GitHub release.",
+      ch3Tag: "Chapter 3", ch3Title: "Choose Your AI Voice Engine (Languages & Dialects)", ch3Sub: "Click any card below to preview its setup",
+      engGemBadge: "Best for Mandarin & Translate", engGemDesc: "Generous free tier, natural punctuation & top-notch translation. Best for <strong>Standard Mandarin, English & Japanese</strong>.",
+      engGroqBadge: "Best for Cantonese & Speed", engGroqDesc: "Blazing fast with a free tier. Excels at <strong>Cantonese, Mandarin & multilingual mixing</strong>.",
+      engLocName: "Offline Breeze-ASR-26", engLocBadge: "100% Offline / Taiwanese", engLocDesc: "Zero API key, works without internet! Great for <strong>Taiwanese Hokkien, Mandarin & code-switching</strong>.",
+      uiVoiceModalTitle: "Voice Recognition Settings", uiVoiceModalSub: "Go to Voice tab › Click Settings…",
+      uiLocalModelRow: "Local Offline Model (Breeze-ASR-26 · ~1.56 GB)", uiInstallAddon: "Install Add-on",
+      uiCloudVoiceLabel: "Cloud AI Voice Typing", uiSave: "Save", uiClose: "Close",
+      ch3s1t: "Open the Voice tab and click “Settings…”", ch3s1d: "Pick <strong>Gemini</strong> (Mandarin / Translate), <strong>Groq</strong> (Cantonese / Fast Whisper), or <strong>OpenAI</strong>. Each provider saves its own API key independently.",
+      ch3s2t: "Paste your API key and click “Save”", ch3s2d: "Keep the recommended dedicated transcription model selected. Once you see the green <strong>Ready</strong> badge, you're all set!",
+      ch3s3t: "Click “+ Create Cloud Voice Key”", ch3s3d: "One click creates and links your voice key. Prefer 100% offline use? Click <strong>Install</strong> above to download the offline add-on directly from GitHub!",
+      ch3ApiSummary: "🔑 Need a free API key? Click for the 2-minute guide (Google Gemini & Groq)", clickExpand: "Expand ▾",
+      ch3ApiGem: "<strong>Google Gemini (Free Tier)</strong><ol style='margin:6px 0 0;padding-left:20px;'><li>Sign in to <a href='https://aistudio.google.com/apikey' target='_blank' rel='noopener' style='color:var(--accent);'>Google AI Studio</a> with your Google account.</li><li>Click <strong>Create API Key</strong>.</li><li>Copy the <code>AIza...</code> key, paste it into HiBiKi AI, and click <strong>Save</strong>!</li></ol>",
+      ch3ApiGroq: "<strong>Groq (Free Tier, Ultra-Fast Whisper)</strong><ol style='margin:6px 0 0;padding-left:20px;'><li>Sign in to <a href='https://console.groq.com/keys' target='_blank' rel='noopener' style='color:var(--accent);'>Groq Console</a> (Google sign-in supported).</li><li>Click <strong>Create API Key</strong> and name it anything.</li><li>Copy the <code>gsk_...</code> key, paste it into HiBiKi AI, and click <strong>Save</strong>!</li></ol>",
+      ch4Tag: "Chapter 4", ch4Title: "Start Speaking! Typing, Live Translation & Voice Edit", ch4Sub: "Works in any app where you can type",
+      st1t: "① Hold the Black Mic Button", st1d: "Click any text box (Slack, Word, browser), then <strong>hold & speak</strong>",
+      stLangPill: "English", stListening: "Listening…",
+      st2t: "② Release When Done", st2d: "A sleek purple waveform pill floats on screen while you talk",
+      stChatApp: "Notepad / Chat", stTyped: "● Typed", stSampleText: "Let's meet in Conference Room B at 3 PM, thanks!", stDone: "✓ Text Appears Instantly!",
+      ch4f1t: "🌐 Speak One Language, Type Another", ch4f1d: "Choose your output language (<strong>Traditional/Simplified Chinese, English, Japanese, or Original</strong>). Bind a remote key to <strong>Cycle Output Language</strong> to switch on the fly with a screen toast!",
+      ch4f2t: "✨ Made a Slip? “Voice Edit Last Sentence”", ch4f2d: "Don't spam Backspace! Tap your <strong>Edit Last</strong> key to open a 30-second yellow standby prompt, then hold the mic key and say <em>“Change 3 PM to 4:30 PM”</em>—AI rewrites it in place!",
+      ch4f3t: "📖 Custom Dictionary (Nail Every Name)", ch4f3d: "Fix tricky names or jargon once and for all in <strong>Voice Settings › Custom Dictionary…</strong> (e.g., correct “HiBiKi AI” with misheard aliases) for automatic replacement.",
+      ch4Note: "<strong>Typing compatibility tip:</strong> Direct typing is on by default. If a remote desktop or special app ignores direct input, switch to <strong>Clipboard Paste</strong> in Voice Settings.",
+      ch5Tag: "Chapter 5", ch5Title: "Make the Remote Yours: Custom Buttons & Macros", ch5Sub: "Click any card below to watch the purple Bézier wire lock onto the button!",
+      gl1: "<strong>Single Click</strong>: Tap once (holds & repeats if double/long are unset)", gl2: "<strong>Double Click</strong>: Tap twice quickly", gl3: "<strong>Long Press</strong>: Hold ~0.5s", gl4: "<strong>—</strong>: Unset", gl5: "<strong>Disabled</strong>: Blocked",
+      clickCardHint: "Click any card for tips",
+      ch5f1t: "⇧ One-Handed “Text Selection Mode”", ch5f1d: "Tap once to lock Shift—now the D-pad highlights text effortlessly! Automatically releases when you press Backspace, Copy (Ctrl+C), or toggle again.",
+      ch5f2t: "🎹 Keyboard Macros (One-Tap Combos)", ch5f2d: "Click <strong>Manage Keyboard Macros…</strong> to chain shortcuts, fixed text snippets, and delays into a single button press (like pasting your email signature).",
+      ch5f3t: "🌍 Per-App Auto Profiles", ch5f3d: "Click the <strong>+</strong> beside the globe icon at top-right to build custom layouts for Chrome, PowerPoint, or YouTube—switches automatically with your active window! Also supports <strong>Import / Export</strong>.",
+      ch6Tag: "Chapter 6", ch6Title: "TV-Style Live Subtitles (Even Without a Cursor)", ch6Sub: "Perfect for meetings, presentations, language translation & TV setups",
+      ch6Intro: "Turn on <strong>TV Subtitles</strong> in the Voice tab or toggle via remote button. Whenever <strong>no text cursor is active</strong> (or set to Always Show), your spoken words appear as crisp TV captions—completely click-through! Drag the sliders to try:",
+      tvScreenLabel: "Desktop Preview (Click-Through Overlay)", tvMetaFmt: (s,p)=>`Font ${s}px · Height ${p}%`,
+      tvOrigSample: "Lovely weather today—shall we grab coffee this afternoon?", tvOutSample: "今日はいい天気ですね、午後コーヒーを飲みましょう",
+      tvSizeLabel: "Subtitle Size (App supports 20 – 144 px)", tvPosLabel: "Screen Height Ratio (0% Bottom – 100% Top)",
+      tvBilingualLabel: "Show Original + Translated Comparison", tvOn: "✓ Enabled", tvOff: "Off",
+      tvHint: "In the app you can also customize text color, outline stroke, dark backdrop & drop shadow.",
+      tblTime: "Time", tblOrig: "Original Speech", tblOut: "AI Output (Saved in Voice Tab History)",
+      tblR1a: "Lovely weather today—shall we grab coffee this afternoon?", tblR1b: "今日はいい天気ですね、午後コーヒーを飲みましょう",
+      tblR2a: "Please make the title on slide three a bit larger", tblR2b: "Please make the title on slide three a bit larger",
+      ch7Tag: "Chapter 7", ch7Title: "Power Saving Modes & System Tray Status", ch7Sub: "Glance at your taskbar—know your connection status instantly",
+      pwrNoneT: "No Power Saving", pwrNoneB: "Instant", pwrNoneD: "Remote & service stay wide awake 24/7 with zero sleep delay. Ideal for heavy typing.",
+      pwrNormT: "Normal (Default)", pwrNormB: "Recommended", pwrNormD: "Light sleep only after extended idle time—great balance of battery life & responsiveness.",
+      pwrAggT: "Aggressive", pwrAggB: "Max Battery", pwrAggD: "Sleeps quickly when idle for maximum battery life; press once and wait ~1s to wake.",
+      pwrNames: { none: "No Saving", normal: "Normal", aggressive: "Aggressive" },
+      trayOkBadge: "Service Active", trayOkTip: p => `HiBiKi AI: G9N9N · Connected<br>Power: ${p}`,
+      trayOkDesc: "The purple “響” icon means everything is live and ready to listen.",
+      trayErrBadge: "Stopped / Disconnected", trayErrTip: "HiBiKi AI: G9N9N · Disconnected<br>Power: Aggressive",
+      trayErrDesc: "A gray icon with a <strong>red X</strong> signals disconnect or stopped service—right-click and choose <strong>Reconnect</strong>!",
+      tmHead: "Tray Right-Click Menu", tmOpen: "Open HiBiKi AI", tmStop: "Stop Service", tmReconn: "Reconnect", tmQuit: "Quit Completely",
+      ch8Tag: "Chapter 8", ch8Title: "1-Minute Troubleshooting FAQ", ch8Sub: "Quick human answers to the most common hiccups",
+      q1: "Q1: I pressed the black Mic button, but no waveform pill appeared?",
+      a1: "Check 3 quick things: ① Look at the bottom-right tray icon—if it shows a <strong>red X</strong>, tap any remote key to wake it or right-click <strong>Reconnect</strong>; ② Open <strong>Voice › Settings…</strong> and verify the green <strong>Ready</strong> badge; ③ Check the <strong>Buttons</strong> tab to ensure the Mic key is bound to your voice key.",
+      q2: "Q2: I saw the purple waveform, but no text typed after releasing?",
+      a2: "Make sure your cursor is actually blinking inside a text box (without a cursor, output shows as TV Subtitles instead). If a specific app still ignores typing, switch Text Input Mode to <strong>Clipboard Paste</strong> in Voice Settings.",
+      q3: "Q3: Cantonese or Taiwanese Hokkien accuracy seems low?",
+      a3: "Pick the right engine for your dialect: <strong>Google Gemini</strong> shines at Standard Mandarin, English & translation; for <strong>Cantonese</strong>, switch to <strong>Groq (whisper-large-v3-turbo)</strong>; for <strong>Taiwanese Hokkien</strong>, install the offline <strong>Breeze-ASR-26</strong> add-on!",
+      q4: "Q4: After sitting idle, the first button press didn't respond?",
+      a4: "That's normal Bluetooth power saving. Tap once and wait ~1 second to reconnect. If you want zero sleep ever, set Power Saving to <strong>No Power Saving</strong> in the Device tab.",
+      q5: "Q5: Where did the app go after I clicked the “✕” close button?",
+      a5: "HiBiKi AI quietly minimizes to the Windows system tray (bottom-right taskbar, sometimes under “⌃”) so your remote keeps working in the background. Click the “響” icon to reopen, or right-click › <strong>Quit Completely</strong>.",
+      q6: "Q6: How do I move my button layouts to another PC?",
+      a6: "In the Buttons tab, click <strong>Import / Export</strong> at bottom-left to save a single portable file. For your privacy, API keys and Bluetooth addresses are never exported—just re-paste your API key on the new PC.",
+      footLine: "<strong>HiBiKi AI (Hibiki-Remote v0.1.4)</strong> · Complete Illustrated Manual for Google TV Remote (G9N9N)",
+      footRepo: "GitHub Repository", footRel: "Download Latest", footHome: "Detailed Technical Manual",
+      mcards: {
+        up_1:"↑", left_1:"←", down_1:"↓", back_1:"Del", home_1:"Desktop", youtube_1:"Select Mode", power_1:"Esc",
+        ok_1:"Enter", right_1:"→", vol_up_1:"Vol +", vol_down_1:"Vol −", mic_1:"Cloud AI Voice", mic_2:"Paused in Voice Mode",
+        mute_1:"Edit Last", netflix_1:"Cycle Lang", netflix_2:"Subtitles", input_1:"Macro · Sign"
+      },
+      mcardTips: {
+        up:"D-Pad Up (↑): Move cursor up or scroll; automatically highlights text upward in Select Mode!",
+        left:"D-Pad Left (←): Move cursor left; holds to repeat smoothly.",
+        down:"D-Pad Down (↓): Scroll down or move cursor down.",
+        back:"Back Button: Mapped to Backspace / Del—super handy for quick typo cleanup after voice typing.",
+        home:"Home Button: One-tap Show Desktop to minimize all windows cleanly.",
+        youtube:"YouTube Key Example: Bound to Text Selection Mode (Shift lock)—highlight text one-handed with the D-pad!",
+        power:"Power Button: Defaults to Esc (closes popups/cancels). Don't worry—it never shuts down your PC.",
+        ok:"Center OK Button: Defaults to Enter—send messages or add a new line right after speaking.",
+        right:"D-Pad Right (→): Move cursor right or seek forward.",
+        vol_up:"Side Volume +: Turns Windows system volume up; hold for smooth adjustment.",
+        vol_down:"Side Volume −: Turns Windows system volume down.",
+        mic:"Black Mic Button (Hero Key): Hold to speak! Double-click and long-press automatically pause so you never misfire.",
+        mute:"Mute Key Example: Defaults to system mute—also super popular as “Edit Last Sentence”!",
+        netflix:"Netflix Key Example: Single-click cycles output language, double-click toggles TV Subtitles—two tricks in one key!",
+        input:"Input Key Example: Bound to a Keyboard Macro—fire off signatures or multi-step shortcuts in one click!"
+      },
+      engines: {
+        gemini: { pill:"Ready", pillCls:"pill ok hl-ring-green", key:"AIzaSy••••••••••••••••••••••••", model:"(Recommended) gemini-3.5-transcribe  ▾", dialect:"<strong>Language Tip:</strong> Google models excel at Standard Mandarin, English & translation. For Cantonese switch to Groq; for Taiwanese Hokkien install offline Breeze-ASR-26.", btn:"+ Create Cloud Voice Key", localPill:"Not Installed", localCls:"pill" },
+        groq: { pill:"Ready", pillCls:"pill ok hl-ring-green", key:"gsk_••••••••••••••••••••••••••", model:"(Recommended) whisper-large-v3-turbo  ▾", dialect:"<strong>Language Tip:</strong> Groq Whisper is ultra-fast and excels at <strong>Cantonese</strong>, Mandarin & multilingual speech.", btn:"+ Create Cloud Voice Key", localPill:"Not Installed", localCls:"pill" },
+        openai: { pill:"Not Set", pillCls:"pill", key:"Enter OpenAI API Key (sk-...)", model:"(Recommended) gpt-4o-mini-transcribe  ▾", dialect:"<strong>Language Tip:</strong> Each provider stores its key separately—OpenAI honestly shows “Not Set” until you save its key.", btn:"+ Create Cloud Voice Key", localPill:"Not Installed", localCls:"pill" },
+        local: { pill:"Offline · No Key", pillCls:"pill acc", key:"(No cloud API key required in offline mode)", model:"Local Model: MediaTek Breeze-ASR-26", dialect:"<strong>Language Tip:</strong> Click “Install Add-on” above to download ~1.56 GB from GitHub—works 100% offline with great support for Mandarin & Taiwanese Hokkien!", btn:"+ Create Offline Voice Key", localPill:"Ready", localCls:"pill ok hl-ring-green" }
+      },
+      keys: {
+        mic:{ name:"Black Mic Button (Assistant)", def:"Hold to Voice Type", desc:"The star of the show! <strong>Hold to speak, release to type right at your PC cursor</strong>. The mic pinhole sits between Power and Input below." },
+        ok:{ name:"Center OK Button", def:"Enter / Send", desc:"Tap right after speaking to send a chat message, insert a newline, or confirm a menu item." },
+        up:{ name:"D-Pad Up (↑)", def:"Cursor Up / Scroll", desc:"Moves cursor or scrolls up; highlights text upward when Text Selection Mode is on." },
+        down:{ name:"D-Pad Down (↓)", def:"Cursor Down / Scroll", desc:"Scrolls pages or moves down through lists—hold to repeat smoothly." },
+        left:{ name:"D-Pad Left (←)", def:"Cursor Left", desc:"Moves cursor left, or selects text leftward in Text Selection Mode." },
+        right:{ name:"D-Pad Right (→)", def:"Cursor Right", desc:"Moves cursor right, or customize per app to fast-forward videos." },
+        back:{ name:"Back Button (←)", def:"Backspace / Pair Key", desc:"Deletes characters like Backspace. <strong>Hold together with Home (⌂) for 3 sec</strong> to enter Bluetooth pairing." },
+        home:{ name:"Home Button (⌂)", def:"Show Desktop / Pair Key", desc:"Minimizes all windows to show your desktop. <strong>Hold together with Back (←) for 3 sec</strong> to pair." },
+        mute:{ name:"Mute Button (🔇)", def:"Mute / Great for “Edit Last”", desc:"Mutes PC audio by default—many users remap it to <strong>Voice Edit Last Sentence</strong>!" },
+        vol_up:{ name:"Right Edge · Vol +", def:"Volume Up", desc:"Located on the upper right edge of the remote—tap or hold to raise Windows volume." },
+        vol_down:{ name:"Right Edge · Vol −", def:"Volume Down", desc:"Located on the lower right edge—adjust PC volume comfortably with one hand." },
+        youtube:{ name:"YouTube Button", def:"Free Slot (Try Select Mode)", desc:"Unassigned out of the box—awesome for <strong>Text Selection Mode</strong> or launching your browser." },
+        netflix:{ name:"Netflix Button", def:"Free Slot (Lang / Subtitles)", desc:"Great for single-click <strong>Cycle Output Language</strong> + double-click <strong>Toggle TV Subtitles</strong>!" },
+        power:{ name:"Power Button (⏻)", def:"Esc Key", desc:"Mapped to <strong>Esc</strong> to dismiss dialogs or cancel actions—never powers off your PC." },
+        input:{ name:"Input Button (⎆)", def:"Free Slot (Try Macros)", desc:"Perfect for binding a <strong>Keyboard Macro</strong> to type frequent phrases or multi-key combos." }
+      }
+    },
+
+    "ja": {
+      htmlLang: "ja",
+      pageTitle: "HiBiKi AI（響）× Google TV リモコン G9N9N — 図解ユーザーマニュアル",
+      tbBadge: "完全図解マニュアル · v0.1.4",
+      tbThemeDark: "🌙 ダーク表示",
+      tbThemeLight: "☀️ ライト表示",
+      tbPrint: "🖨️ 印刷 / PDF保存",
+      tbDownload: "⬇ 最新版をダウンロード",
+      tocTitle: "目次ナビゲーション",
+      toc1: "G9N9N リモコンを知る",
+      toc2: "Bluetoothペアリングと接続",
+      toc3: "AI 音声エンジンを選ぶ",
+      toc4: "音声入力・翻訳・言い直し",
+      toc5: "ボタン設定とキーボードマクロ",
+      toc6: "テレビ風デカ文字字幕",
+      toc7: "省電力モードとトレイ表示",
+      toc8: "1分トラブル解決 FAQ",
+      tocFoot: "✦ マニュアル内のリモコンや画面は<strong>クリックして体験できます</strong>。",
+      heroKicker: "Google TV リモコン（G9N9N）専用ガイド",
+      heroNoVbc: "仮想マイク不要",
+      heroH1: "リモコン片手に話すだけ。PC入力・翻訳・操作がすべて自在に。",
+      heroLead: "専門用語はいっさい使わない、はじめての方向け完全ガイドです。写真と画面上の「赤・紫のピン」に沿って進めるだけで、3分で Google TV リモコンがワイヤレス AI 音声入力機に変わります。",
+      rm1: "ペアリング", rm2: "AIエンジン設定", rm3: "押して話す", rm4: "ボタン自由設定",
+      heroRemoteBadge: "Google TV リモコン · G9N9N",
+      hl1t: "押して話し、離すと文字入力", hl1d: "LINE・Word・ブラウザへ直接入力。仮想オーディオドライバ不要。",
+      hl2t: "話すだけで多言語に即翻訳", hl2d: "日本語・英語・繁体/簡体中国語の出力切替をリモコン1ボタンで。",
+      hl3t: "テレビ風の特大2言語字幕", hl3d: "入力カーソルがなくてもテレビ番組のように画面に字幕を表示。",
+      hl4t: "15ボタンを自由にカスタマイズ", hl4d: "単押し・2回押し・長押しを個別設定。文字選択やマクロも搭載。",
+      ch1Tag: "第 1 章", ch1Title: "お手元の G9N9N リモコンを見てみよう", ch1Sub: "リモコン上の番号または右のカードをクリックすると役割がわかります！",
+      edPrefix: "初期設定／おすすめ：",
+      ch1Note: "<strong>豆知識：</strong>リモコン下部中央には隠れた<strong>白色 LED ランプ</strong>（ペアリング時に点滅）があり、電源と入力切替ボタンの間の小さな横穴が<strong>マイク穴</strong>です。話すときは指でふさがないようにすると綺麗に収音できます！",
+      ch2Tag: "第 2 章", ch2Title: "Bluetooth ペアリングと HiBiKi AI の起動", ch2Sub: "最初の1回だけ3分で完了。次回からは自動接続",
+      svgPair1: "同時に長押し", svgPair2: "← ＋ ⌂ 3秒", svgLed: "白ランプ点滅＝待機中",
+      ch2s1t: "単4電池を2本入れる", ch2s1d: "背面のフタをスライドして開け、プラス・マイナスを確認して電池を入れます。",
+      ch2s2t: "<span class='kbd'>戻る ←</span> ＋ <span class='kbd'>ホーム ⌂</span> を同時に約3秒長押し", ch2s2d: "リモコン一番下の<strong>白いランプが点滅</strong>したら指を離します。これでペアリング待機状態です。",
+      ch2s3t: "Windows の Bluetooth で「Chromecast Remote」を接続", ch2s3d: "PCの <strong>設定 › Bluetooth とデバイス › デバイスの追加 › Bluetooth</strong> を開き、<strong>Chromecast Remote</strong> をクリックします。",
+      ch2s4t: "HiBiKi AI を解凍して起動（インストール不要）", ch2s4d: "GitHub から最新の <code>Portable.zip</code> を解凍し、<strong>Hibiki.exe</strong> をダブルクリック。左メニューの「<strong>初回起動</strong>」タブで準備項目をチェックリスト確認できます！",
+      navDevice: "デバイス", navButtons: "ボタン", navVoice: "音声", navFirstRun: "初回起動",
+      uiConnected: "接続済み", uiPowerNormal: "省電力：標準", uiHeroModel: "Google TV リモコン（G9N9N）",
+      uiRecheck: "↻ 再確認", uiBtSettings: "Bluetooth設定 ↗", uiSelectDev: "デバイス選択",
+      uiTileKey: "キー受信", uiTileSvc: "リモコンサービス", uiTileUpd: "更新確認（GitHub）",
+      uiReady: "準備完了", uiRunning: "実行中",
+      ch2c1: "左下に<strong>緑の ● 接続済み</strong>とバッテリー残量が表示されれば接続完了です。",
+      ch2c2: "G9N9N が表示されないときは右上の<strong>「デバイス選択」</strong>から選んでください。",
+      ch2c3: "<strong>「リモコンサービス」</strong>が緑の<strong>実行中</strong>であることを確認。右の「更新確認」から最新版もチェックできます。",
+      ch3Tag: "第 3 章", ch3Title: "AI 音声エンジンを選ぶ（言語・用途別ガイド）", ch3Sub: "下の3枚のカードをクリックして設定画面を体験できます",
+      engGemBadge: "日本語・翻訳に最適", engGemDesc: "無料枠が充実し、句読点や翻訳がとても自然。<strong>日本語・英語・標準中国語</strong>におすすめ。",
+      engGroqBadge: "超高速・広東語対応", engGroqDesc: "応答が爆速で無料枠あり。<strong>広東語・多言語ミックス</strong>もスムーズに認識します。",
+      engLocName: "オフライン Breeze-ASR-26", engLocBadge: "ネット不要・台湾語", engLocDesc: "APIキー不要で完全オフライン動作！<strong>台湾華語・台湾語</strong>に特に強いモデルです。",
+      uiVoiceModalTitle: "音声認識設定", uiVoiceModalSub: "左の「音声」›「設定…」をクリック",
+      uiLocalModelRow: "ローカルオフラインモデル（約 1.56GB）", uiInstallAddon: "ワンクリック導入",
+      uiCloudVoiceLabel: "クラウド AI 音声入力", uiSave: "保存", uiClose: "閉じる",
+      ch3s1t: "左メニュー「音声」から「設定…」を開く", ch3s1d: "<strong>Gemini</strong>（日本語・翻訳向け）、<strong>Groq</strong>（高速・広東語向け）、または <strong>OpenAI</strong> を選択します。APIキーはサービスごとに独立保存されます。",
+      ch3s2t: "APIキーを貼り付けて「保存」をクリック", ch3s2d: "モデルは初期設定の<strong>（推奨）専用文字起こしモデル</strong>のままでOK。緑の<strong>「準備完了」</strong>が出たら設定完了です！",
+      ch3s3t: "左下の「+ クラウド音声キーを作成」をクリック", ch3s3d: "ワンクリックで音声キーを自動設定します。オフライン運用したい場合は上の「<strong>導入</strong>」からアドオンを追加できます。",
+      ch3ApiSummary: "🔑 APIキーをお持ちでない方：2分で無料取得する手順（Gemini & Groq）", clickExpand: "クリックして開く ▾",
+      ch3ApiGem: "<strong>Google Gemini（無料枠あり・おすすめ）</strong><ol style='margin:6px 0 0;padding-left:20px;'><li>Google アカウントで <a href='https://aistudio.google.com/apikey' target='_blank' rel='noopener' style='color:var(--accent);'>Google AI Studio</a> にログイン。</li><li>「<strong>Create API Key</strong>」をクリック。</li><li><code>AIza...</code> で始まるキーをコピーし、HiBiKi AI に貼って「保存」！</li></ol>",
+      ch3ApiGroq: "<strong>Groq（無料枠あり・超高速 Whisper）</strong><ol style='margin:6px 0 0;padding-left:20px;'><li><a href='https://console.groq.com/keys' target='_blank' rel='noopener' style='color:var(--accent);'>Groq Console</a> にログイン（Google ログイン対応）。</li><li>「<strong>Create API Key</strong>」を押して任意の名前で作成。</li><li><code>gsk_...</code> キーをコピーし、HiBiKi AI に貼って「保存」！</li></ol>",
+      ch4Tag: "第 4 章", ch4Title: "話して入力しよう！翻訳・直前の修正・単語辞書", ch4Sub: "文字が打てるアプリならどこでも使えます",
+      st1t: "① 黒い音声ボタンを長押し", st1d: "LINE・Word・ブラウザの入力欄をクリックし、<strong>押したまま</strong>話します",
+      stLangPill: "日本語", stListening: "聞き取り中…",
+      st2t: "② 話し終えたら指を離す", st2d: "画面上部に紫の波形カプセルが表示され、離すと認識開始",
+      stChatApp: "メモ帳 / チャット", stTyped: "● 入力完了", stSampleText: "午後3時に会議室でお会いしましょう、ありがとうございます！", stDone: "✓ 瞬時に文字が入力されます！",
+      ch4f1t: "🌐 話すだけで別言語にリアルタイム翻訳", ch4f1d: "出力言語（<strong>日本語・English・繁体/簡体中国語・原文</strong>）を選択可能。リモコンに「<strong>出力言語切替</strong>」を割り当てれば、押すたびにポップアップ付きで切り替わります！",
+      ch4f2t: "✨ 言い間違えたら「直前の文を音声修正」", ch4f2d: "Backspace連打は不要！「<strong>直前を修正</strong>」ボタンを押して黄色い待機表示が出たら、音声ボタンで「<em>3時を4時半に直して</em>」「<em>敬語にして</em>」と話すだけでその場修正！",
+      ch4f3t: "📖 よく使う単語辞書（固有名詞も正確に）", ch4f3d: "人名や社名が誤変換される場合は「音声認識設定 › <strong>単語辞書…</strong>」に正しい表記と誤認識例を登録しておくと自動置換されます。",
+      ch4Note: "<strong>入力のヒント：</strong>通常は「直接入力」ですが、一部ゲームやリモートデスクトップで入力できない場合は音声設定で<strong>「クリップボード貼付」</strong>に切り替えてください。",
+      ch5Tag: "第 5 章", ch5Title: "ボタン自由設定・片手選択モード・キーボードマクロ", ch5Sub: "下のカードをクリックすると紫の曲線が実物ボタンを指します！",
+      gl1: "<strong>単押し</strong>：1回押す（2回/長押し未設定時は長押し連射）", gl2: "<strong>2回押し</strong>：素早く2回押す", gl3: "<strong>長押し</strong>：約0.5秒押す", gl4: "<strong>—</strong>：未設定", gl5: "<strong>無効</strong>：動作停止",
+      clickCardHint: "カードをクリックして詳細表示",
+      ch5f1t: "⇧ 片手でラクラク「文字選択モード」", ch5f1d: "1回押すと Shift ロック状態になり、十字キーだけでテキストを範囲選択できます。削除・コピー（Ctrl+C）または再押しで自動解除。",
+      ch5f2t: "🎹 キーボードマクロ（ワンタッチ連打）", ch5f2d: "ボタン画面右下の「<strong>キーボードマクロ管理…</strong>」から、ショートカット＋定型文＋待機時間を1ボタンにまとめられます。",
+      ch5f3t: "🌍 アプリごとの自動プロファイル切替", ch5f3d: "右上の地球アイコン横の「<strong>＋</strong>」から Chrome・PowerPoint・YouTube 専用の配置を作成可能！ウィンドウ切替で自動適用され、<strong>インポート／エクスポート</strong>にも対応。",
+      ch6Tag: "第 6 章", ch6Title: "テレビ風デカ文字字幕（カーソルなしでも見える）", ch6Sub: "会議・プレゼン・外国語翻訳・大画面テレビ接続に大活躍",
+      ch6Intro: "「音声」タブで<strong>「テレビ字幕」</strong>をオンにするか、リモコンのショートカットで切り替え。<strong>入力カーソルがない場面</strong>（または常時表示）でも、話した内容がテレビ字幕のように大きく画面に表示されます。右のスライダーでお試しください：",
+      tvScreenLabel: "デスクトップ表示プレビュー（クリック透過）", tvMetaFmt: (s,p)=>`文字 ${s}px · 高さ ${p}%`,
+      tvOrigSample: "今日はいい天気ですね、午後コーヒーを飲みましょう", tvOutSample: "Lovely weather today—shall we grab coffee this afternoon?",
+      tvSizeLabel: "字幕サイズ（実機は 20 – 144 px 対応）", tvPosLabel: "画面の高さ位置（0% 下端 ～ 100% 上端）",
+      tvBilingualLabel: "「原文 ＋ 出力結果」の対照表示", tvOn: "✓ オン", tvOff: "オフ",
+      tvHint: "実機では文字色・縁取り色・半透明黒背景・影の有無も細かく設定できます。",
+      tblTime: "時刻", tblOrig: "話した原文", tblOut: "AI 出力結果（「音声」タブ下部の対照表に自動保存）",
+      tblR1a: "今日はいい天気ですね、午後コーヒーを飲みましょう", tblR1b: "Lovely weather today—shall we grab coffee this afternoon?",
+      tblR2a: "スライド3枚目のタイトルをもう少し大きくして", tblR2b: "スライド3枚目のタイトルをもう少し大きくして",
+      ch7Tag: "第 7 章", ch7Title: "3段階省電力モードとタスクトレイの状態表示", ch7Sub: "画面を開かなくても、PC右下のアイコンを見るだけで状態が一目瞭然",
+      pwrNoneT: "省電力なし", pwrNoneB: "最速応答", pwrNoneD: "リモコンとサービスが常時待機し休止しません。ヘビーユーザー向け（電池消費やや多）。",
+      pwrNormT: "標準（初期値）", pwrNormB: "おすすめ", pwrNormD: "しばらく操作がない時のみ軽度に省電力。電池持ちと快適さのベストバランス。",
+      pwrAggT: "積極的", pwrAggB: "電池最長", pwrAggD: "短時間で省電力スリープに入り電池を節約。復帰時は1回押して約1秒お待ちください。",
+      pwrNames: { none: "なし", normal: "標準", aggressive: "積極的" },
+      trayOkBadge: "正常稼働中", trayOkTip: p => `HiBiKi AI：G9N9N · 正常<br>省電力：${p}`,
+      trayOkDesc: "紫色の「響」アイコンなら正常動作中。いつでもリモコンで話せます。",
+      trayErrBadge: "サービス停止 / 切断", trayErrTip: "HiBiKi AI：G9N9N · 未接続<br>省電力：積極的",
+      trayErrDesc: "アイコンが灰色＋<strong>赤い✕印</strong>のときは切断または停止中。右クリックで「再接続」を押してください！",
+      tmHead: "トレイ右クリックメニュー", tmOpen: "HiBiKi AI を開く", tmStop: "サービス停止", tmReconn: "再接続", tmQuit: "完全に終了",
+      ch8Tag: "第 8 章", ch8Title: "1分トラブル解決 FAQ", ch8Sub: "困ったときのクイックチェック",
+      q1: "Q1：黒い音声ボタンを押しても波形カプセルが出ません。",
+      a1: "次の3点をご確認ください：① 右下トレイの「響」アイコンに<strong>赤い✕印</strong>がないか（ある場合はリモコンを軽く押して起こすか右クリック「再接続」）；②「音声 › 設定…」で緑の<strong>「準備完了」</strong>になっているか；③「ボタン」タブでマイクキーに音声キーが割り当てられているか。",
+      q2: "Q2：紫の波形は出たのに、離しても文字が入力されません。",
+      a2: "文字入力欄にカーソルがあるか確認してください（カーソルがない場合はテレビ字幕として表示されます）。特定アプリだけ入らない場合は音声設定で入力方式を<strong>「クリップボード貼付」</strong>に変更してください。",
+      q3: "Q3：広東語や台湾語の認識精度を上げたいです。",
+      a3: "言語に合わせてエンジンを選ぶのがコツです：<strong>Google Gemini</strong> は標準中国語・日本語・英語と翻訳に強く、<strong>広東語</strong>は <strong>Groq（whisper-large-v3-turbo）</strong>、<strong>台湾語</strong>はオフラインの <strong>Breeze-ASR-26</strong> がおすすめです！",
+      q4: "Q4：しばらく放置したあと、最初の1押しが反応しません。",
+      a4: "Bluetooth の省電力スリープによる正常な動作です。1回押して1秒ほど待つと再接続されます。スリープさせたくない場合は「デバイス」タブで省電力モードを<strong>「省電力なし」</strong>にしてください。",
+      q5: "Q5：右上の「✕」でウィンドウを閉じたらアプリが消えました。",
+      a5: "ウィンドウを閉じても裏で動き続け、Windows 右下のタスクトレイ（「⌃」内に隠れている場合あり）に常駐します。「響」アイコンをクリックすれば再表示、完全終了は右クリックから行えます。",
+      q6: "Q6：別のPCにボタン設定をそのまま移せますか？",
+      a6: "「ボタン」タブ左下の<strong>「インポート／エクスポート」</strong>で1つのファイルに保存できます。プライバシー保護のため APIキーと Bluetooth アドレスは含まれないので、新しいPCでAPIキーだけ再入力してください。",
+      footLine: "<strong>HiBiKi AI（響 / Hibiki-Remote v0.1.4）</strong> · Google TV リモコン G9N9N 図解ユーザーマニュアル",
+      footRepo: "GitHub プロジェクト", footRel: "最新版をダウンロード", footHome: "詳細技術マニュアル",
+      mcards: {
+        up_1:"↑", left_1:"←", down_1:"↓", back_1:"Del", home_1:"デスクトップ", youtube_1:"選択モード", power_1:"Esc",
+        ok_1:"Enter", right_1:"→", vol_up_1:"Vol +", vol_down_1:"Vol −", mic_1:"クラウドAI音声", mic_2:"音声モード中は一時停止",
+        mute_1:"直前を修正", netflix_1:"言語切替", netflix_2:"字幕オン/オフ", input_1:"マクロ・署名"
+      },
+      mcardTips: {
+        up:"十字キー上（↑）：スクロールやカーソル移動。「選択モード」中は上方向へ範囲選択！",
+        left:"十字キー左（←）：左へ移動。長押しでスムーズに連射します。",
+        down:"十字キー下（↓）：下スクロールやメニュー移動。",
+        back:"戻るボタン：Backspace / Del として文字削除。音声入力後の微修正に大活躍。",
+        home:"ホームボタン：ワンタッチで「デスクトップ表示」。",
+        youtube:"YouTube ボタン例：「文字選択モード（Shiftロック）」にすれば片手で範囲選択できます！",
+        power:"電源ボタン：初期値は「Esc」（キャンセル・閉じる）。PCの電源は切れないのでご安心ください。",
+        ok:"中央 OK ボタン：初期値は「Enter」。話した直後に送信や改行ができます。",
+        right:"十字キー右（→）：右へ移動、動画アプリでは早送り設定も便利。",
+        vol_up:"右側面・音量＋：PCの音量を上げます（長押し連続調整）。",
+        vol_down:"右側面・音量−：PCの音量を下げます。",
+        mic:"黒い音声ボタン（主役）：押したまま話すだけ！誤動作防止のため2回押し・長押しは自動停止します。",
+        mute:"ミュートボタン例：初期値はミュート。「直前を修正」に変えるのも大人気！",
+        netflix:"Netflix ボタン例：単押しで「出力言語切替」、2回押しで「字幕オン/オフ」と1つで2役！",
+        input:"入力切替ボタン例：「キーボードマクロ」を割り当てて定型文や連続ショートカットを一発実行！"
+      },
+      engines: {
+        gemini: { pill:"準備完了", pillCls:"pill ok hl-ring-green", key:"AIzaSy••••••••••••••••••••••••", model:"（推奨）gemini-3.5-transcribe  ▾", dialect:"<strong>言語ヒント：</strong>Google モデルは日本語・英語・標準中国語と翻訳が非常に優秀です。広東語は Groq、台湾語はオフラインモデルをおすすめします。", btn:"+ クラウド音声キーを作成", localPill:"未導入", localCls:"pill" },
+        groq: { pill:"準備完了", pillCls:"pill ok hl-ring-green", key:"gsk_••••••••••••••••••••••••••", model:"（推奨）whisper-large-v3-turbo  ▾", dialect:"<strong>言語ヒント：</strong>Groq Whisper は応答が非常に速く、多言語や<strong>広東語</strong>にも強いエンジンです。", btn:"+ クラウド音声キーを作成", localPill:"未導入", localCls:"pill" },
+        openai: { pill:"未設定", pillCls:"pill", key:"OpenAI APIキーを入力（sk-...）", model:"（推奨）gpt-4o-mini-transcribe  ▾", dialect:"<strong>言語ヒント：</strong>APIキーはプロバイダー別に独立管理されるため、未入力時は正直に「未設定」と表示されます。", btn:"+ クラウド音声キーを作成", localPill:"未導入", localCls:"pill" },
+        local: { pill:"オフライン・キー不要", pillCls:"pill acc", key:"（オフライン動作のためクラウドAPIキー不要）", model:"ローカルモデル：MediaTek Breeze-ASR-26", dialect:"<strong>言語ヒント：</strong>上の「ワンクリック導入」で GitHub から約1.56GBのモデルを取得すれば、ネットなしで動作します。", btn:"+ オフライン音声キーを作成", localPill:"準備完了", localCls:"pill ok hl-ring-green" }
+      },
+      keys: {
+        mic:{ name:"黒い音声ボタン（Assistant）", def:"長押しで音声入力", desc:"一番の主役ボタン！<strong>押したまま話して、離すとカーソル位置へ自動入力</strong>されます。マイク穴は下部の電源と入力切替の真ん中にあります。" },
+        ok:{ name:"中央 OK ボタン", def:"Enter 送信 / 改行", desc:"話したあとにポンと押してメッセージ送信や改行、メニュー決定ができます。" },
+        up:{ name:"十字キー・上（↑）", def:"カーソル上 / スクロール", desc:"ページスクロールやカーソル移動。文字選択モード中は上方向へ範囲選択します。" },
+        down:{ name:"十字キー・下（↓）", def:"カーソル下 / スクロール", desc:"下方向へのスクロールやリスト移動。長押しで連続移動します。" },
+        left:{ name:"十字キー・左（←）", def:"カーソル左", desc:"文字カーソルを左へ移動。文字選択モードと組み合わせると修正が快適です。" },
+        right:{ name:"十字キー・右（→）", def:"カーソル右", desc:"文字カーソルを右へ移動。動画再生時の早送りにも設定できます。" },
+        back:{ name:"戻るボタン（←）", def:"文字削除 / ペアリング", desc:"初期値は Backspace（文字削除）。<strong>ホームボタンと同時に3秒長押し</strong>でペアリング待機に入ります。" },
+        home:{ name:"ホームボタン（⌂）", def:"デスクトップ表示 / ペアリング", desc:"全ウィンドウを最小化してデスクトップ表示。<strong>戻るボタンと同時に3秒長押し</strong>でペアリング。" },
+        mute:{ name:"ミュートボタン（🔇）", def:"消音 / 「直前を修正」推奨", desc:"初期値はPCミュート。<strong>「直前の文を音声修正」</strong>に割り当てると驚くほど便利です！" },
+        vol_up:{ name:"右側面・音量 ＋", def:"PC音量アップ", desc:"リモコン右側面の上半分。単押し・長押しで Windows 音量を調整できます。" },
+        vol_down:{ name:"右側面・音量 −", def:"PC音量ダウン", desc:"リモコン右側面の下半分。片手で音量をサッと下げられます。" },
+        youtube:{ name:"YouTube ボタン", def:"自由枠（選択モード推奨）", desc:"初期状態は未設定。<strong>「文字選択モード」</strong>やブラウザ起動にぴったりです。" },
+        netflix:{ name:"Netflix ボタン", def:"自由枠（言語切替 / 字幕）", desc:"単押しに<strong>「出力言語切替」</strong>、2回押しに<strong>「字幕オン/オフ」</strong>の組み合わせが人気です！" },
+        power:{ name:"電源ボタン（⏻）", def:"Esc キー", desc:"初期値は <strong>Esc</strong>（閉じる・キャンセル）。PCの電源は切れないので安心して使えます。" },
+        input:{ name:"入力切替ボタン（⎆）", def:"自由枠（マクロ推奨）", desc:"定型文入力や複数キー連続実行を行う<strong>キーボードマクロ</strong>の割り当てに最適です。" }
+      }
+    }
+  };
+
+  // 15 顆按鍵的實測歸一化座標（1:1 來自 CHROMECAST_HOTSPOTS）
+  const REMOTE_COORDS = [
+    { id:"mic", x:0.7318, y:0.3590 }, { id:"ok", x:0.4879, y:0.1573 }, { id:"up", x:0.4879, y:0.0617 },
+    { id:"down", x:0.4879, y:0.2530 }, { id:"left", x:0.1832, y:0.1573 }, { id:"right", x:0.7925, y:0.1573 },
+    { id:"back", x:0.2499, y:0.3582 }, { id:"home", x:0.2478, y:0.4859 }, { id:"mute", x:0.7288, y:0.4866 },
+    { id:"vol_up", x:0.9800, y:0.2360 }, { id:"vol_down", x:0.9800, y:0.3216 }, { id:"youtube", x:0.2486, y:0.6131 },
+    { id:"netflix", x:0.7253, y:0.6131 }, { id:"power", x:0.2468, y:0.7334 }, { id:"input", x:0.7277, y:0.7341 }
+  ];
+
+  const G9N9N_ANCHORS = {
+    up:[0.48786,0.06168], left:[0.18322,0.15731], ok:[0.48786,0.15731], right:[0.79249,0.15731],
+    down:[0.48786,0.25295], vol_up:[0.98000,0.23600], vol_down:[0.98000,0.32160], back:[0.17550,0.37041],
+    mic:[0.80022,0.37041], home:[0.17550,0.49827], mute:[0.80022,0.49827], youtube:[0.17550,0.62474],
+    netflix:[0.80022,0.62474], power:[0.20431,0.74134], input:[0.77141,0.74134]
+  };
+
+  let currentLang = "zh-TW";
+  let activeExplorerKey = "mic";
+  let activeEngine = "gemini";
+  let activeManualBtn = "mic";
+  let activePowerMode = "normal";
+  let tvSize = 32, tvPos = 15, tvBilingual = true;
+
+  function T() { return I18N[currentLang] || I18N["zh-TW"]; }
+
+  function updateThemeBtnLabel() {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    document.getElementById("themeBtn").textContent = isDark ? T().tbThemeLight : T().tbThemeDark;
+  }
+
+  function toggleTheme() {
+    const html = document.documentElement;
+    html.setAttribute("data-theme", html.getAttribute("data-theme") === "dark" ? "light" : "dark");
+    updateThemeBtnLabel();
+  }
+
+  function setLang(lang) {
+    if (!I18N[lang]) lang = "zh-TW";
+    currentLang = lang;
+    const d = I18N[lang];
+    document.documentElement.lang = d.htmlLang;
+    document.documentElement.setAttribute("data-lang", lang);
+    document.title = d.pageTitle;
+    try { localStorage.setItem("hibiki_manual_lang", lang); } catch(e) {}
+
+    document.querySelectorAll("[data-lang-btn]").forEach(b => {
+      b.classList.toggle("active", b.getAttribute("data-lang-btn") === lang);
+    });
+    document.querySelectorAll("[data-i18n]").forEach(el => {
+      const k = el.getAttribute("data-i18n");
+      if (d[k] !== undefined) el.textContent = d[k];
+    });
+    document.querySelectorAll("[data-i18n-html]").forEach(el => {
+      const k = el.getAttribute("data-i18n-html");
+      if (d[k] !== undefined) el.innerHTML = d[k];
+    });
+    document.querySelectorAll("[data-mcard]").forEach(el => {
+      const k = el.getAttribute("data-mcard");
+      if (d.mcards[k] !== undefined) el.textContent = d.mcards[k];
+    });
+
+    document.getElementById("svgPair1").textContent = d.svgPair1;
+    document.getElementById("svgPair2").textContent = d.svgPair2;
+    document.getElementById("svgLed").textContent = d.svgLed;
+    document.getElementById("tvOrig").textContent = d.tvOrigSample;
+    document.getElementById("tvOut").textContent = d.tvOutSample;
+    document.getElementById("trayErrTooltip").innerHTML = d.trayErrTip;
+
+    updateThemeBtnLabel();
+    selectExplorerKey(activeExplorerKey);
+    pickEngine(activeEngine);
+    updateManualTip();
+    updateTvPreview(tvSize, tvPos);
+    updatePowerTooltip();
+    setTimeout(redrawAll, 40);
+  }
+
+  // CH 1
+  function renderExplorerChips() {
+    const box = document.getElementById("explorerChips");
+    if (!box) return;
+    const keys = T().keys;
+    box.innerHTML = REMOTE_COORDS.map(c => {
+      const k = keys[c.id];
+      return `<button class="key-chip ${c.id === activeExplorerKey ? "active" : ""}" onclick="selectExplorerKey('${c.id}')">` +
+             `<span class="k-name">${k.name}</span><span class="k-def">${k.def}</span></button>`;
+    }).join("");
+  }
+
+  function placeExplorerDots() {
+    const stage = document.getElementById("explorerStage");
+    const img = document.getElementById("explorerImg");
+    const layer = document.getElementById("explorerHotspots");
+    if (!stage || !img || !layer) return;
+    const sb = stage.getBoundingClientRect();
+    const ib = img.getBoundingClientRect();
+    if (!ib.width) return;
+    const keys = T().keys;
+    layer.innerHTML = REMOTE_COORDS.map((c, idx) => {
+      const left = ib.left - sb.left + ib.width * c.x;
+      const top = ib.top - sb.top + ib.height * c.y;
+      const act = c.id === activeExplorerKey ? "active" : "";
+      return `<button class="hs-dot ${act}" style="left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;" title="${keys[c.id].name}" onclick="selectExplorerKey('${c.id}')">${idx + 1}</button>`;
+    }).join("");
+  }
+
+  function selectExplorerKey(id) {
+    activeExplorerKey = id;
+    const k = T().keys[id];
+    if (k) {
+      document.getElementById("edName").textContent = k.name;
+      document.getElementById("edDefault").textContent = T().edPrefix + k.def;
+      document.getElementById("edDesc").innerHTML = k.desc;
+    }
+    renderExplorerChips();
+    placeExplorerDots();
+  }
+
+  // CH 3
+  function pickEngine(type, cardEl) {
+    activeEngine = type;
+    if (cardEl) {
+      document.querySelectorAll(".eng-card").forEach(c => c.classList.remove("active"));
+      cardEl.classList.add("active");
+    } else {
+      const idxMap = { gemini: 0, groq: 1, local: 2 };
+      if (type in idxMap) {
+        document.querySelectorAll(".eng-card").forEach((c, i) => c.classList.toggle("active", i === idxMap[type]));
+      }
+    }
+    const chipNames = ["gemini", "groq", "openai"];
+    document.querySelectorAll("#modalProviderChips .m-chip").forEach((b, i) => {
+      b.classList.toggle("active", chipNames[i] === type);
+    });
+    const d = T().engines[type];
+    const cp = document.getElementById("cloudReadyPill");
+    cp.textContent = d.pill;
+    cp.className = d.pillCls;
+    document.getElementById("cloudKeyField").textContent = d.key;
+    document.getElementById("cloudModelField").textContent = d.model;
+    document.getElementById("engineDialectNote").innerHTML = d.dialect;
+    document.getElementById("createVoiceBtn").textContent = d.btn;
+    const lp = document.getElementById("localPill");
+    lp.textContent = d.localPill;
+    lp.className = d.localCls;
+  }
+
+  // CH 5
+  function drawManualWires() {
+    const wrap = document.getElementById("manualBoardWrap");
+    const svg = document.getElementById("manualWireSvg");
+    const img = document.getElementById("manualRemoteImg");
+    if (!wrap || !svg || !img) return;
+    const wb = wrap.getBoundingClientRect();
+    const ib = img.getBoundingClientRect();
+    if (!wb.width || !ib.width) return;
+
+    svg.setAttribute("viewBox", `0 0 ${wb.width} ${wb.height}`);
+    const normal = [], active = [];
+    wrap.querySelectorAll(".m-card[data-btn]").forEach(card => {
+      const a = G9N9N_ANCHORS[card.dataset.btn];
+      if (!a) return;
+      const side = card.dataset.side;
+      const cb = card.getBoundingClientRect();
+      const x1 = side === "left" ? (cb.right - wb.left) : (cb.left - wb.left);
+      const y1 = cb.top - wb.top + cb.height / 2;
+      const x2 = ib.left - wb.left + ib.width * a[0];
+      const y2 = ib.top - wb.top + ib.height * a[1];
+      const bend = Math.max(22, Math.abs(x2 - x1) * 0.48);
+      const cx1 = side === "left" ? x1 + bend : x1 - bend;
+      const cx2 = side === "left" ? x2 - bend * 0.55 : x2 + bend * 0.55;
+      const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${cx1.toFixed(1)} ${y1.toFixed(1)}, ${cx2.toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      if (card.classList.contains("selected")) {
+        active.push(
+          `<path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>` +
+          `<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="6" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>` +
+          `<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="2.2" fill="var(--accent)"/>`
+        );
+      } else {
+        normal.push(
+          `<path d="${d}" fill="none" stroke="var(--wire)" stroke-width="1.15" stroke-linecap="round"/>` +
+          `<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="2.6" fill="var(--panel)" stroke="var(--wire)" stroke-width="1.2"/>`
+        );
+      }
+    });
+    svg.innerHTML = normal.join("") + active.join("");
+  }
+
+  function updateManualTip() {
+    document.getElementById("manualCardTip").textContent = "💡 " + (T().mcardTips[activeManualBtn] || "");
+  }
+
+  function selectManualCard(card) {
+    document.querySelectorAll("#manualBoardWrap .m-card").forEach(c => c.classList.remove("selected"));
+    card.classList.add("selected");
+    activeManualBtn = card.dataset.btn;
+    updateManualTip();
+    drawManualWires();
+  }
+
+  // CH 6
+  function updateTvPreview(size, pos) {
+    if (size !== null) tvSize = Number(size);
+    if (pos !== null) tvPos = Number(pos);
+    document.getElementById("tvOut").style.fontSize = tvSize + "px";
+    document.getElementById("tvCaptionBox").style.bottom = tvPos + "%";
+    document.getElementById("szVal").textContent = tvSize + " px";
+    document.getElementById("posVal").textContent = tvPos + "%";
+    document.getElementById("tvMeta").textContent = T().tvMetaFmt(tvSize, tvPos);
+    document.getElementById("tvOrig").style.display = tvBilingual ? "block" : "none";
+    document.getElementById("bilingualBtn").textContent = tvBilingual ? T().tvOn : T().tvOff;
+  }
+  function toggleTvBilingual() {
+    tvBilingual = !tvBilingual;
+    updateTvPreview(tvSize, tvPos);
+  }
+
+  // CH 7
+  function updatePowerTooltip() {
+    const pName = T().pwrNames[activePowerMode] || T().pwrNames.normal;
+    document.getElementById("trayOkTooltip").innerHTML = T().trayOkTip(pName);
+  }
+  function pickPowerCard(card, mode) {
+    activePowerMode = mode;
+    document.querySelectorAll(".pwr-card").forEach(c => c.classList.remove("active"));
+    card.classList.add("active");
+    updatePowerTooltip();
+  }
+
+  // TOC Scroll Spy
+  function setupTocSpy() {
+    const links = Array.from(document.querySelectorAll(".toc-link"));
+    const sections = links.map(l => document.querySelector(l.getAttribute("href"))).filter(Boolean);
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          links.forEach(l => l.classList.toggle("active", l.getAttribute("href") === "#" + entry.target.id));
+        }
+      });
+    }, { rootMargin: "-20% 0px -65% 0px" });
+    sections.forEach(s => observer.observe(s));
+  }
+
+  function redrawAll() {
+    placeExplorerDots();
+    drawManualWires();
+  }
+
+  // 啟動語言偵測（URL ?lang= > localStorage > 預設繁中）
+  (function init() {
+    const params = new URLSearchParams(location.search);
+    const urlLang = params.get("lang");
+    let saved = null;
+    try { saved = localStorage.getItem("hibiki_manual_lang"); } catch(e) {}
+    const initial = (urlLang && I18N[urlLang]) ? urlLang : ((saved && I18N[saved]) ? saved : "zh-TW");
+    setLang(initial);
+    setupTocSpy();
+    window.addEventListener("load", redrawAll);
+    window.addEventListener("resize", redrawAll);
+    setTimeout(redrawAll, 150);
+  })();
+</script>
+</body>
+</html>
