@@ -17,10 +17,17 @@ alpha 才正确（GDI 只写 RGB、不动 alpha）。
 from __future__ import annotations
 
 import ctypes
+import math
 import sys
 import threading
+import time
 from ctypes import wintypes
 from typing import Optional, Tuple
+
+try:
+    import numpy as _np
+except Exception:  # noqa: BLE001 - optional fallback
+    _np = None
 
 WM_APP = 0x8000
 WM_TOAST_SHOW = WM_APP + 1
@@ -29,6 +36,7 @@ WM_TOAST_HIDE = WM_APP + 2
 WM_LEVEL_SHOW = WM_APP + 3
 WM_LEVEL_UPDATE = WM_APP + 4
 WM_LEVEL_HIDE = WM_APP + 5
+WM_SUBTITLE_MOVED = WM_APP + 6
 WM_TIMER = 0x0113
 WM_QUIT = 0x0012
 PM_NOREMOVE = 0x0000
@@ -72,10 +80,14 @@ TIMER_ID = 1
 # 提示氣泡可見期間的中途重申置頂定時器：輸入法候選視窗也是 TOPMOST，
 # 只有不斷把提示氣泡重新壓到 TOPMOST 組最前面，它才不會被候選提示氣泡蓋住。
 TIMER_RAISE_ID = 2
+# 角落圓形倒數讀秒定時器：錄音期間平滑縮短逆時針進度弧並更新中央秒數。
+TIMER_COUNTDOWN_ID = 3
 # wintypes 裡沒有 UINT_PTR，SetTimer/KillTimer 的定時器 id 按指針寬度傳。
 UINT_PTR = ctypes.c_size_t
 _TOAST_DURATION_MS = 1400
 _TOAST_RAISE_INTERVAL_MS = 120
+_COUNTDOWN_TICK_MS = 60
+FW_BOLD = 700
 # 音量膠囊在 96dpi 下的寬度（高度跟模式提示氣泡一致），比模式提示氣泡窄一些。
 _LEVEL_CAPSULE_WIDTH = 88
 # 波形柱子的數量：每根柱子對應一小段錄音，看起來像一段波形。
@@ -143,6 +155,109 @@ _WNDPROC = ctypes.WINFUNCTYPE(
 # 這裡用一個模組級共享 trampoline，把消息轉發給目前實例。
 _active_target = None
 _shared_proc = None
+_active_toast_hwnd = 0
+_active_countdown_hwnd = 0
+
+
+def lowest_active_overlay_hwnd() -> int:
+    """回傳目前可見的氣泡（或倒數圓環）視窗句柄，供字幕層原子插入在其正下方以消除閃爍。"""
+
+    if sys.platform != "win32":
+        return 0
+    hwnds = (_active_toast_hwnd, _active_countdown_hwnd)
+    if not any(hwnds):
+        return 0
+    try:
+        user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+        user32.IsWindowVisible.argtypes = (wintypes.HWND,)
+        user32.IsWindowVisible.restype = wintypes.BOOL
+        for handle in hwnds:
+            if handle and user32.IsWindowVisible(handle):
+                return int(handle)
+    except Exception:  # noqa: BLE001 - best effort z-order guard
+        pass
+    return 0
+
+
+def notify_subtitle_rect_changed() -> None:
+    """字幕出現、更新或隱藏時通知氣泡重新計算位置以自動避開字幕區域。"""
+
+    if sys.platform != "win32":
+        return
+    target = _active_target
+    if target is None:
+        return
+    try:
+        with target._lock:
+            thread_id = target._thread_id
+            active = target._level_visible or target._toast_visible
+        if thread_id and active:
+            VoiceModeToast._post_message(thread_id, WM_SUBTITLE_MOVED)
+    except Exception:  # noqa: BLE001 - best effort reposition
+        pass
+
+
+def _dodge_subtitle_y(
+    x: int, y: int, width: int, height: int, work, scale: float
+) -> int:
+    """若氣泡位置與目前可見的電視字幕重疊，自動上移至字幕正上方（空間不足則下移至正下方）。"""
+
+    try:
+        from . import subtitle_overlay_windows
+
+        sub_rect = subtitle_overlay_windows.get_active_subtitle_rect()
+    except Exception:
+        sub_rect = None
+    if sub_rect is None:
+        return y
+    sx1, sy1, sx2, sy2 = sub_rect
+    gap = max(10, int(round(12 * scale)))
+    # 檢查水平與垂直方向是否與字幕區重疊（含緩衝間距）。
+    if x < sx2 + gap and (x + width) > sx1 - gap and y < sy2 + gap and (y + height) > sy1 - gap:
+        above_y = sy1 - height - gap
+        if above_y >= int(work.top) + 8:
+            return above_y
+        below_y = sy2 + gap
+        max_y = int(work.bottom) - height - 6
+        return min(below_y, max_y) if max_y >= int(work.top) + 8 else max(int(work.top) + 8, above_y)
+    return y
+
+
+def raise_active_overlays() -> None:
+    """把目前可見的語音氣泡與角落倒數圓環重新壓回所有 TOPMOST 視窗（含字幕）之上。"""
+
+    if sys.platform != "win32":
+        return
+    hwnds = (_active_toast_hwnd, _active_countdown_hwnd)
+    if not any(hwnds):
+        return
+    try:
+        user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+        user32.IsWindowVisible.argtypes = (wintypes.HWND,)
+        user32.IsWindowVisible.restype = wintypes.BOOL
+        user32.SetWindowPos.argtypes = (
+            wintypes.HWND,
+            wintypes.HWND,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            wintypes.UINT,
+        )
+        user32.SetWindowPos.restype = wintypes.BOOL
+        for handle in hwnds:
+            if handle and user32.IsWindowVisible(handle):
+                user32.SetWindowPos(
+                    handle,
+                    HWND_TOPMOST,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                )
+    except Exception:  # noqa: BLE001 - best effort z-order guard
+        pass
 
 
 def _dispatch_window_proc(hwnd, message, wparam, lparam):  # noqa: ANN001 - ctypes
@@ -246,10 +361,20 @@ class VoiceModeToast:
         self._thread_id = 0
         self._ready_event = threading.Event()
         self._pending: Optional[Tuple[str, dict, int, int]] = None
-        # 音量膠囊的狀態：樣式（調色板 + 上移像素）、每根柱子的音量、是否可見。
-        self._level_style: Optional[Tuple[dict, int]] = None
+        # 音量膠囊的狀態：樣式（調色板 + 上移像素 + 標籤）、每根柱子的音量、是否可見。
+        self._level_style: Optional[Tuple[dict, int, str]] = None
         self._level_values: Tuple[float, ...] = ()
         self._level_visible = False
+        self._toast_visible = False
+        self._last_toast_args: Optional[Tuple[str, dict, int]] = None
+        # 角落圓形倒數計時器狀態（與錄音膠囊同步顯示與隱藏）。
+        self._countdown_total: float = 0.0
+        self._countdown_started_at: float = 0.0
+        self._countdown_palette: Optional[dict] = None
+        self._countdown_is_light: bool = False
+        self._countdown_visible = False
+        self._hwnd = None
+        self._countdown_hwnd = None
         self._stopped = False
         self._failed = False
 
@@ -345,24 +470,33 @@ class VoiceModeToast:
             pass
 
     def show_level(
-        self, theme: str = "dark", offset: int = 0, label: str = ""
+        self,
+        theme: str = "dark",
+        offset: int = 0,
+        label: str = "",
+        countdown_seconds: float = 0.0,
     ) -> bool:
         """開始錄音：在和模式提示氣泡相同的位置彈出音量膠囊（不帶自動隱藏）。
 
         ``offset`` 與模式提示氣泡共用同一份設定，位置完全對齊。``label`` 為選用的
-        簡短輸出語種徽章（如「繁中」「EN」「日本語」），顯示在波形左側。返回 False
-        表示膠囊沒能顯示（執行緒沒起來或已停），True 表示顯示消息已投遞。
+        簡短輸出語種徽章（如「繁中」「EN」「日本語」），顯示在波形左側。
+        ``countdown_seconds`` > 0 時，同時於螢幕角落顯示半徑等於氣泡高度（直徑兩倍）的
+        逆時針讀秒圓環。返回 False 表示膠囊沒能顯示，True 表示顯示消息已投遞。
         """
 
         if sys.platform != "win32":
             return False
-        palette = _TOAST_THEMES.get(
-            str(theme or "dark").strip().lower(), _TOAST_THEMES["dark"]
-        )
+        theme_key = str(theme or "dark").strip().lower()
+        palette = _TOAST_THEMES.get(theme_key, _TOAST_THEMES["dark"])
+        is_light = theme_key == "light"
         try:
             offset_px = max(0, int(offset))
         except (TypeError, ValueError):
             offset_px = 0
+        try:
+            total_seconds = max(0.0, float(countdown_seconds))
+        except (TypeError, ValueError):
+            total_seconds = 0.0
         badge_text = str(label or "").strip()
         with self._lock:
             if self._stopped or self._failed:
@@ -372,6 +506,11 @@ class VoiceModeToast:
             self._level_style = (palette, offset_px, badge_text)
             self._level_values = tuple(0.0 for _ in range(_LEVEL_BAR_COUNT))
             self._level_visible = True
+            self._countdown_total = total_seconds
+            self._countdown_started_at = time.monotonic() if total_seconds > 0.0 else 0.0
+            self._countdown_palette = palette
+            self._countdown_is_light = is_light
+            self._countdown_visible = total_seconds > 0.0
             thread_id = self._thread_id
         return self._post_message(thread_id, WM_LEVEL_SHOW)
 
@@ -399,15 +538,18 @@ class VoiceModeToast:
         self._post_message(thread_id, WM_LEVEL_UPDATE)
 
     def hide_level(self) -> None:
-        """松手：立刻收掉电平胶囊。"""
+        """松手：立刻收掉电平胶囊與角落倒數圓環。"""
 
         if sys.platform != "win32":
             return
         with self._lock:
-            if not self._level_visible:
+            if not self._level_visible and not self._countdown_visible:
                 return
             self._level_visible = False
             self._level_values = ()
+            self._countdown_visible = False
+            self._countdown_total = 0.0
+            self._countdown_started_at = 0.0
             thread_id = self._thread_id
         self._post_message(thread_id, WM_LEVEL_HIDE)
 
@@ -489,8 +631,9 @@ class VoiceModeToast:
             pass
 
     def _run(self) -> None:
-        global _active_target
+        global _active_target, _active_toast_hwnd, _active_countdown_hwnd
         hwnd = None
+        countdown_hwnd = None
         try:
             user32, _gdi32, kernel32 = self._bind_win32()
             proc = _window_proc()
@@ -504,12 +647,15 @@ class VoiceModeToast:
             # 類可能已經被同處理程式的其它實例註冊過，這時繼續建視窗即可；
             # 消息由共享 trampoline 轉發到目前實例。
             _active_target = self
-            hwnd = user32.CreateWindowExW(
+            ex_style = (
                 WS_EX_LAYERED
                 | WS_EX_TOOLWINDOW
                 | WS_EX_TOPMOST
                 | WS_EX_TRANSPARENT
-                | WS_EX_NOACTIVATE,
+                | WS_EX_NOACTIVATE
+            )
+            hwnd = user32.CreateWindowExW(
+                ex_style,
                 _TOAST_CLASS_NAME,
                 "MoteDeck voice mode",
                 WS_POPUP,
@@ -527,6 +673,24 @@ class VoiceModeToast:
                 with self._lock:
                     self._failed = True
                 return
+            countdown_hwnd = user32.CreateWindowExW(
+                ex_style,
+                _TOAST_CLASS_NAME,
+                "MoteDeck voice countdown",
+                WS_POPUP,
+                0,
+                0,
+                0,
+                0,
+                None,
+                None,
+                wnd_class.hInstance,
+                None,
+            )
+            self._hwnd = hwnd
+            self._countdown_hwnd = countdown_hwnd
+            _active_toast_hwnd = int(hwnd)
+            _active_countdown_hwnd = int(countdown_hwnd) if countdown_hwnd else 0
             # 先讓消息隊列存在，再公布執行緒號；否則 show() 投遞的消息會丟。
             probe = wintypes.MSG()
             user32.PeekMessageW(ctypes.byref(probe), None, 0, 0, PM_NOREMOVE)
@@ -534,9 +698,19 @@ class VoiceModeToast:
                 self._thread_id = int(kernel32.GetCurrentThreadId())
                 pending = self._pending
                 self._pending = None
+                initial_level = (
+                    (self._level_style, self._level_values)
+                    if self._level_visible and self._level_style is not None
+                    else None
+                )
             self._ready_event.set()
             if pending is not None:
-                self._draw(hwnd, pending[0], pending[1], pending[2])
+                self._draw(hwnd, pending[0], pending[1], pending[2], pending[3])
+            elif initial_level is not None:
+                style, values = initial_level
+                label = style[2] if len(style) > 2 else ""
+                self._draw_level(hwnd, style[0], style[1], values, label)
+                self._start_or_update_countdown(countdown_hwnd)
 
             message = wintypes.MSG()
             while True:
@@ -547,6 +721,9 @@ class VoiceModeToast:
                     with self._lock:
                         pending = self._pending
                         self._pending = None
+                        level_active = self._level_visible
+                    if not level_active:
+                        self._hide_countdown(countdown_hwnd)
                     if pending is not None:
                         self._draw(
                             hwnd, pending[0], pending[1], pending[2], pending[3]
@@ -554,6 +731,10 @@ class VoiceModeToast:
                     continue
                 if message.message == WM_TOAST_HIDE:
                     self._hide(hwnd)
+                    with self._lock:
+                        level_active = self._level_visible
+                    if not level_active:
+                        self._hide_countdown(countdown_hwnd)
                     continue
                 if message.message == WM_LEVEL_SHOW:
                     with self._lock:
@@ -562,6 +743,7 @@ class VoiceModeToast:
                     if style is not None:
                         label = style[2] if len(style) > 2 else ""
                         self._draw_level(hwnd, style[0], style[1], values, label)
+                    self._start_or_update_countdown(countdown_hwnd)
                     continue
                 if message.message == WM_LEVEL_UPDATE:
                     with self._lock:
@@ -573,9 +755,32 @@ class VoiceModeToast:
                     continue
                 if message.message == WM_LEVEL_HIDE:
                     self._hide(hwnd)
+                    self._hide_countdown(countdown_hwnd)
                     continue
-                if message.message == WM_TIMER and message.hWnd == hwnd:
-                    self._handle_timer(hwnd, message.wParam)
+                if message.message == WM_SUBTITLE_MOVED:
+                    with self._lock:
+                        level_vis = self._level_visible
+                        style = self._level_style
+                        values = self._level_values
+                        toast_vis = self._toast_visible
+                        toast_args = self._last_toast_args
+                    if level_vis and style is not None:
+                        label = style[2] if len(style) > 2 else ""
+                        self._draw_level(hwnd, style[0], style[1], values, label)
+                    elif toast_vis and toast_args is not None:
+                        self._draw(
+                            hwnd,
+                            toast_args[0],
+                            toast_args[1],
+                            toast_args[2],
+                            reset_timer=False,
+                        )
+                    continue
+                if message.message == WM_TIMER and (
+                    message.hWnd == hwnd
+                    or (countdown_hwnd and message.hWnd == countdown_hwnd)
+                ):
+                    self._handle_timer(message.hWnd, message.wParam)
                     continue
                 user32.TranslateMessage(ctypes.byref(message))
                 user32.DispatchMessageW(ctypes.byref(message))
@@ -587,6 +792,17 @@ class VoiceModeToast:
         finally:
             if _active_target is self:
                 _active_target = None
+            if hwnd and _active_toast_hwnd == int(hwnd):
+                _active_toast_hwnd = 0
+            if countdown_hwnd and _active_countdown_hwnd == int(countdown_hwnd):
+                _active_countdown_hwnd = 0
+            self._hwnd = None
+            self._countdown_hwnd = None
+            if countdown_hwnd:
+                try:
+                    ctypes.windll.user32.DestroyWindow(countdown_hwnd)  # type: ignore[attr-defined]
+                except Exception:  # noqa: BLE001 - shutdown must not raise
+                    pass
             if hwnd:
                 try:
                     ctypes.windll.user32.DestroyWindow(hwnd)  # type: ignore[attr-defined]
@@ -605,28 +821,106 @@ class VoiceModeToast:
         )
 
     def _handle_timer(self, hwnd, timer_id) -> None:  # noqa: ANN001 - ctypes
-        """重申置顶或收尾隐藏；两个定时器共用这条路径。"""
+        """重申置頂、倒數讀秒刷新或收尾隱藏。"""
 
-        if int(timer_id) == TIMER_RAISE_ID:
-            self._raise(hwnd)
+        tid = int(timer_id)
+        if tid == TIMER_RAISE_ID:
+            self._raise(self._hwnd or hwnd, show=False)
+            if self._countdown_hwnd:
+                raise_active_overlays()
             return
-        self._hide(hwnd)
+        if tid == TIMER_COUNTDOWN_ID:
+            self._tick_countdown(self._countdown_hwnd or hwnd)
+            return
+        self._hide(self._hwnd or hwnd)
+        with self._lock:
+            self._toast_visible = False
+            level_active = self._level_visible
+        if not level_active:
+            self._hide_countdown(self._countdown_hwnd)
 
-    @staticmethod
-    def _hide(hwnd) -> None:  # noqa: ANN001 - ctypes
-        """停掉两个定时器并隐藏窗口。"""
+    def _hide(self, hwnd) -> None:  # noqa: ANN001 - ctypes
+        """停掉兩個定時器並隱藏窗口。"""
 
+        with self._lock:
+            self._toast_visible = False
+        if not hwnd:
+            return
         user32 = ctypes.windll.user32  # type: ignore[attr-defined]
         user32.KillTimer(hwnd, TIMER_ID)
         user32.KillTimer(hwnd, TIMER_RAISE_ID)
         user32.ShowWindow(hwnd, SW_HIDE)
 
     @staticmethod
-    def _raise(hwnd) -> None:  # noqa: ANN001 - ctypes
-        """把气泡重新压到 TOPMOST 组最前面，避免被输入法候选窗口盖住。"""
+    def _hide_countdown(countdown_hwnd) -> None:  # noqa: ANN001 - ctypes
+        """停掉倒數計時定時器並隱藏角落倒數圓環。"""
 
+        if not countdown_hwnd:
+            return
         try:
             user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+            user32.KillTimer(countdown_hwnd, TIMER_COUNTDOWN_ID)
+            user32.ShowWindow(countdown_hwnd, SW_HIDE)
+        except Exception:  # noqa: BLE001 - cleanup is best effort
+            pass
+
+    def _start_or_update_countdown(self, countdown_hwnd) -> None:  # noqa: ANN001
+        if not countdown_hwnd:
+            return
+        with self._lock:
+            visible = self._countdown_visible
+            total = self._countdown_total
+        if not visible or total <= 0.0:
+            self._hide_countdown(countdown_hwnd)
+            return
+        self._tick_countdown(countdown_hwnd)
+        try:
+            user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+            user32.SetTimer(
+                countdown_hwnd, TIMER_COUNTDOWN_ID, _COUNTDOWN_TICK_MS, None
+            )
+        except Exception:  # noqa: BLE001 - countdown timer is best effort
+            pass
+
+    def _tick_countdown(self, countdown_hwnd) -> None:  # noqa: ANN001
+        if not countdown_hwnd:
+            return
+        with self._lock:
+            visible = self._countdown_visible
+            total = self._countdown_total
+            started_at = self._countdown_started_at
+            palette = self._countdown_palette or _TOAST_THEMES["dark"]
+            is_light = self._countdown_is_light
+        if not visible or total <= 0.0:
+            self._hide_countdown(countdown_hwnd)
+            return
+        elapsed = max(0.0, time.monotonic() - started_at)
+        remaining = max(0.0, total - elapsed)
+        self._draw_countdown(
+            countdown_hwnd,
+            palette,
+            is_light=is_light,
+            remaining=remaining,
+            total=total,
+        )
+        if remaining <= 0.0:
+            try:
+                user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+                user32.KillTimer(countdown_hwnd, TIMER_COUNTDOWN_ID)
+            except Exception:  # noqa: BLE001 - best effort
+                pass
+
+    @staticmethod
+    def _raise(hwnd, *, show: bool = False) -> None:  # noqa: ANN001 - ctypes
+        """把氣泡壓到 TOPMOST 組最前面（已可見時不重複送 SWP_SHOWWINDOW 以避免閃爍）。"""
+
+        if not hwnd:
+            return
+        try:
+            user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+            flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
+            if show and not user32.IsWindowVisible(hwnd):
+                flags |= SWP_SHOWWINDOW
             user32.SetWindowPos(
                 hwnd,
                 HWND_TOPMOST,
@@ -634,7 +928,7 @@ class VoiceModeToast:
                 0,
                 0,
                 0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                flags,
             )
         except Exception:  # noqa: BLE001 - raising is best effort
             pass
@@ -673,6 +967,8 @@ class VoiceModeToast:
         user32.CreateWindowExW.restype = wintypes.HWND
         user32.DestroyWindow.argtypes = (wintypes.HWND,)
         user32.DestroyWindow.restype = wintypes.BOOL
+        user32.IsWindowVisible.argtypes = (wintypes.HWND,)
+        user32.IsWindowVisible.restype = wintypes.BOOL
         user32.ShowWindow.argtypes = (wintypes.HWND, ctypes.c_int)
         user32.ShowWindow.restype = wintypes.BOOL
         user32.GetMessageW.argtypes = (
@@ -829,6 +1125,8 @@ class VoiceModeToast:
         palette: dict,
         offset: int = 0,
         duration_ms: Optional[int] = None,
+        *,
+        reset_timer: bool = True,
     ) -> None:
         user32, gdi32, _ = self._bind_win32()
         monitor, info = self._monitor_for_cursor(user32)
@@ -900,10 +1198,16 @@ class VoiceModeToast:
             width = min(width, max(1, work_width - int(80 * scale)))
             width = max(width, text_width + 2 * border_px + 2)
             height = font_px + 2 * pad_y
-            position = wintypes.POINT(
-                int(work.left) + (work_width - width) // 2,
+            pos_x = int(work.left) + (work_width - width) // 2
+            pos_y = _dodge_subtitle_y(
+                pos_x,
                 int(work.bottom) - height - bottom_margin,
+                width,
+                height,
+                work,
+                scale,
             )
+            position = wintypes.POINT(pos_x, pos_y)
 
             mask_dc = gdi32.CreateCompatibleDC(monitor_dc)
             mask_bitmap, mask_bits = self._create_dib(gdi32, mask_dc, width, height)
@@ -965,15 +1269,19 @@ class VoiceModeToast:
             ):
                 self._warn("voice mode toast UpdateLayeredWindow failed")
                 return
-            self._raise(hwnd)
+            self._raise(hwnd, show=True)
+            with self._lock:
+                self._toast_visible = True
+                self._last_toast_args = (text, palette, offset)
             # 提示氣泡可見期間持續重申置頂（防止被輸入法候選提示氣泡蓋住），到點再隱藏。
             user32.SetTimer(hwnd, TIMER_RAISE_ID, _TOAST_RAISE_INTERVAL_MS, None)
-            resolved_duration = (
-                self._duration_ms
-                if duration_ms is None
-                else max(200, int(duration_ms))
-            )
-            user32.SetTimer(hwnd, TIMER_ID, resolved_duration, None)
+            if reset_timer:
+                resolved_duration = (
+                    self._duration_ms
+                    if duration_ms is None
+                    else max(200, int(duration_ms))
+                )
+                user32.SetTimer(hwnd, TIMER_ID, resolved_duration, None)
         finally:
             if destination_dc:
                 try:
@@ -1101,10 +1409,16 @@ class VoiceModeToast:
             else:
                 width = base_width
             width = min(width, max(1, work_width - int(80 * scale)))
-            position = wintypes.POINT(
-                int(work.left) + (work_width - width) // 2,
+            pos_x = int(work.left) + (work_width - width) // 2
+            pos_y = _dodge_subtitle_y(
+                pos_x,
                 int(work.bottom) - height - bottom_margin,
+                width,
+                height,
+                work,
+                scale,
             )
+            position = wintypes.POINT(pos_x, pos_y)
 
             mask_bytes = None
             mask_offset = 0
@@ -1194,7 +1508,7 @@ class VoiceModeToast:
             ):
                 self._warn("voice level capsule UpdateLayeredWindow failed")
                 return
-            self._raise(hwnd)
+            self._raise(hwnd, show=True)
             # 膠囊常駐到放開為止：只重申置頂，不排自動隱藏。
             user32.SetTimer(hwnd, TIMER_RAISE_ID, _TOAST_RAISE_INTERVAL_MS, None)
             user32.KillTimer(hwnd, TIMER_ID)
@@ -1431,3 +1745,431 @@ class VoiceModeToast:
                     _clamp(premultiplied * 255.0 + 0.5, 0.0, 255.0)
                 )
         return pixels
+
+    def _draw_countdown(
+        self,
+        countdown_hwnd,
+        palette: dict,
+        *,
+        is_light: bool,
+        remaining: float,
+        total: float,
+    ) -> None:
+        """在滑鼠所在螢幕右下角繪製圓形倒數讀秒計時器（半徑等於氣泡高度、直徑兩倍）。"""
+
+        user32, gdi32, _ = self._bind_win32()
+        _monitor, info = self._monitor_for_cursor(user32)
+        if info is None:
+            return
+        work = info.rcWork
+
+        monitor_dc = None
+        if info.szDevice:
+            monitor_dc = gdi32.CreateDCW(info.szDevice, None, None, None)
+        owns_screen_dc = False
+        if not monitor_dc:
+            monitor_dc = user32.GetDC(None)
+            owns_screen_dc = True
+        if not monitor_dc:
+            return
+
+        font = None
+        mem_dc = None
+        mask_dc = None
+        bitmap = None
+        mask_bitmap = None
+        previous_bitmap = None
+        destination_dc = None
+        try:
+            try:
+                dpi = int(gdi32.GetDeviceCaps(monitor_dc, LOGPIXELSY)) or 96
+            except Exception:  # noqa: BLE001 - fall back to 96 dpi
+                dpi = 96
+            scale = _clamp(dpi / 96.0, 0.75, 4.0)
+            # 與氣泡高度公式完全一致：半徑 = 氣泡高度，圓直徑 = 氣泡高度的兩倍。
+            bubble_font_px = max(13, int(round(16 * scale)))
+            bubble_pad_y = max(7, int(round(8 * scale)))
+            bubble_height = bubble_font_px + 2 * bubble_pad_y
+            radius = float(bubble_height)
+            diameter = bubble_height * 2
+            size = diameter + 4  # 四周預留 2px 抗鋸齒邊距
+            border_px = max(1.0, float(round(scale)))
+            stroke_w = max(3.5, round(4.5 * scale))
+
+            corner_margin = max(14, int(round(20 * scale)))
+            pos_x = int(work.right) - size - corner_margin
+            pos_y = int(work.bottom) - size - corner_margin
+            position = wintypes.POINT(pos_x, pos_y)
+
+            fraction = _clamp(remaining / total, 0.0, 1.0) if total > 0.0 else 0.0
+            display_seconds = max(0, int(math.ceil(remaining)))
+            text = str(display_seconds)
+
+            ring_outer_r = radius - border_px - max(1.5, 0.05 * radius)
+            ring_inner_r = max(4.0, ring_outer_r - stroke_w)
+            inner_d = 2.0 * ring_inner_r
+            # 依數字位數調整字級，避免三位數（如 120 / 300 / 600）貼到進度圈。
+            if len(text) >= 3:
+                num_font_px = max(12, int(round(inner_d * 0.42)))
+            else:
+                num_font_px = max(14, int(round(inner_d * 0.56)))
+
+            font = gdi32.CreateFontW(
+                -num_font_px,
+                0,
+                0,
+                0,
+                FW_BOLD,
+                0,
+                0,
+                0,
+                DEFAULT_CHARSET,
+                OUT_TT_PRECIS,
+                CLIP_DEFAULT_PRECIS,
+                ANTIALIASED_QUALITY,
+                DEFAULT_PITCH_AND_FAMILY,
+                _FONT_FACE_PRIMARY,
+            )
+            if font:
+                previous_font = gdi32.SelectObject(monitor_dc, font)
+                extent = wintypes.SIZE(0, 0)
+                gdi32.GetTextExtentPoint32W(
+                    monitor_dc, text, len(text), ctypes.byref(extent)
+                )
+                gdi32.SelectObject(monitor_dc, previous_font)
+                max_text_w = max(8.0, inner_d * 0.82)
+                if extent.cx > max_text_w and extent.cx > 0:
+                    shrunk = max(
+                        10, int(round(num_font_px * (max_text_w / float(extent.cx))))
+                    )
+                    gdi32.DeleteObject(font)
+                    font = gdi32.CreateFontW(
+                        -shrunk,
+                        0,
+                        0,
+                        0,
+                        FW_BOLD,
+                        0,
+                        0,
+                        0,
+                        DEFAULT_CHARSET,
+                        OUT_TT_PRECIS,
+                        CLIP_DEFAULT_PRECIS,
+                        ANTIALIASED_QUALITY,
+                        DEFAULT_PITCH_AND_FAMILY,
+                        _FONT_FACE_PRIMARY,
+                    )
+
+            mask_bytes = None
+            mask_offset = 0
+            if font:
+                mask_dc = gdi32.CreateCompatibleDC(monitor_dc)
+                mask_bitmap, mask_bits = self._create_dib(gdi32, mask_dc, size, size)
+                if mask_bitmap is not None:
+                    previous_mask = gdi32.SelectObject(mask_dc, mask_bitmap)
+                    previous_mask_font = gdi32.SelectObject(mask_dc, font)
+                    gdi32.SetBkMode(mask_dc, TRANSPARENT_BKMODE)
+                    gdi32.SetTextColor(mask_dc, 0x00FFFFFF)
+                    text_rect = wintypes.RECT(0, 0, size, size)
+                    user32.DrawTextW(
+                        mask_dc,
+                        text,
+                        len(text),
+                        ctypes.byref(text_rect),
+                        DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+                    )
+                    mask_bytes = ctypes.string_at(mask_bits, size * size * 4)
+                    gdi32.SelectObject(mask_dc, previous_mask_font)
+                    gdi32.SelectObject(mask_dc, previous_mask)
+                    mask_offset = self._ink_vertical_offset(size, size, mask_bytes)
+
+            if remaining <= 3.0:
+                arc_color = (220, 38, 38) if is_light else (239, 68, 68)
+            elif remaining <= 5.0 and total > 5.0:
+                arc_color = (217, 119, 6) if is_light else (245, 158, 11)
+            else:
+                arc_color = (124, 58, 237) if is_light else (168, 85, 247)
+
+            pixels = self._compose_countdown_pixels(
+                size,
+                radius,
+                border_px,
+                stroke_w,
+                fraction,
+                palette,
+                arc_color=arc_color,
+                is_light=is_light,
+                mask_bytes=mask_bytes,
+                mask_offset=mask_offset,
+            )
+
+            mem_dc = gdi32.CreateCompatibleDC(monitor_dc)
+            bitmap, bits = self._create_dib(gdi32, mem_dc, size, size)
+            if bitmap is None:
+                return
+            ctypes.memmove(bits, bytes(pixels), len(pixels))
+            previous_bitmap = gdi32.SelectObject(mem_dc, bitmap)
+            win_size = wintypes.SIZE(size, size)
+            source_origin = wintypes.POINT(0, 0)
+            blend = _BLENDFUNCTION(AC_SRC_OVER, 0, 255, AC_SRC_ALPHA)
+            destination_dc = user32.GetDC(None)
+            if not user32.UpdateLayeredWindow(
+                countdown_hwnd,
+                destination_dc or None,
+                ctypes.byref(position),
+                ctypes.byref(win_size),
+                mem_dc,
+                ctypes.byref(source_origin),
+                0,
+                ctypes.byref(blend),
+                ULW_ALPHA,
+            ):
+                self._warn("voice countdown UpdateLayeredWindow failed")
+                return
+            self._raise(countdown_hwnd, show=True)
+        finally:
+            if destination_dc:
+                try:
+                    user32.ReleaseDC(None, destination_dc)
+                except Exception:  # noqa: BLE001 - cleanup is best effort
+                    pass
+            if mem_dc and bitmap:
+                try:
+                    gdi32.SelectObject(mem_dc, previous_bitmap)
+                except Exception:  # noqa: BLE001 - cleanup is best effort
+                    pass
+            if mask_bitmap:
+                try:
+                    gdi32.DeleteObject(mask_bitmap)
+                except Exception:  # noqa: BLE001 - cleanup is best effort
+                    pass
+            if bitmap:
+                try:
+                    gdi32.DeleteObject(bitmap)
+                except Exception:  # noqa: BLE001 - cleanup is best effort
+                    pass
+            for dc in (mem_dc, mask_dc):
+                if dc:
+                    try:
+                        gdi32.DeleteDC(dc)
+                    except Exception:  # noqa: BLE001 - cleanup is best effort
+                        pass
+            if font:
+                try:
+                    gdi32.DeleteObject(font)
+                except Exception:  # noqa: BLE001 - cleanup is best effort
+                    pass
+            if monitor_dc:
+                try:
+                    if owns_screen_dc:
+                        user32.ReleaseDC(None, monitor_dc)
+                    else:
+                        gdi32.DeleteDC(monitor_dc)
+                except Exception:  # noqa: BLE001 - cleanup is best effort
+                    pass
+
+    @staticmethod
+    def _compose_countdown_pixels(
+        size: int,
+        radius: float,
+        border_px: float,
+        stroke_w: float,
+        fraction: float,
+        palette: dict,
+        *,
+        arc_color: Tuple[int, int, int],
+        is_light: bool = False,
+        mask_bytes: Optional[bytes] = None,
+        mask_offset: int = 0,
+    ) -> bytes:
+        """合成圓形倒數讀秒計時器的預乘 BGRA 圖像（自底向上 DIB）。
+
+        外圈進度弧自滿圓 360° 開始，隨剩餘比例縮小而**逆時針**退縮至 12 點鐘方向。
+        """
+
+        fill = palette["fill"]
+        border = palette["border"]
+        text_color = palette["text"]
+        fill_alpha = 0.94 if is_light else 0.90
+        rim_alpha = 0.82 if is_light else 0.58
+        track_rgb = (30, 27, 46) if is_light else (255, 255, 255)
+        track_alpha = 0.12 if is_light else 0.15
+
+        ring_outer_r = radius - border_px - max(1.5, 0.05 * radius)
+        ring_inner_r = max(2.0, ring_outer_r - stroke_w)
+        ring_mid_r = 0.5 * (ring_outer_r + ring_inner_r)
+        ring_half_w = 0.5 * (ring_outer_r - ring_inner_r)
+        frac = _clamp(fraction, 0.0, 1.0)
+
+        if _np is not None:
+            center = size / 2.0
+            coords = _np.arange(size, dtype=_np.float32) + 0.5 - center
+            y = coords[:, None]
+            x = coords[None, :]
+            dist = _np.hypot(x, y)
+
+            disc_outer = _np.clip(0.5 - (dist - radius), 0.0, 1.0)
+            disc_inner = _np.clip(0.5 - (dist - (radius - border_px)), 0.0, 1.0)
+            outer_border = _np.clip(disc_outer - disc_inner, 0.0, 1.0)
+
+            track_cov = _np.clip(
+                0.5 - (_np.abs(dist - ring_mid_r) - ring_half_w), 0.0, 1.0
+            )
+            if frac <= 0.0005:
+                arc_cov = _np.zeros_like(track_cov)
+            elif frac >= 0.9995:
+                arc_cov = track_cov
+            else:
+                # 12 點鐘 = 0 rad，順時針遞增至 2π；保留 [0, sweep_rad] 弧段，
+                # 當 frac 從 1→0 遞減時，活動端點逆時針縮短回 12 點鐘方向。
+                cw_rad = _np.mod(_np.arctan2(x, -y), 2.0 * math.pi)
+                sweep_rad = frac * (2.0 * math.pi)
+                in_arc = (cw_rad <= sweep_rad).astype(_np.float32)
+                cap0 = _np.clip(
+                    0.5 - (_np.hypot(x, y + ring_mid_r) - ring_half_w), 0.0, 1.0
+                )
+                end_x = ring_mid_r * math.sin(sweep_rad)
+                end_y = -ring_mid_r * math.cos(sweep_rad)
+                cap1 = _np.clip(
+                    0.5 - (_np.hypot(x - end_x, y - end_y) - ring_half_w),
+                    0.0,
+                    1.0,
+                )
+                arc_cov = _np.maximum(track_cov * in_arc, _np.maximum(cap0, cap1))
+
+            a_fill = disc_inner * fill_alpha
+            a_rim = outer_border * rim_alpha
+            out_a = a_fill + a_rim
+            out_r = fill[0] * a_fill + border[0] * a_rim
+            out_g = fill[1] * a_fill + border[1] * a_rim
+            out_b = fill[2] * a_fill + border[2] * a_rim
+
+            # 疊加背景軌道環
+            t_a = track_cov * track_alpha
+            t_keep = 1.0 - t_a
+            out_r = track_rgb[0] * t_a + out_r * t_keep
+            out_g = track_rgb[1] * t_a + out_g * t_keep
+            out_b = track_rgb[2] * t_a + out_b * t_keep
+            out_a = t_a + out_a * t_keep
+
+            # 疊加剩餘倒數進度弧
+            c_a = arc_cov
+            c_keep = 1.0 - c_a
+            out_r = arc_color[0] * c_a + out_r * c_keep
+            out_g = arc_color[1] * c_a + out_g * c_keep
+            out_b = arc_color[2] * c_a + out_b * c_keep
+            out_a = c_a + out_a * c_keep
+
+            # 疊加中央倒數秒數文字
+            if mask_bytes is not None:
+                mask_arr = _np.frombuffer(mask_bytes, dtype=_np.uint8).reshape(
+                    size, size, 4
+                )
+                # DIB 自底向上，先翻轉為由上而下再套用垂直墨跡居中位移。
+                mask_td = mask_arr[::-1, :, 0].astype(_np.float32) * (1.0 / 255.0)
+                if mask_offset != 0:
+                    shifted = _np.zeros_like(mask_td)
+                    if mask_offset > 0 and mask_offset < size:
+                        shifted[: size - mask_offset, :] = mask_td[mask_offset:, :]
+                    elif mask_offset < 0 and -mask_offset < size:
+                        shifted[-mask_offset:, :] = mask_td[: size + mask_offset, :]
+                    mask_td = shifted
+                txt_a = mask_td * disc_inner
+                txt_keep = 1.0 - txt_a
+                out_r = text_color[0] * txt_a + out_r * txt_keep
+                out_g = text_color[1] * txt_a + out_g * txt_keep
+                out_b = text_color[2] * txt_a + out_b * txt_keep
+                out_a = txt_a + out_a * txt_keep
+
+            bgra = _np.empty((size, size, 4), dtype=_np.uint8)
+            bgra[:, :, 0] = _np.clip(out_b + 0.5, 0.0, 255.0).astype(_np.uint8)
+            bgra[:, :, 1] = _np.clip(out_g + 0.5, 0.0, 255.0).astype(_np.uint8)
+            bgra[:, :, 2] = _np.clip(out_r + 0.5, 0.0, 255.0).astype(_np.uint8)
+            bgra[:, :, 3] = _np.clip(out_a * 255.0 + 0.5, 0.0, 255.0).astype(
+                _np.uint8
+            )
+            return bgra[::-1].tobytes()
+
+        # Pure-Python fallback (if numpy is unavailable)
+        center = size / 2.0
+        sweep_rad = frac * (2.0 * math.pi)
+        end_x = ring_mid_r * math.sin(sweep_rad)
+        end_y = -ring_mid_r * math.cos(sweep_rad)
+        pixels = bytearray(size * size * 4)
+        stride = size * 4
+        for row in range(size):
+            y = row + 0.5 - center
+            base = (size - 1 - row) * stride
+            mask_row = row + mask_offset
+            mask_base = (
+                (size - 1 - mask_row) * stride
+                if mask_bytes is not None and 0 <= mask_row < size
+                else -1
+            )
+            for col in range(size):
+                x = col + 0.5 - center
+                dist = math.hypot(x, y)
+                disc_outer = _clamp(0.5 - (dist - radius), 0.0, 1.0)
+                if disc_outer <= 0.0:
+                    continue
+                disc_inner = _clamp(0.5 - (dist - (radius - border_px)), 0.0, 1.0)
+                outer_border = _clamp(disc_outer - disc_inner, 0.0, 1.0)
+                track_cov = _clamp(
+                    0.5 - (abs(dist - ring_mid_r) - ring_half_w), 0.0, 1.0
+                )
+                if frac <= 0.0005:
+                    arc_cov = 0.0
+                elif frac >= 0.9995:
+                    arc_cov = track_cov
+                else:
+                    cw_rad = math.atan2(x, -y) % (2.0 * math.pi)
+                    in_arc = 1.0 if cw_rad <= sweep_rad else 0.0
+                    cap0 = _clamp(
+                        0.5 - (math.hypot(x, y + ring_mid_r) - ring_half_w),
+                        0.0,
+                        1.0,
+                    )
+                    cap1 = _clamp(
+                        0.5 - (math.hypot(x - end_x, y - end_y) - ring_half_w),
+                        0.0,
+                        1.0,
+                    )
+                    arc_cov = max(track_cov * in_arc, cap0, cap1)
+                a_fill = disc_inner * fill_alpha
+                a_rim = outer_border * rim_alpha
+                out_a = a_fill + a_rim
+                out_r = fill[0] * a_fill + border[0] * a_rim
+                out_g = fill[1] * a_fill + border[1] * a_rim
+                out_b = fill[2] * a_fill + border[2] * a_rim
+
+                t_a = track_cov * track_alpha
+                t_keep = 1.0 - t_a
+                out_r = track_rgb[0] * t_a + out_r * t_keep
+                out_g = track_rgb[1] * t_a + out_g * t_keep
+                out_b = track_rgb[2] * t_a + out_b * t_keep
+                out_a = t_a + out_a * t_keep
+
+                c_keep = 1.0 - arc_cov
+                out_r = arc_color[0] * arc_cov + out_r * c_keep
+                out_g = arc_color[1] * arc_cov + out_g * c_keep
+                out_b = arc_color[2] * arc_cov + out_b * c_keep
+                out_a = arc_cov + out_a * c_keep
+
+                if mask_base >= 0:
+                    txt_cov = mask_bytes[mask_base + col * 4] / 255.0  # type: ignore[index]
+                    txt_a = txt_cov * disc_inner
+                    if txt_a > 0.0:
+                        txt_keep = 1.0 - txt_a
+                        out_r = text_color[0] * txt_a + out_r * txt_keep
+                        out_g = text_color[1] * txt_a + out_g * txt_keep
+                        out_b = text_color[2] * txt_a + out_b * txt_keep
+                        out_a = txt_a + out_a * txt_keep
+
+                offset = base + col * 4
+                pixels[offset] = int(_clamp(out_b + 0.5, 0.0, 255.0))
+                pixels[offset + 1] = int(_clamp(out_g + 0.5, 0.0, 255.0))
+                pixels[offset + 2] = int(_clamp(out_r + 0.5, 0.0, 255.0))
+                pixels[offset + 3] = int(
+                    _clamp(out_a * 255.0 + 0.5, 0.0, 255.0)
+                )
+        return bytes(pixels)

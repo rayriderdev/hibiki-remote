@@ -22,8 +22,8 @@ def _portable_readme(version: str, variant: str) -> str:
     if variant == "lite":
         edition_title = "純雲端精簡版（Lite · 可一鍵升級離線完整版）"
         edition_note = (
-            "- 本版本為純雲端精簡版（Lite）：體積最輕巧，保留完整遙控器操控、四語介面與跨語言雲端 AI 語音打字\n"
-            "  （Groq / Gemini / OpenAI）、無游標電視字幕、語音修改上一句、單手文字選取模式、鍵盤巨集與常用字字典。\n"
+            "- 本版本為純雲端精簡版（Lite）：體積最輕巧，保留完整遙控器操控、四語介面、Gemini Live 即時串流與雙軌備援\n"
+            "  （Gemini / Groq / OpenAI）、長語音開關、角落讀秒圓環、無游標電視字幕、語音修改上一句、單手文字選取、鍵盤巨集與常用字字典。\n"
             "- 如需斷網執行 Breeze-ASR-26 離線模型，無須重裝：直接於「語音」頁開啟「離線辨識外掛（升級完整版）」\n"
             "  開關，即可從 GitHub Releases 自動下載外掛並就地合併為完整版。\n"
         )
@@ -50,6 +50,7 @@ def _portable_readme(version: str, variant: str) -> str:
         "- data\\：可攜版設定、按鍵對應、鍵盤巨集、常用字字典與紀錄檔皆儲存在此\n"
         "  （若將舊版匯出的 hibiki-backup.json 放入 data\\ 或本目錄，啟動時將自動完整匯入！）\n"
         "- 響－使用說明書.html：新版雙主題完整離線使用說明書（雙擊以瀏覽器開啟）\n"
+        "- HiBiKi_AI_遙控器韌體與長語音設定指南.html：遙控器廠牌韌體特性與長語音設定指南\n"
         "- docs\\：完整 GPL-3.0 授權條款、上游修改聲明與第三方元件清單\n\n"
         "（若希望改與本機 %LOCALAPPDATA%\\Hibiki 共用既有設定，只需刪除或更名 data\\ 資料夾即可。）\n\n"
         "注意事項\n"
@@ -128,6 +129,10 @@ def build_variant(variant: str, version: str) -> tuple[pathlib.Path, str, float,
     manual_src = REPO_ROOT / "響－使用說明書.html"
     shutil.copy2(manual_src, stage / "響－使用說明書.html")
     shutil.copy2(manual_src, docs_dir / "響－使用說明書.html")
+    fw_guide_src = REPO_ROOT / "HiBiKi_AI_遙控器韌體與長語音設定指南.html"
+    if fw_guide_src.is_file():
+        shutil.copy2(fw_guide_src, stage / fw_guide_src.name)
+        shutil.copy2(fw_guide_src, docs_dir / fw_guide_src.name)
     for rel in (
         "LICENSE.md",
         "COPYRIGHT.md",

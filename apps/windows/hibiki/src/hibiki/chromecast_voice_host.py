@@ -148,6 +148,11 @@ class VoiceHost:
 
     def _start_host(self, attempt):
         services = self.services
+        if self.state == "stopping" and self.closed and attempt > self.attempt:
+            # 上一輪已完全釋放所有音訊／快捷鍵資源，只是還沒收到前次的 idle 通知；
+            # 直接歸零狀態以承接新按下，避免靜默丟棄 host_start 導致語音鍵鎖死。
+            self.state = "idle"
+            self.decoder = None
         if self.state != "idle" or not self.closed or attempt <= self.attempt:
             return
         # 按下時刻：放開時用它判短按，這樣"延遲傳送"關閉、快捷鍵已經發出去
@@ -157,6 +162,9 @@ class VoiceHost:
         # hotkey configurations.
         services.reload_settings()
         with services.shortcut.lock:
+            if self.state == "stopping" and self.closed and attempt > self.attempt:
+                self.state = "idle"
+                self.decoder = None
             if self.state != "idle" or not self.closed or attempt <= self.attempt:
                 return
             self.attempt, self.state = attempt, "starting"
@@ -587,6 +595,10 @@ class VoiceHost:
             self._notify_short_tap()
             return
         if attempt != self.attempt:
+            if kind == "host_stop" and attempt > self.attempt and self.closed:
+                # 宿主從未開啟這輪 attempt（無殘留資源），直接回報 released 避免狀態機卡死。
+                if self.client is not None and attempt:
+                    self.client.voice_host(attempt, "released")
             return
         if kind == "host_stop":
             self._stop_host(event.get("data", ""), from_remote_release=True)
@@ -731,6 +743,7 @@ class VoiceHost:
                 and not passthrough
                 and not asr_committed
                 and self.failure_result is None
+                and reason not in ("device_ended", "time_limit")
                 and (
                     (plugin_press and not plugin_started)
                     or (not plugin_press and (not delivered or quick_release))

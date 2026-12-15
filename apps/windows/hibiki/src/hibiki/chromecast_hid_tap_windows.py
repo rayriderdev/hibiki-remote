@@ -1,8 +1,9 @@
-"""Read selected Chromecast HID notifications when BTHPORT omits report bytes.
+"""Read and suppress selected Chromecast HID notifications in HogpGattAdapter.
 
 The callback is private Windows code. A matching module hash or matching public
 PDB is required before attaching. An adapter address match is required before
-any report is delivered; this module never modifies the Windows report.
+any report is delivered or neutralized; release reports and other devices are
+never modified.
 """
 from __future__ import annotations
 
@@ -26,9 +27,11 @@ MODULE = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "drive
 _TESTED_SHA256 = "8a18571ddfa447bd590354ccdf7800b815a098806359ab195d395158f9d07cc5"
 _TESTED_RVA = 0x12FCC
 _HID_SERVICE = "{00001812-0000-1000-8000-00805f9b34fb}"
-# A: eight-byte reports; B: two-byte Consumer usages from the same model family.
+# A: 1B/3B/8B keycode reports (REV 0110); B: 2B/3B Consumer usages (REV 011B).
 _GOOGLE_HARDWARE = (
     "dev_vid&0118d1_pid&9450_rev&0110",
+    "dev_vid&0218d1_pid&9450_rev&0110",
+    "dev_vid&0118d1_pid&9450_rev&011b",
     "dev_vid&0218d1_pid&9450_rev&011b",
 )
 _ADDRESS_SUFFIX = re.compile(r"_([0-9a-f]{12})$", re.I)
@@ -284,6 +287,17 @@ function addressMatches(adapter) {
   }
   return false;
 }
+const validCodes = [1,3,4,5,6,7,8,10,11,12,13,14,15,17];
+const suppressedAuxUsages = [0x0221]; // AC Search (Voice/Assistant HID side effect)
+function neutralize(rawPtr, offset, count) {
+  try {
+    const zeros = [];
+    for (let i = 0; i < count; i++) zeros.push(0);
+    rawPtr.add(offset).writeByteArray(zeros);
+  } catch (_) {
+    // Best-effort suppression; never abort report delivery on read-only buffers.
+  }
+}
 function report(buffer) {
   let access = ptr(0);
   try {
@@ -291,20 +305,83 @@ function report(buffer) {
     const sizeOut = Memory.alloc(4);
     if (method(buffer, 7, "int", ["pointer", "pointer"])(buffer, sizeOut) !== 0) return null;
     const size = sizeOut.readU32();
-    if (size !== 8 && size !== 2) return null;
+    if (size !== 1 && size !== 2 && size !== 3 && size !== 8) return null;
     const accessOut = Memory.alloc(Process.pointerSize);
     if (method(buffer, 0, "int", ["pointer", "pointer", "pointer"])(buffer, iid, accessOut) !== 0) return null;
     access = accessOut.readPointer();
     const bytesOut = Memory.alloc(Process.pointerSize);
     if (method(access, 3, "int", ["pointer", "pointer"])(access, bytesOut) !== 0) return null;
-    const bytes = new Uint8Array(bytesOut.readPointer().readByteArray(size));
+    const rawPtr = bytesOut.readPointer();
+    const bytes = new Uint8Array(rawPtr.readByteArray(size));
+    if (size === 1) {
+      // 1-byte G9N9N firmware report: [keycode] press or [0x00] release.
+      const code = bytes[0];
+      if (code !== 0 && !validCodes.includes(code)) return null;
+      if (code !== 0) neutralize(rawPtr, 0, 1);
+      return new Uint8Array([code, 0, 0, 0, 0, 0, 0, 0]);
+    }
     if (size === 2) {
       // GATT omits the 0x02 report ID added by the downstream Windows copy.
-      // Normalize only known Consumer usages from the selected adapter.
+      // Normalize known Consumer usages or 1-byte keycode + 0x00 pad, and
+      // neutralize press payloads so Windows does not double-trigger OS actions
+      // (e.g. AC Home launching Chrome or physical keys colliding with injection).
       const usage = bytes[0] | (bytes[1] << 8);
-      const code = usage === 0 ? 0 : consumerCodes[usage];
-      if (code === undefined) return null;
-      return new Uint8Array([code, 0, 0, 0, 0, 0, 0, 0]);
+      if (usage === 0) return new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0]);
+      if (suppressedAuxUsages.includes(usage)) {
+        neutralize(rawPtr, 0, 2);
+        return null;
+      }
+      const mapped = consumerCodes[usage];
+      if (mapped !== undefined) {
+        neutralize(rawPtr, 0, 2);
+        return new Uint8Array([mapped, 0, 0, 0, 0, 0, 0, 0]);
+      }
+      if (bytes[1] === 0 && validCodes.includes(bytes[0])) {
+        neutralize(rawPtr, 0, 2);
+        return new Uint8Array([bytes[0], 0, 0, 0, 0, 0, 0, 0]);
+      }
+      return null;
+    }
+    if (size === 3) {
+      // 3-byte G9N9N report: [0,0,0] release, [code,0,0] keycode,
+      // [0x02,0,0] consumer release, [lo,hi,0] or [rid,lo,hi] consumer usage.
+      if (bytes[0] === 0 && bytes[1] === 0 && bytes[2] === 0) {
+        return new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0]);
+      }
+      if (bytes[1] === 0 && bytes[2] === 0) {
+        if (validCodes.includes(bytes[0])) {
+          neutralize(rawPtr, 0, 3);
+          return new Uint8Array([bytes[0], 0, 0, 0, 0, 0, 0, 0]);
+        }
+        if (bytes[0] === 2) return new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0]);
+      }
+      if (bytes[2] === 0) {
+        const u0 = bytes[0] | (bytes[1] << 8);
+        if (suppressedAuxUsages.includes(u0)) {
+          neutralize(rawPtr, 0, 3);
+          return null;
+        }
+        const m0 = consumerCodes[u0];
+        if (m0 !== undefined) {
+          neutralize(rawPtr, 0, 3);
+          return new Uint8Array([m0, 0, 0, 0, 0, 0, 0, 0]);
+        }
+      }
+      const u1 = bytes[1] | (bytes[2] << 8);
+      if (suppressedAuxUsages.includes(u1)) {
+        neutralize(rawPtr, 1, 2);
+        return null;
+      }
+      const m1 = consumerCodes[u1];
+      if (m1 !== undefined) {
+        // Preserve leading report ID (byte 0) while clearing usage bytes [1..2].
+        neutralize(rawPtr, 1, 2);
+        return new Uint8Array([m1, 0, 0, 0, 0, 0, 0, 0]);
+      }
+      return null;
+    }
+    if (bytes.slice(1).every(v => v === 0) && validCodes.includes(bytes[0])) {
+      neutralize(rawPtr, 0, 8);
     }
     return bytes;
   } finally {
@@ -318,7 +395,7 @@ Interceptor.attach(callback, {onEnter(args) {
     const bytes = report(args[2]);
     if (bytes === null) return;
     const valid = bytes.slice(1).every(value => value === 0) &&
-                  (bytes[0] === 0 || [1,3,4,5,6,7,8,10,11,12,13,14,15,17].includes(bytes[0]));
+                  (bytes[0] === 0 || validCodes.includes(bytes[0]));
     if (!valid) return;
     // The sender interface pointer changes between reports on this driver.
     // Bind by the selected adapter address, never by that transient pointer.

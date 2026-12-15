@@ -10,7 +10,11 @@ import uuid
 
 from . import raw_input_windows, remote_selection
 from .chromecast_pipe_windows import PipeError
-from .chromecast_voice import GET_CAPABILITIES
+from .chromecast_voice import (
+    GET_CAPABILITIES,
+    GET_CAPABILITIES_ALT,
+    GET_CAPABILITIES_ON_REQUEST,
+)
 
 # Observed model/revision contract, NOT a default for arbitrary Chromecast
 # firmware. Both PnP identity and the live nonce proof must succeed each run.
@@ -319,9 +323,9 @@ class SelectedDevice:
         if (self.changed.is_set() or self.voice_tx is None
                 or self.device.connection_status != BluetoothConnectionStatus.CONNECTED
                 or not isinstance(command, bytes)
-                or not (command == GET_CAPABILITIES or (len(command) == 2
+                or not (command in (GET_CAPABILITIES, GET_CAPABILITIES_ALT, GET_CAPABILITIES_ON_REQUEST) or (len(command) == 2
                     and command[0] in (12, 13, 14) and command[1] <= 255
-                    and (command[0] != 12 or command[1] == 0)))):
+                    and (command[0] != 12 or command[1] in (0, 1, 2))))):
             raise PipeError("invalid_voice_command")
         writer = DataWriter()
         try:

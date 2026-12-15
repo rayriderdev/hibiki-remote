@@ -499,33 +499,44 @@
   }
   .remote-explorer-stage img { height: 432px; width: auto; user-select: none; filter: drop-shadow(0 14px 24px rgba(30, 27, 46, 0.22)); }
   .hotspot-layer { position: absolute; inset: 0; pointer-events: none; }
-  .hs-dot {
+  .hs-svg {
     position: absolute;
-    width: 19px;
-    height: 19px;
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
-    border: 2px solid var(--accent);
-    background: rgba(255, 255, 255, 0.88);
-    cursor: pointer;
-    pointer-events: auto;
-    transition: 0.16s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 9.5px;
-    color: var(--accent);
-    box-shadow: 0 2px 8px rgba(109, 40, 217, 0.25);
+    overflow: visible;
+    pointer-events: none;
   }
-  .hs-dot:hover { transform: translate(-50%, -50%) scale(1.22); }
-  .hs-dot.active {
-    width: 24px;
-    height: 24px;
-    background: var(--pin);
-    border-color: #FFFFFF;
-    color: #FFFFFF;
-    box-shadow: 0 0 0 5px rgba(225, 29, 72, 0.24);
-    z-index: 5;
+  .hs-item {
+    cursor: pointer;
+    pointer-events: all;
+  }
+  .hs-hit {
+    fill: transparent;
+    stroke: transparent;
+    stroke-width: 34;
+    stroke-linecap: round;
+    pointer-events: stroke;
+  }
+  .hs-hit-circle {
+    fill: transparent;
+    stroke: transparent;
+    stroke-width: 16;
+    pointer-events: all;
+  }
+  .hs-shape {
+    fill: transparent;
+    stroke: transparent;
+    stroke-width: 9;
+    stroke-linecap: round;
+    transition: stroke 0.16s ease, stroke-width 0.16s ease, filter 0.16s ease;
+  }
+  .hs-item:hover .hs-shape {
+    stroke: color-mix(in srgb, var(--accent) 42%, transparent);
+    stroke-width: 9.5;
+  }
+  .hs-item.active .hs-shape,
+  .hs-item.active:hover .hs-shape {
+    stroke: var(--accent);
+    stroke-width: 11.5;
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent));
   }
   .explorer-detail-card {
     background: var(--panel-soft);
@@ -845,7 +856,7 @@
   <a class="tb-brand" href="#top">
     <img src="./assets/brand-mark-dark.svg" alt="響">
     <span>HiBiKi AI</span>
-    <span class="vip-badge" data-i18n="tbBadge">完整圖解使用手冊 · v0.1.4</span>
+    <span class="vip-badge" data-i18n="tbBadge">完整圖解使用手冊 · v0.1.5</span>
   </a>
   <div class="tb-actions">
     <div class="lang-switch" role="group" aria-label="Language Switcher">
@@ -905,10 +916,10 @@
       </div>
 
       <div class="hero-highlights">
-        <div class="hl-box"><div class="ic">🎙️</div><div class="t" data-i18n="hl1t">按住說話、放開打字</div><div class="d" data-i18n="hl1d">直接打進 LINE、Word、瀏覽器，免安裝虛擬音效卡。</div></div>
+        <div class="hl-box"><div class="ic">⚡</div><div class="t" data-i18n="hl1t">Gemini Live 即時串流＋雙軌不掉字</div><div class="d" data-i18n="hl1d">邊說邊出字幕，全程本機錄音保底；斷線自動由備份引擎無縫接手。</div></div>
         <div class="hl-box"><div class="ic">🌐</div><div class="t" data-i18n="hl2t">說中文即時翻英日文</div><div class="d" data-i18n="hl2d">內建繁中、簡中、英文、日文跨語輸出，遙控器一鍵切換。</div></div>
-        <div class="hl-box"><div class="ic">📺</div><div class="t" data-i18n="hl3t">電視風格雙語大字字幕</div><div class="d" data-i18n="hl3d">沒有文字輸入框時也能像看電視一樣在螢幕直接顯示大字幕。</div></div>
-        <div class="hl-box"><div class="ic">⚡</div><div class="t" data-i18n="hl4t">15 顆鍵自由玩出花樣</div><div class="d" data-i18n="hl4d">單擊、雙擊、長按各自獨立，還能一鍵選字與執行鍵盤巨集。</div></div>
+        <div class="hl-box"><div class="ic">📺</div><div class="t" data-i18n="hl3t">電視風格雙語大字字幕</div><div class="d" data-i18n="hl3d">沒有游標也能像看電視顯示大字幕，氣泡自動閃避絕不閃爍。</div></div>
+        <div class="hl-box"><div class="ic">🎛️</div><div class="t" data-i18n="hl4t">長語音開關＋15 鍵自由玩</div><div class="d" data-i18n="hl4d">支援長語音一鍵續錄、角落讀秒圓環、選字模式與多步驟鍵盤巨集。</div></div>
       </div>
     </section>
 
@@ -917,7 +928,7 @@
       <div class="ch-head">
         <span class="ch-tag" data-i18n="ch1Tag">第 1 章</span>
         <h2 data-i18n="ch1Title">認識你手上的 G9N9N 遙控器</h2>
-        <span class="ch-sub" data-i18n="ch1Sub">點擊遙控器上的圓點或右側按鍵，立即看懂每一顆鍵！</span>
+        <span class="ch-sub" data-i18n="ch1Sub">點擊遙控器上的任意按鍵或右側卡片，立即看懂每一顆鍵！</span>
       </div>
 
       <div class="explorer-grid">
@@ -999,11 +1010,23 @@
         </div>
 
         <div class="mini-main">
-          <div class="mini-topbar"><span>HiBiKi AI</span><span style="color:var(--text3);">─ &nbsp; ✕</span></div>
+          <div class="mini-topbar">
+            <span>HiBiKi AI</span>
+            <span style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--inset);color:var(--text2);" data-i18n="uiTopTheme">☀ 淺色 / 🌙 深色 / 系統</span>
+              <span style="color:var(--text3);">─ &nbsp; ✕</span>
+            </span>
+          </div>
           <div class="mini-pg-title" data-i18n="navDevice">裝置</div>
 
           <div class="mini-hero">
-            <div class="mini-hero-remote"><img src="./assets/Chromecast-remote-photo.png" alt="G9N9N"></div>
+            <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+              <div class="mini-hero-remote"><img src="./assets/Chromecast-remote-photo.png" alt="G9N9N"></div>
+              <div style="font-size:11.5px;color:#DDD6FE;text-align:center;line-height:1.35;">
+                <span data-i18n="uiHeroMeta">製造商：Google Inc. · 韌體：26.5</span> ·
+                <a href="./firmware-guide.html" target="_blank" rel="noopener" style="color:#FDE68A;text-decoration:underline;" data-i18n="uiFwGuideLink">韌體與長語音指南 ↗</a>
+              </div>
+            </div>
             <div class="mini-hero-right">
               <div class="mini-hero-model" data-i18n="uiHeroModel">Google TV 遙控器（G9N9N）</div>
               <div class="mini-hero-btns">
@@ -1017,7 +1040,7 @@
           <div class="mini-tiles">
             <div class="mini-tile"><span data-i18n="uiTileKey">按鍵接收</span><span class="pill ok" data-i18n="uiReady">已就緒</span></div>
             <div class="mini-tile hl-ring-violet"><span data-i18n="uiTileSvc">遙控器服務</span><span class="pill ok" data-i18n="uiRunning">運行中</span></div>
-            <div class="mini-tile"><span data-i18n="uiTileUpd">檢查更新（GitHub）</span><span class="pill acc">v0.1.4</span></div>
+            <div class="mini-tile"><span data-i18n="uiTileUpd">檢查更新（GitHub）</span><span class="pill acc">v0.1.5</span></div>
           </div>
         </div>
       </div>
@@ -1038,9 +1061,9 @@
       </div>
 
       <div class="engine-compare">
-        <div class="eng-card active" onclick="pickEngine('gemini', this)">
-          <div class="eng-top"><span class="eng-name">Google Gemini</span><span class="pill ok" data-i18n="engGemBadge">國語最推薦</span></div>
-          <div class="eng-desc" data-i18n-html="engGemDesc">免費額度充足、標點符號自然、跨語言翻譯極強。中文以<strong>標準國語</strong>表現最佳。</div>
+        <div class="eng-card active" onclick="pickEngine('gemini_live', this)">
+          <div class="eng-top"><span class="eng-name">Gemini Live</span><span class="pill ok" data-i18n="engLiveBadge">即時串流＋備援</span></div>
+          <div class="eng-desc" data-i18n-html="engLiveDesc">選 <code>gemini-transcribe-live-1</code> 邊說邊出字幕，全程保留原音，斷線自動由<strong>備份引擎</strong>無縫接手絕不掉字！</div>
         </div>
         <div class="eng-card" onclick="pickEngine('groq', this)">
           <div class="eng-top"><span class="eng-name">Groq Whisper</span><span class="pill acc" data-i18n="engGroqBadge">廣東話首選</span></div>
@@ -1073,7 +1096,8 @@
               <span class="pill ok hl-ring-green" id="cloudReadyPill"></span>
             </div>
             <div class="m-chips hl-ring-violet" id="modalProviderChips">
-              <button class="m-chip active" onclick="pickEngine('gemini')">Gemini</button>
+              <button class="m-chip active" onclick="pickEngine('gemini_live')">Gemini Live</button>
+              <button class="m-chip" onclick="pickEngine('gemini')">Gemini</button>
               <button class="m-chip" onclick="pickEngine('groq')">Groq</button>
               <button class="m-chip" onclick="pickEngine('openai')">OpenAI</button>
             </div>
@@ -1097,8 +1121,8 @@
         </div>
 
         <div class="human-steps">
-          <div class="h-item"><div class="h-num">1</div><div><div class="h-title" data-i18n="ch3s1t">到左側「語音」頁，點擊「設定…」</div><div class="h-desc" data-i18n-html="ch3s1d">在跳出的「語音辨識」視窗中，依你的常用語言挑選 <strong>Gemini</strong>（國語）、<strong>Groq</strong>（廣東話）或 <strong>OpenAI</strong>。每家金鑰分開儲存，互不干擾。</div></div></div>
-          <div class="h-item focus"><div class="h-num">2</div><div><div class="h-title" data-i18n="ch3s2t">貼上 API 金鑰，按下「保存」</div><div class="h-desc" data-i18n-html="ch3s2d">模型保持預設的<strong>（推薦）專用轉錄模型</strong>即可，按下保存後看到綠色 <strong>「已就緒」</strong> 徽章就代表設定完成！</div></div></div>
+          <div class="h-item"><div class="h-num">1</div><div><div class="h-title" data-i18n="ch3s1t">到左側「語音」頁，點擊「設定…」</div><div class="h-desc" data-i18n-html="ch3s1d">在跳出的「語音辨識」視窗中，依你的常用語言挑選 <strong>Gemini</strong>（支援 Live 串流與標準國語／翻譯）、<strong>Groq</strong>（廣東話）或 <strong>OpenAI</strong>。每家金鑰分開儲存，互不干擾。</div></div></div>
+          <div class="h-item focus"><div class="h-num">2</div><div><div class="h-title" data-i18n="ch3s2t">貼上 API 金鑰，挑選 Live 或專用轉錄模型</div><div class="h-desc" data-i18n-html="ch3s2d">選 <code>gemini-transcribe-live-1</code> 可開啟即時串流（可設 <strong>SMART／VERBATIM</strong>、語言提示、即時字幕預覽與<strong>備份引擎</strong>）；也能選傳統 REST 專用轉錄模型，按下保存亮綠燈即就緒！</div></div></div>
           <div class="h-item"><div class="h-num">3</div><div><div class="h-title" data-i18n="ch3s3t">點左下角「+ 建立雲端語音鍵」</div><div class="h-desc" data-i18n-html="ch3s3d">點一下就會自動建立好語音鍵並連上遙控器。若想要完全免網路，也可以直接點上方的「<strong>安裝</strong>」，一鍵把輕量版升級成內建離線模型的完全版！</div></div></div>
         </div>
       </div>
@@ -1168,7 +1192,7 @@
 
       <div class="vip-note">
         <span class="star">✦</span>
-        <span data-i18n-html="ch4Note"><strong>文字輸入小技巧：</strong>預設為「直接輸入」，若遇到少數特殊遊戲或遠端桌面吃不到字，到「語音辨識設定」把文字輸入方式改成<strong>「剪貼簿貼上」</strong>就能順利上字！</span>
+        <span data-i18n-html="ch4Note"><strong>長語音開關與讀秒圓環：</strong>想一次講超過 15 秒？可把任意按鍵設為<strong>「長語音開關」</strong>（按一下開始、再按一下結束）。原廠 Google G9N9N（FW 26.5）因有 15 秒硬體上限，錄音時螢幕右下角會出現<strong>逆時針讀秒圓環</strong>提醒（無秒數上限的副廠遙控器在短語音時會自動隱藏圓環）。若特定軟體吃不到字，可到語音設定改用<strong>「剪貼簿貼上」</strong>。詳見 <a href="./firmware-guide.html" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:underline;">遙控器韌體與長語音指南 ↗</a></span>
       </div>
     </section>
 
@@ -1420,15 +1444,19 @@
         <details class="faq-item"><summary data-i18n="q4"></summary><div class="faq-ans" data-i18n-html="a4"></div></details>
         <details class="faq-item"><summary data-i18n="q5"></summary><div class="faq-ans" data-i18n-html="a5"></div></details>
         <details class="faq-item"><summary data-i18n="q6"></summary><div class="faq-ans" data-i18n-html="a6"></div></details>
+        <details class="faq-item"><summary data-i18n="q7"></summary><div class="faq-ans" data-i18n-html="a7"></div></details>
+        <details class="faq-item"><summary data-i18n="q8"></summary><div class="faq-ans" data-i18n-html="a8"></div></details>
       </div>
     </section>
 
     <footer class="page-footer">
-      <div data-i18n-html="footLine"><strong>HiBiKi AI（響 / Hibiki-Remote v0.1.4）</strong> · Google TV 遙控器 G9N9N 完整圖解使用手冊</div>
+      <div data-i18n-html="footLine"><strong>HiBiKi AI（響 / Hibiki-Remote v0.1.5）</strong> · Google TV 遙控器 G9N9N 完整圖解使用手冊</div>
       <div style="margin-top:4px;">
         <a href="https://github.com/rayriderdev/hibiki-remote" target="_blank" rel="noopener" data-i18n="footRepo">GitHub 專案首頁</a>
         &nbsp;·&nbsp;
         <a href="https://github.com/rayriderdev/hibiki-remote/releases/latest" target="_blank" rel="noopener" data-i18n="footRel">下載最新版本</a>
+        &nbsp;·&nbsp;
+        <a href="./firmware-guide.html" target="_blank" rel="noopener" data-i18n="footFw">遙控器韌體與長語音指南</a>
         &nbsp;·&nbsp;
         <a href="./響－使用說明書.html" data-i18n="footHome">完整技術版說明書</a>
       </div>
@@ -1445,7 +1473,7 @@
     "zh-TW": {
       htmlLang: "zh-Hant-TW",
       pageTitle: "HiBiKi AI（響）× Google TV 遙控器 G9N9N — 完整圖解使用手冊",
-      tbBadge: "完整圖解使用手冊 · v0.1.4",
+      tbBadge: "完整圖解使用手冊 · v0.1.5",
       tbThemeDark: "🌙 深色閱讀",
       tbThemeLight: "☀️ 瓷白模式",
       tbPrint: "🖨️ 列印 / 存 PDF",
@@ -1466,11 +1494,11 @@
       heroLead: "這份手冊完全寫給一般使用者——沒有複雜術語，只要跟著每一張實物與介面上的「紅／紫標註點」一步步操作，三分鐘就能讓手上的 Google TV 遙控器變身無線 AI 語音打字機。",
       rm1: "藍牙配對", rm2: "設定 AI 引擎", rm3: "按住說話出字", rm4: "客製順手按鍵",
       heroRemoteBadge: "Google TV 遙控器 · G9N9N",
-      hl1t: "按住說話、放開打字", hl1d: "直接打進 LINE、Word、瀏覽器，免安裝虛擬音效卡。",
+      hl1t: "Gemini Live 即時串流＋雙軌不掉字", hl1d: "邊說邊出字幕，全程本機錄音保底；斷線自動由備份引擎無縫接手。",
       hl2t: "說中文即時翻英日文", hl2d: "內建繁中、簡中、英文、日文跨語輸出，遙控器一鍵切換。",
-      hl3t: "電視風格雙語大字字幕", hl3d: "沒有文字輸入框時也能像看電視一樣在螢幕直接顯示大字幕。",
-      hl4t: "15 顆鍵自由玩出花樣", hl4d: "單擊、雙擊、長按各自獨立，還能一鍵選字與執行鍵盤巨集。",
-      ch1Tag: "第 1 章", ch1Title: "認識你手上的 G9N9N 遙控器", ch1Sub: "點擊遙控器上的圓點或右側按鍵，立即看懂每一顆鍵！",
+      hl3t: "電視風格雙語大字字幕", hl3d: "沒有游標也能像看電視顯示大字幕，氣泡自動閃避絕不閃爍。",
+      hl4t: "長語音開關＋15 鍵自由玩", hl4d: "支援長語音一鍵續錄、角落讀秒圓環、選字模式與多步驟鍵盤巨集。",
+      ch1Tag: "第 1 章", ch1Title: "認識你手上的 G9N9N 遙控器", ch1Sub: "點擊遙控器上的任意按鍵或右側卡片，立即看懂每一顆鍵！",
       edPrefix: "預設／推薦：",
       ch1Note: "<strong>小知識：</strong>遙控器底部正中央有一顆隱藏的<strong>白色 LED 指示燈</strong>（配對時會閃爍）；電源鍵與訊號源鍵中間的橫向小孔則是<strong>麥克風收音孔</strong>，說話時手指請避開它，收音會更清晰！",
       ch2Tag: "第 2 章", ch2Title: "藍牙配對與啟動 HiBiKi AI", ch2Sub: "第一次使用只需 3 分鐘，之後開機自動連上",
@@ -1481,21 +1509,23 @@
       ch2s4t: "解壓縮並開啟 HiBiKi AI（免安裝便攜版）", ch2s4d: "到 GitHub 下載最新的 <code>Portable.zip</code> 解壓縮到任意資料夾，雙擊 <strong>Hibiki.exe</strong> 即可啟動。首次打開可點左側「<strong>首次啟動</strong>」分頁，照著清單逐一打勾確認所有條件！",
       navDevice: "裝置", navButtons: "按鍵", navVoice: "語音", navFirstRun: "首次啟動",
       uiConnected: "已連線", uiPowerNormal: "省電：普通", uiHeroModel: "Google TV 遙控器（G9N9N）",
+      uiTopTheme: "☀ 淺色 / 🌙 深色 / 系統", uiHeroMeta: "製造商：Google Inc. · 韌體：26.5", uiFwGuideLink: "韌體與長語音指南 ↗",
       uiRecheck: "↻ 重新檢查", uiBtSettings: "藍牙設定 ↗", uiSelectDev: "選擇裝置",
       uiTileKey: "按鍵接收", uiTileSvc: "遙控器服務", uiTileUpd: "檢查更新（GitHub）",
       uiReady: "已就緒", uiRunning: "運行中",
-      ch2c1: "看左下角是否顯示<strong>綠色 ● 已連線</strong>與目前電量％數，代表遙控器已成功接上。",
-      ch2c2: "若畫面還沒顯示 G9N9N，點右上角<strong>「選擇裝置」</strong>勾選 Google TV 遙控器即可。",
-      ch2c3: "確認<strong>「遙控器服務」</strong>亮起綠色<strong>運行中</strong>；日後也能直接點右側「檢查更新」抓 GitHub 最新版。",
-      ch3Tag: "第 3 章", ch3Title: "選擇你的 AI 語音大腦（國語 / 廣東話 / 台語攻略）", ch3Sub: "點擊下方三張卡片，立即體驗不同引擎怎麼設定",
+      ch2c1: "看左下角是否顯示<strong>綠色 ● 已連線</strong>與電量；遙控器正下方會顯示<strong>製造商、韌體版本</strong>與指南連結。",
+      ch2c2: "若畫面還沒顯示 G9N9N，點右上角<strong>「選擇裝置」</strong>勾選，或點<strong>「探測其他遙控器」</strong>檢查任意藍牙控的 BLE GATT 與韌體。",
+      ch2c3: "確認<strong>「遙控器服務」</strong>亮起綠色<strong>運行中</strong>；頂部標題列可直接切換淺色／深色／系統外觀，通用設定皆精簡成緊湊單列。",
+      ch3Tag: "第 3 章", ch3Title: "選擇你的 AI 語音大腦（Live 即時串流 / 國語 / 廣東話 / 台語）", ch3Sub: "點擊下方卡片，立即體驗不同引擎與備援怎麼設定",
+      engLiveBadge: "即時串流＋備援", engLiveDesc: "選 <code>gemini-transcribe-live-1</code> 邊說邊出字幕，全程保留原音，斷線自動由<strong>備份引擎</strong>無縫接手絕不掉字！",
       engGemBadge: "國語最推薦", engGemDesc: "免費額度充足、標點符號自然、跨語言翻譯極強。中文以<strong>標準國語</strong>表現最佳。",
       engGroqBadge: "廣東話首選", engGroqDesc: "回應速度超快、支援免費額度，<strong>國語、廣東話（粵語）與多語混講</strong>皆可轉繁體輸出。",
       engLocName: "本機離線 Breeze-ASR-26", engLocBadge: "免網路 / 台語", engLocDesc: "完全不需 API 金鑰、斷網也能用！對<strong>台灣國語、台語與中英夾雜</strong>特別友善。",
       uiVoiceModalTitle: "語音辨識設定", uiVoiceModalSub: "點左側「語音」› 點第一列「設定…」",
       uiLocalModelRow: "本地離線模型（Breeze-ASR-26 · 約 1.56GB）", uiInstallAddon: "一鍵安裝外掛",
       uiCloudVoiceLabel: "雲端 AI 語音打字", uiSave: "保存", uiClose: "關閉",
-      ch3s1t: "到左側「語音」頁，點擊「設定…」", ch3s1d: "在跳出的「語音辨識」視窗中，依你的常用語言挑選 <strong>Gemini</strong>（國語）、<strong>Groq</strong>（廣東話）或 <strong>OpenAI</strong>。每家金鑰分開儲存，互不干擾。",
-      ch3s2t: "貼上 API 金鑰，按下「保存」", ch3s2d: "模型保持預設的<strong>（推薦）專用轉錄模型</strong>即可，按下保存後看到綠色 <strong>「已就緒」</strong> 徽章就代表設定完成！",
+      ch3s1t: "到左側「語音」頁，點擊「設定…」", ch3s1d: "在跳出的「語音辨識」視窗中，挑選 <strong>Gemini</strong>（支援 Live 串流與國語／翻譯）、<strong>Groq</strong>（廣東話）或 <strong>OpenAI</strong>。每家金鑰分開儲存，互不干擾。",
+      ch3s2t: "貼上 API 金鑰，挑選 Live 或專用轉錄模型", ch3s2d: "選 <code>gemini-transcribe-live-1</code> 可開即時串流（含 <strong>SMART／VERBATIM</strong>、語言提示、即時字幕預覽與<strong>備份引擎</strong>），並自動套用常用字字典（上限 1,000 詞）；按下保存亮綠燈即就緒！",
       ch3s3t: "點左下角「+ 建立雲端語音鍵」", ch3s3d: "點一下就會自動建立好語音鍵並連上遙控器。若想要完全免網路，也可以直接點上方的「<strong>安裝</strong>」，一鍵把輕量版升級成內建離線模型的完全版！",
       ch3ApiSummary: "🔑 還沒有 API 金鑰？點我看 2 分鐘免費申請步驟（Google Gemini & Groq）", clickExpand: "點擊展開 ▾",
       ch3ApiGem: "<strong>Google Gemini（免費申請，國語最準）</strong><ol style='margin:6px 0 0;padding-left:20px;'><li>用 Google 帳號登入 <a href='https://aistudio.google.com/apikey' target='_blank' rel='noopener' style='color:var(--accent);'>Google AI Studio</a>。</li><li>點擊「<strong>建立 API 金鑰（Create API Key）</strong>」。</li><li>複製 <code>AIza...</code> 開頭的字串，貼回 HiBiKi AI 按「保存」即可！</li></ol>",
@@ -1508,15 +1538,15 @@
       ch4f1t: "🌐 說中文，直接打出英／日文", ch4f1d: "在「語音」頁可選輸出語言（<strong>繁體中文、簡體中文、English、日本語、原文</strong>）。把遙控器某鍵綁成「<strong>語種輸出切換</strong>」，按一下就會輪流切換並彈出氣泡提示，跟外國客戶聊天超方便！",
       ch4f2t: "✨ 講錯了？「語音修改上一句」", ch4f2d: "不用慢慢按退格！按一下遙控器的「<strong>修正上句</strong>」鍵，螢幕會跳出 30 秒黃色待命提示，這時按住語音鍵說「<em>把三點改成四點半</em>」或「<em>語氣改正式一點</em>」，AI 會直接原地幫你改好！",
       ch4f3t: "📖 常用字字典（專有名詞不打錯）", ch4f3d: "遇到姓名、公司名或術語常被聽錯？在「語音辨識設定 › <strong>常用字字典…</strong>」新增詞彙與常見誤認別名（例：正確「HiBiKi AI」、誤認「希比奇」），系統會自動精準替換。",
-      ch4Note: "<strong>文字輸入小技巧：</strong>預設為「直接輸入」，若遇到少數特殊遊戲或遠端桌面吃不到字，到「語音辨識設定」把文字輸入方式改成<strong>「剪貼簿貼上」</strong>就能順利上字！",
+      ch4Note: "<strong>長語音開關與讀秒圓環：</strong>想一次講超過 15 秒？可把任意按鍵設為<strong>「長語音開關」</strong>（按一下開始、再按一下結束）。原廠 Google G9N9N（FW 26.5）因有 15 秒硬體上限，錄音時螢幕右下角會出現<strong>逆時針讀秒圓環</strong>提醒（無上限副廠控在短語音時會自動隱藏圓環）。若特定軟體吃不到字，可到語音設定改用<strong>「剪貼簿貼上」</strong>。詳見 <a href='./firmware-guide.html' target='_blank' rel='noopener' style='color:var(--accent);text-decoration:underline;'>遙控器韌體與長語音指南 ↗</a>",
       ch5Tag: "第 5 章", ch5Title: "把遙控器變成神隊友：自訂按鍵、選字與巨集", ch5Sub: "點擊下方任一張卡片，感受實機的紫色貝茲連線！",
       gl1: "<strong>單擊</strong>：短按一下（沒設雙擊/長按時按住會連發）", gl2: "<strong>雙擊</strong>：快速連按兩下", gl3: "<strong>長按</strong>：按住約半秒觸發", gl4: "<strong>—</strong>：尚未設定", gl5: "<strong>停用</strong>：停用此按鍵",
       clickCardHint: "點任意卡片切換說明",
       ch5f1t: "⇧ 單手「選字模式」", ch5f1d: "按一下啟動 Shift 鎖定，接著用遙控器方向盤就能輕鬆圈選一段文字；按退格刪除、複製（Ctrl+C）或再按一次即自動解除。",
       ch5f2t: "🎹 鍵盤巨集（一鍵連招）", ch5f2d: "點按鍵頁右下角「<strong>管理鍵盤巨集…</strong>」，可以把「組合鍵 ＋ 固定文字 ＋ 等待毫秒」串成一組步驟（例如一鍵貼上電子郵件簽名檔或自動存檔）。",
-      ch5f3t: "🌍 依軟體自動換按鍵", ch5f3d: "點按鍵頁右上角地球圖示旁的「<strong>＋</strong>」，可幫 Chrome、簡報、YouTube 各自建立專屬按鍵組，切換視窗時會自動切換！底部也支援<strong>匯入／匯出</strong>備份。",
-      ch6Tag: "第 6 章", ch6Title: "電視風格大字字幕（沒有游標也能看清楚）", ch6Sub: "開會簡報、外語翻譯、接大電視時最實用的功能",
-      ch6Intro: "在「語音」頁打開<strong>「電視字幕」</strong>開關，或透過遙控器快速鍵切換。當螢幕上<strong>沒有文字輸入游標</strong>（或設為「總是顯示」）時，你剛說的話就會像電視節目一樣，以超清晰大字直接浮現在螢幕上方！你可以拉動右側滑桿親自試試效果：",
+      ch5f3t: "🌍 依軟體換按鍵＆長語音開關", ch5f3d: "點右上角「<strong>＋</strong>」可依 Chrome、簡報自動切換按鍵組；「語音」動作分類另新增<strong>「長語音開關」</strong>，按一下就能自由說長段！底部也支援<strong>匯入／匯出</strong>完整備份。",
+      ch6Tag: "第 6 章", ch6Title: "電視風格大字字幕（含 Live 即時預覽與防閃避讓）", ch6Sub: "開會簡報、外語翻譯、接大電視時最實用的功能",
+      ch6Intro: "在「語音」頁打開<strong>「電視字幕」</strong>開關，或用遙控器快捷鍵切換。搭配 <strong>Gemini Live 即時字幕預覽</strong>更可邊講邊看暫定文字（游標只送最終定稿不閃爍），且語音氣泡會自動躲開字幕絕不重疊！拉動右側滑桿試試看：",
       tvScreenLabel: "螢幕模擬畫面（完全不搶滑鼠點擊）", tvMetaFmt: (s,p)=>`字體 ${s}px · 高度 ${p}%`,
       tvOrigSample: "今天天氣真好，我們下午去喝咖啡吧", tvOutSample: "今日はいい天気ですね、午後コーヒーを飲みましょう",
       tvSizeLabel: "字幕大小（實機支援 20 – 144 px）", tvPosLabel: "螢幕高度比例（0% 最底 ～ 100% 最頂）",
@@ -1548,8 +1578,12 @@
       a5: "關閉視窗後 HiBiKi AI 會安靜地縮到 Windows 右下角工作列的系統匣（有時藏在「⌃」箭頭裡），背景繼續為你服務。點一下「響」圖示就能重新打開設定視窗；若想徹底關閉，對圖示按右鍵選「完全結束」。",
       q6: "Q6：如何把我的按鍵設定搬到另一台電腦？",
       a6: "到「按鍵」頁左下角點擊<strong>「匯入/匯出」</strong>即可把整組設定存成一個檔案，拿到新電腦再匯入即可完整還原。由於安全隱私設計，API 金鑰與藍牙裝置位址不會寫進匯出檔，在新電腦重新貼上金鑰即可。",
-      footLine: "<strong>HiBiKi AI（響 / Hibiki-Remote v0.1.4）</strong> · Google TV 遙控器 G9N9N 完整圖解使用手冊",
-      footRepo: "GitHub 專案首頁", footRel: "下載最新版本", footHome: "完整技術版說明書",
+      q7: "Q7：為什麼原廠 G9N9N 按住只能講 15 秒？怎麼延長？副廠遙控器會顯示倒數嗎？",
+      a7: "部分 Google 原廠 G9N9N（如 FW 26.5）有硬體 15 秒單次收音上限，因此錄音時螢幕角落會出現<strong>讀秒圓環</strong>提醒（剩 5 秒變黃、3 秒變紅）。若要講更長，建議把遙控器某鍵綁成<strong>「長語音開關」</strong>（按一下開始、再按一下結束，滿 15 秒自動無縫續開下一段）。若是無秒數上限的副廠遙控器，短語音時會自動隱藏倒數圓環！完整說明請見 <a href='./firmware-guide.html' target='_blank' rel='noopener' style='color:var(--accent);text-decoration:underline;'>遙控器韌體與長語音設定指南 ↗</a>。",
+      q8: "Q8：使用 Gemini Live 即時串流時，如果網路晃動斷線會把講過的話弄丟嗎？",
+      a8: "<strong>完全不會掉字！</strong>HiBiKi AI 採用<strong>雙軌全程錄音保底</strong>機制：串流同時本機記憶體會同步完整保留從按下到放開的所有原始音訊。不論是啟動握手失敗或講到一半斷線／逾時，程式都不會打斷你說話，放開後自動將<strong>整段完整音訊</strong>交給你在設定中挑選的<strong>備份引擎</strong>（Gemini REST／Groq／OpenAI／本機 Breeze-ASR-26）接手完成並以氣泡通知。",
+      footLine: "<strong>HiBiKi AI（響 / Hibiki-Remote v0.1.5）</strong> · Google TV 遙控器 G9N9N 完整圖解使用手冊",
+      footRepo: "GitHub 專案首頁", footRel: "下載最新版本", footFw: "遙控器韌體與長語音指南", footHome: "完整技術版說明書",
       mcards: {
         up_1:"↑", left_1:"←", down_1:"↓", back_1:"Del", home_1:"顯示桌面", youtube_1:"選字模式", power_1:"Esc",
         ok_1:"Enter", right_1:"→", vol_up_1:"Vol +", vol_down_1:"Vol −", mic_1:"雲端AI繁中語音", mic_2:"語音模式下暫停",
@@ -1573,6 +1607,7 @@
         input:"訊號源鍵範例：綁定一組「鍵盤巨集」，按一下自動打完一長串常用文字或連續快捷鍵！"
       },
       engines: {
+        gemini_live: { pill:"Live 串流就緒", pillCls:"pill ok hl-ring-green", key:"AIzaSy••••••••••••••••••••••••", model:"（Live 即時串流）gemini-transcribe-live-1  ▾", dialect:"<strong>Live 即時串流＋雙軌備援：</strong>支援 <code>SMART</code>／<code>VERBATIM</code>、語言提示、即時字幕預覽與自動匯入常用字字典（上限 1,000 詞）。若串流失敗或中途斷線，會以本機完整錄音自動交由<strong>備份引擎</strong>完成，絕不掉字！", btn:"+ 建立雲端語音鍵", localPill:"未安裝", localCls:"pill" },
         gemini: { pill:"已就緒", pillCls:"pill ok hl-ring-green", key:"AIzaSy••••••••••••••••••••••••", model:"（推薦）gemini-3.5-transcribe  ▾", dialect:"<strong>方言小提示：</strong>Google 模型中文以標準國語為主（尤其專用轉錄模型），廣東話／台語較弱；講廣東話建議切換到 Groq，講台語建議安裝本機離線 Breeze-ASR-26。", btn:"+ 建立雲端語音鍵", localPill:"未安裝", localCls:"pill" },
         groq: { pill:"已就緒", pillCls:"pill ok hl-ring-green", key:"gsk_••••••••••••••••••••••••••", model:"（推薦）whisper-large-v3-turbo  ▾", dialect:"<strong>方言小提示：</strong>Groq Whisper 速度極快，支援國語、<strong>廣東話（粵語）</strong>及多語混講並轉繁體輸出；講台語建議搭配本機離線模型效果最佳。", btn:"+ 建立雲端語音鍵", localPill:"未安裝", localCls:"pill" },
         openai: { pill:"未設定", pillCls:"pill", key:"輸入 OpenAI API 金鑰（sk-...）", model:"（推薦）gpt-4o-mini-transcribe  ▾", dialect:"<strong>方言小提示：</strong>每家供應商的 API 金鑰各自獨立保存，未填入 OpenAI 金鑰時會如實顯示「未設定」，不會誤亮綠燈。", btn:"+ 建立雲端語音鍵", localPill:"未安裝", localCls:"pill" },
@@ -1600,7 +1635,7 @@
     "zh-CN": {
       htmlLang: "zh-Hans-CN",
       pageTitle: "HiBiKi AI（响）× Google TV 遥控器 G9N9N — 完整图解使用手册",
-      tbBadge: "完整图解使用手册 · v0.1.4",
+      tbBadge: "完整图解使用手册 · v0.1.5",
       tbThemeDark: "🌙 深色阅读",
       tbThemeLight: "☀️ 瓷白模式",
       tbPrint: "🖨️ 打印 / 存 PDF",
@@ -1621,11 +1656,11 @@
       heroLead: "这份手册完全写给普通用户——没有晦涩术语，只需跟着每张实物与界面上的“红／紫标注点”一步步操作，三分钟就能把 Google TV 遥控器变成无线 AI 语音打字机。",
       rm1: "蓝牙配对", rm2: "设置 AI 引擎", rm3: "按住说话出字", rm4: "定制顺手按键",
       heroRemoteBadge: "Google TV 遥控器 · G9N9N",
-      hl1t: "按住说话、松开打字", hl1d: "直接打进微信、Word、浏览器，无需安装虚拟声卡。",
+      hl1t: "Gemini Live 实时流式＋双轨不丢字", hl1d: "边说边出字幕，全程本地录音保底；断线自动由备份引擎无缝接手。",
       hl2t: "说中文实时翻英日文", hl2d: "内置简中、繁中、英文、日文跨语输出，遥控器一键切换。",
-      hl3t: "电视风格双语大字字幕", hl3d: "没有输入框时也能像看电视一样在屏幕上直接显示大字幕。",
-      hl4t: "15 颗按键自由定制", hl4d: "单击、双击、长按各自独立，还能一键选字与运行键盘宏。",
-      ch1Tag: "第 1 章", ch1Title: "认识你手上的 G9N9N 遥控器", ch1Sub: "点击遥控器上的圆点或右侧按键，立刻看懂每一颗键！",
+      hl3t: "电视风格双语大字字幕", hl3d: "没有输入框也能像看电视显示大字幕，气泡自动避让绝不闪烁。",
+      hl4t: "长语音开关＋15 键自由玩", hl4d: "支持长语音一键续录、角落读秒圆环、选字模式与多步骤键盘宏。",
+      ch1Tag: "第 1 章", ch1Title: "认识你手上的 G9N9N 遥控器", ch1Sub: "点击遥控器上的任意按键或右侧卡片，立刻看懂每一颗键！",
       edPrefix: "默认／推荐：",
       ch1Note: "<strong>小知识：</strong>遥控器底部正中央有一颗隐藏的<strong>白色 LED 指示灯</strong>（配对时会闪烁）；电源键与信号源键中间的横向小孔是<strong>麦克风收音孔</strong>，说话时手指请避开它，收音更清晰！",
       ch2Tag: "第 2 章", ch2Title: "蓝牙配对与启动 HiBiKi AI", ch2Sub: "首次使用只需 3 分钟，之后开机自动连上",
@@ -1636,21 +1671,23 @@
       ch2s4t: "解压并打开 HiBiKi AI（免安装便携版）", ch2s4d: "在 GitHub 下载最新 <code>Portable.zip</code> 解压到任意文件夹，双击 <strong>Hibiki.exe</strong> 即可运行。首次打开可点击左侧“<strong>首次启动</strong>”页，按清单逐项勾选检查！",
       navDevice: "设备", navButtons: "按键", navVoice: "语音", navFirstRun: "首次启动",
       uiConnected: "已连接", uiPowerNormal: "省电：普通", uiHeroModel: "Google TV 遥控器（G9N9N）",
+      uiTopTheme: "☀ 浅色 / 🌙 深色 / 系统", uiHeroMeta: "制造商：Google Inc. · 固件：26.5", uiFwGuideLink: "固件与长语音指南 ↗",
       uiRecheck: "↻ 重新检查", uiBtSettings: "蓝牙设置 ↗", uiSelectDev: "选择设备",
       uiTileKey: "按键接收", uiTileSvc: "遥控器服务", uiTileUpd: "检查更新（GitHub）",
       uiReady: "已就绪", uiRunning: "运行中",
-      ch2c1: "看左下角是否显示<strong>绿色 ● 已连接</strong>与当前电量百分比，代表遥控器已成功接通。",
-      ch2c2: "如果画面未显示 G9N9N，点击右上角<strong>“选择设备”</strong>勾选 Google TV 遥控器即可。",
-      ch2c3: "确认<strong>“遥控器服务”</strong>亮起绿色<strong>运行中</strong>；日后也可点右侧“检查更新”获取 GitHub 最新版。",
-      ch3Tag: "第 3 章", ch3Title: "选择你的 AI 语音大脑（普通话 / 粤语 / 闽南语攻略）", ch3Sub: "点击下方三张卡片，立即体验不同引擎怎么配置",
+      ch2c1: "看左下角是否显示<strong>绿色 ● 已连接</strong>与电量；遥控器正下方会显示<strong>制造商、固件版本</strong>与指南链接。",
+      ch2c2: "如果画面未显示 G9N9N，点击右上角<strong>“选择设备”</strong>勾选，或打开<strong>“探测其他遥控器”</strong>检查任意蓝牙遥控的 BLE GATT 与固件。",
+      ch2c3: "确认<strong>“遥控器服务”</strong>亮起绿色<strong>运行中</strong>；顶部标题栏可直接切换浅色／深色／系统主题，通用设置精简为紧凑单行。",
+      ch3Tag: "第 3 章", ch3Title: "选择你的 AI 语音大脑（Live 实时流式 / 普通话 / 粤语 / 闽南语）", ch3Sub: "点击下方卡片，立即体验不同引擎与备份怎么配置",
+      engLiveBadge: "实时流式＋备份", engLiveDesc: "选 <code>gemini-transcribe-live-1</code> 边说边出字幕，全程保留原音，断线自动由<strong>备份引擎</strong>无缝接手绝不丢字！",
       engGemBadge: "普通话最推荐", engGemDesc: "免费额度充足、标点自然、跨语言翻译极强。中文以<strong>标准普通话</strong>表现最佳。",
       engGroqBadge: "粤语首选", engGroqDesc: "响应极快、支持免费额度，<strong>普通话、粤语（广东话）与多语混说</strong>均可流畅识别。",
       engLocName: "本地离线 Breeze-ASR-26", engLocBadge: "免网络 / 方言", engLocDesc: "无需 API 密钥、断网也能用！对<strong>国语、闽南语（台语）与中英夹杂</strong>特别友好。",
       uiVoiceModalTitle: "语音识别设置", uiVoiceModalSub: "点左侧“语音”› 点第一行“设置…”",
       uiLocalModelRow: "本地离线模型（Breeze-ASR-26 · 约 1.56GB）", uiInstallAddon: "一键安装插件",
       uiCloudVoiceLabel: "云端 AI 语音打字", uiSave: "保存", uiClose: "关闭",
-      ch3s1t: "进入左侧“语音”页，点击“设置…”", ch3s1d: "在弹出的“语音识别”窗口中，按常用语言选择 <strong>Gemini</strong>（普通话）、<strong>Groq</strong>（粤语）或 <strong>OpenAI</strong>。各家密钥独立保存，互不干扰。",
-      ch3s2t: "粘贴 API 密钥，点击“保存”", ch3s2d: "模型保持默认的<strong>（推荐）专用转录模型</strong>即可，保存后看到绿色 <strong>“已就绪”</strong> 徽章即完成！",
+      ch3s1t: "进入左侧“语音”页，点击“设置…”", ch3s1d: "在弹出的“语音识别”窗口中，选择 <strong>Gemini</strong>（支持 Live 流式与普通话／翻译）、<strong>Groq</strong>（粤语）或 <strong>OpenAI</strong>。各家密钥独立保存，互不干扰。",
+      ch3s2t: "粘贴 API 密钥，选择 Live 或专用转录模型", ch3s2d: "选 <code>gemini-transcribe-live-1</code> 可开启实时流式（支持 <strong>SMART／VERBATIM</strong>、语言提示、实时字幕预览与<strong>备份引擎</strong>），并自动注入常用词典（上限 1,000 词）；保存亮绿灯即就绪！",
       ch3s3t: "点击左下角“+ 创建云端语音键”", ch3s3d: "点一下就会自动建好语音键并连上遥控器。如需完全离线免联网，也可点上方“<strong>安装</strong>”，一键将轻量版升级为离线完全版！",
       ch3ApiSummary: "🔑 还没有 API 密钥？点我看 2 分钟免费申请步骤（Google Gemini & Groq）", clickExpand: "点击展开 ▾",
       ch3ApiGem: "<strong>Google Gemini（免费申请，普通话最准）</strong><ol style='margin:6px 0 0;padding-left:20px;'><li>用 Google 账号登录 <a href='https://aistudio.google.com/apikey' target='_blank' rel='noopener' style='color:var(--accent);'>Google AI Studio</a>。</li><li>点击“<strong>Create API Key</strong>”。</li><li>复制 <code>AIza...</code> 开头的密钥，贴回 HiBiKi AI 点击“保存”即可！</li></ol>",
@@ -1663,15 +1700,15 @@
       ch4f1t: "🌐 说中文，直接打出英／日文", ch4f1d: "在“语音”页可选输出语言（<strong>简体中文、繁体中文、English、日本語、原文</strong>）。把遥控器某键绑定为“<strong>语种输出切换</strong>”，按一下即可轮流切换并弹出气泡提示！",
       ch4f2t: "✨ 说错了？“语音修改上一句”", ch4f2d: "不用慢慢删字！按一下“<strong>修正上句</strong>”键，屏幕出现 30 秒黄色待命提示，此时按住语音键说“<em>把三点改成四点半</em>”或“<em>语气改正式一点</em>”，AI 会直接原地改好！",
       ch4f3t: "📖 常用字词典（专有名词不打错）", ch4f3d: "人名、公司名或术语常被听错？在“语音识别设置 › <strong>常用字词典…</strong>”添加正确词与常见误认别名（如正确“HiBiKi AI”、误认“希比奇”），系统会自动精准替换。",
-      ch4Note: "<strong>文字输入小技巧：</strong>默认为“直接输入”，若遇到少数特殊游戏或远程桌面无法上字，到“语音识别设置”把文字输入方式改为<strong>“剪贴板粘贴”</strong>即可！",
+      ch4Note: "<strong>长语音开关与读秒圆环：</strong>想一次讲超过 15 秒？可将任意按键设为<strong>“长语音开关”</strong>（按一下开始、再按一下结束）。原厂 Google G9N9N（FW 26.5）因有 15 秒硬件上限，录音时右下角会显示<strong>逆时针读秒圆环</strong>提醒（无上限副厂控在短语音时自动隐藏圆环）。少数特殊软件无法上字时，可改用<strong>“剪贴板粘贴”</strong>。详见 <a href='./firmware-guide.html' target='_blank' rel='noopener' style='color:var(--accent);text-decoration:underline;'>遥控器固件与长语音指南 ↗</a>",
       ch5Tag: "第 5 章", ch5Title: "把遥控器变成神队友：自定义按键、选字与宏", ch5Sub: "点击下方任意一张卡片，体验实机的紫色贝塞尔连线！",
       gl1: "<strong>单击</strong>：短按一下（未设双击/长按时按住会连发）", gl2: "<strong>双击</strong>：快速连按两下", gl3: "<strong>长按</strong>：按住约半秒触发", gl4: "<strong>—</strong>：尚未设置", gl5: "<strong>禁用</strong>：停用此按键",
       clickCardHint: "点任意卡片切换说明",
       ch5f1t: "⇧ 单手“选字模式”", ch5f1d: "按一下启动 Shift 锁定，接着用遥控器方向盘即可单手框选一段文字；按退格删除、复制（Ctrl+C）或再按一次自动退出。",
       ch5f2t: "🎹 键盘宏（一键连招）", ch5f2d: "点按键页右下角“<strong>管理键盘宏…</strong>”，可将“组合键 ＋ 固定文本 ＋ 延时毫秒”串成一套步骤（例如一键输入常用签名档或保存并编译）。",
-      ch5f3t: "🌍 按软件自动切换按键", ch5f3d: "点按键页右上角地球图标旁的“<strong>＋</strong>”，可为 Chrome、PPT、YouTube 分别建立专属按键方案，切换窗口时自动切换！底部也支持<strong>导入／导出</strong>备份。",
-      ch6Tag: "第 6 章", ch6Title: "电视风格大字字幕（没有光标也能看清楚）", ch6Sub: "开会演示、外语翻译、接大电视时最实用的功能",
-      ch6Intro: "在“语音”页打开<strong>“电视字幕”</strong>开关，或用遥控器快捷键切换。当屏幕上<strong>没有文字输入光标</strong>（或设为“总是显示”）时，你刚说的话就会像电视节目一样，以超清晰大字直接浮现在屏幕上方！拖动右侧滑块亲自体验：",
+      ch5f3t: "🌍 按软件切换按键＆长语音开关", ch5f3d: "点右上角“<strong>＋</strong>”可按 Chrome、PPT 自动切换按键方案；“语音”分类另新增<strong>“长语音开关”</strong>，按一下即可自由说长段！底部也支持<strong>导入／导出</strong>完整备份。",
+      ch6Tag: "第 6 章", ch6Title: "电视风格大字字幕（含 Live 实时预览与防闪避让）", ch6Sub: "开会演示、外语翻译、接大电视时最实用的功能",
+      ch6Intro: "在“语音”页打开<strong>“电视字幕”</strong>开关，或用遥控器快捷键切换。搭配 <strong>Gemini Live 实时字幕预览</strong>更可边讲边看暂定文字（光标仅输入最终定稿不闪烁），且语音气泡会自动避让字幕绝不重叠！拖动右侧滑块体验：",
       tvScreenLabel: "屏幕模拟画面（完全不抢鼠标点击）", tvMetaFmt: (s,p)=>`字号 ${s}px · 高度 ${p}%`,
       tvOrigSample: "今天天气真好，我们下午去喝咖啡吧", tvOutSample: "今日はいい天気ですね、午後コーヒーを飲みましょう",
       tvSizeLabel: "字幕大小（实机支持 20 – 144 px）", tvPosLabel: "屏幕高度比例（0% 最底 ～ 100% 最顶）",
@@ -1703,8 +1740,12 @@
       a5: "关闭窗口后 HiBiKi AI 会安静缩到 Windows 右下角任务栏托盘（有时藏在“⌃”箭头里），在后台继续服务。点击“响”图标即可再次打开设置；如需彻底退出，右键图标选“完全退出”。",
       q6: "Q6：如何把我的按键配置迁移到另一台电脑？",
       a6: "到“按键”页左下角点击<strong>“导入/导出”</strong>即可把整套配置存为一个文件，在新电脑导入即可完整恢复。出于安全隐私设计，API 密钥与蓝牙地址不会写入导出文件，在新电脑重新粘贴密钥即可。",
-      footLine: "<strong>HiBiKi AI（响 / Hibiki-Remote v0.1.4）</strong> · Google TV 遥控器 G9N9N 完整图解使用手册",
-      footRepo: "GitHub 项目首页", footRel: "下载最新版本", footHome: "完整技术版说明书",
+      q7: "Q7：为什么原厂 G9N9N 按住只能说 15 秒？怎么延长？副厂控会显示倒计时吗？",
+      a7: "部分 Google 原厂 G9N9N（如 FW 26.5）有硬件 15 秒单次收音上限，因此录音时屏幕角落会出现<strong>读秒圆环</strong>提醒（剩 5 秒变黄、3 秒变红）。若需讲更长，可将任意键绑定为<strong>“长语音开关”</strong>（按一下开始、再按一下结束，满 15 秒自动续录下一段）。无秒数上限的副厂遥控器在短语音时会自动隐藏圆环！详见 <a href='./firmware-guide.html' target='_blank' rel='noopener' style='color:var(--accent);text-decoration:underline;'>遥控器固件与长语音设置指南 ↗</a>。",
+      q8: "Q8：使用 Gemini Live 实时流式时，网络抖动断线会丢字吗？",
+      a8: "<strong>绝不丢字！</strong>HiBiKi AI 采用<strong>双轨全程完整录音保底</strong>机制：流式传输同时本地内存完整保留整段原始音频。无论启动失败或中途断线／超时，均不打断录音，松开后自动将<strong>完整音频</strong>交由你设定的<strong>备份引擎</strong>（Gemini REST／Groq／OpenAI／本地 Breeze-ASR-26）接手完成并弹出气泡提醒。",
+      footLine: "<strong>HiBiKi AI（响 / Hibiki-Remote v0.1.5）</strong> · Google TV 遥控器 G9N9N 完整图解使用手册",
+      footRepo: "GitHub 项目首页", footRel: "下载最新版本", footFw: "遥控器固件与长语音指南", footHome: "完整技术版说明书",
       mcards: {
         up_1:"↑", left_1:"←", down_1:"↓", back_1:"Del", home_1:"显示桌面", youtube_1:"选字模式", power_1:"Esc",
         ok_1:"Enter", right_1:"→", vol_up_1:"Vol +", vol_down_1:"Vol −", mic_1:"云端AI语音", mic_2:"语音模式下暂停",
@@ -1728,6 +1769,7 @@
         input:"信号源键示例：绑定一组“键盘宏”，按一下自动输入一长串常用文本或连续快捷键！"
       },
       engines: {
+        gemini_live: { pill:"Live 流式就绪", pillCls:"pill ok hl-ring-green", key:"AIzaSy••••••••••••••••••••••••", model:"（Live 实时流式）gemini-transcribe-live-1  ▾", dialect:"<strong>Live 实时流式＋双轨备份：</strong>支持 <code>SMART</code>／<code>VERBATIM</code>、语言提示、实时字幕预览与自动注入常用词典（上限 1,000 词）。若流式失败或中途断线，自动以本地完整录音交由<strong>备份引擎</strong>完成，绝不丢字！", btn:"+ 创建云端语音键", localPill:"未安装", localCls:"pill" },
         gemini: { pill:"已就绪", pillCls:"pill ok hl-ring-green", key:"AIzaSy••••••••••••••••••••••••", model:"（推荐）gemini-3.5-transcribe  ▾", dialect:"<strong>方言提示：</strong>Google 模型中文以标准普通话为主（尤其专用转录模型），粤语／闽南语较弱；讲粤语建议切换至 Groq，讲闽南语建议安装本地离线 Breeze-ASR-26。", btn:"+ 创建云端语音键", localPill:"未安装", localCls:"pill" },
         groq: { pill:"已就绪", pillCls:"pill ok hl-ring-green", key:"gsk_••••••••••••••••••••••••••", model:"（推荐）whisper-large-v3-turbo  ▾", dialect:"<strong>方言提示：</strong>Groq Whisper 速度极快，支持普通话、<strong>粤语（广东话）</strong>及多语混说并输出中文；讲闽南语建议搭配本地离线模型效果最佳。", btn:"+ 创建云端语音键", localPill:"未安装", localCls:"pill" },
         openai: { pill:"未设置", pillCls:"pill", key:"输入 OpenAI API 密钥（sk-...）", model:"（推荐）gpt-4o-mini-transcribe  ▾", dialect:"<strong>方言提示：</strong>各家供应商的 API 密钥独立保存，未填 OpenAI 密钥时会如实显示“未设置”，不会误亮绿灯。", btn:"+ 创建云端语音键", localPill:"未安装", localCls:"pill" },
@@ -1755,7 +1797,7 @@
     "en": {
       htmlLang: "en",
       pageTitle: "HiBiKi AI × Google TV Remote (G9N9N) — Complete Visual User Manual",
-      tbBadge: "Visual User Manual · v0.1.4",
+      tbBadge: "Visual User Manual · v0.1.5",
       tbThemeDark: "🌙 Dark Mode",
       tbThemeLight: "☀️ Porcelain Mode",
       tbPrint: "🖨️ Print / Save PDF",
@@ -1776,11 +1818,11 @@
       heroLead: "Written 100% for everyday humans—zero technical jargon. Just follow the numbered crimson & violet pins on every visual, and turn your Google TV remote into a wireless AI voice keyboard in 3 minutes.",
       rm1: "Pair Remote", rm2: "Pick AI Engine", rm3: "Hold & Speak", rm4: "Customize Keys",
       heroRemoteBadge: "Google TV Remote · G9N9N",
-      hl1t: "Hold to Speak, Release to Type", hl1d: "Types directly into Slack, Word, browsers & chat—no virtual audio cable required.",
+      hl1t: "Gemini Live Streaming + Full Backup", hl1d: "Live captions as you speak with full-PCM local backup—never drops a word if disconnected.",
       hl2t: "Speak & Translate Instantly", hl2d: "Output in Traditional/Simplified Chinese, English, or Japanese with one remote tap.",
-      hl3t: "TV-Style Big Subtitles", hl3d: "No text cursor on screen? Display crisp TV-like bilingual captions automatically.",
-      hl4t: "15 Buttons, Endless Tricks", hl4d: "Independent single-click, double-click, long-press, text selection & keyboard macros.",
-      ch1Tag: "Chapter 1", ch1Title: "Meet Your Google TV Remote (G9N9N)", ch1Sub: "Click any numbered dot or button card to see what it does!",
+      hl3t: "TV-Style Big Subtitles", hl3d: "No cursor on screen? Crisp TV captions appear while bubbles auto-dodge without flicker.",
+      hl4t: "Long Speech Toggle + 15 Custom Keys", hl4d: "One-tap long speech, corner countdown ring, text selection & keyboard macros.",
+      ch1Tag: "Chapter 1", ch1Title: "Meet Your Google TV Remote (G9N9N)", ch1Sub: "Click any button on the remote or a card on the right to see what it does!",
       edPrefix: "Default / Tip: ",
       ch1Note: "<strong>Good to know:</strong> A hidden <strong>white LED indicator</strong> sits near the bottom front edge (flashes when pairing). The tiny horizontal slot between Power and Input is the <strong>microphone pinhole</strong>—keep your finger clear of it for crystal-clear voice pickup!",
       ch2Tag: "Chapter 2", ch2Title: "Bluetooth Pairing & Launching HiBiKi AI", ch2Sub: "Pair once in 3 minutes—auto-reconnects every time after",
@@ -1791,21 +1833,23 @@
       ch2s4t: "Unzip & Launch HiBiKi AI (Portable Edition)", ch2s4d: "Download the latest <code>Portable.zip</code> from GitHub, unzip anywhere, and double-click <strong>Hibiki.exe</strong>. Open the <strong>First Run</strong> tab on the left for a quick guided checklist!",
       navDevice: "Device", navButtons: "Buttons", navVoice: "Voice", navFirstRun: "First Run",
       uiConnected: "Connected", uiPowerNormal: "Power: Normal", uiHeroModel: "Google TV Remote (G9N9N)",
+      uiTopTheme: "☀ Light / 🌙 Dark / System", uiHeroMeta: "Maker: Google Inc. · FW: 26.5", uiFwGuideLink: "Firmware & Long-Speech Guide ↗",
       uiRecheck: "↻ Recheck", uiBtSettings: "Bluetooth ↗", uiSelectDev: "Select Device",
       uiTileKey: "Key Input", uiTileSvc: "Remote Service", uiTileUpd: "Check Updates (GitHub)",
       uiReady: "Ready", uiRunning: "Running",
-      ch2c1: "Check the bottom-left corner for the <strong>green ● Connected</strong> status and battery percentage.",
-      ch2c2: "If G9N9N isn't shown automatically, click <strong>Select Device</strong> and pick Google TV Remote.",
-      ch2c3: "Make sure <strong>Remote Service</strong> shows green <strong>Running</strong>. Click Check Updates anytime for the latest GitHub release.",
-      ch3Tag: "Chapter 3", ch3Title: "Choose Your AI Voice Engine (Languages & Dialects)", ch3Sub: "Click any card below to preview its setup",
+      ch2c1: "Check bottom-left for <strong>green ● Connected</strong> & battery; right below the remote photo you'll see <strong>manufacturer, firmware</strong> & the guide link.",
+      ch2c2: "If G9N9N isn't listed, click <strong>Select Device</strong>, or use the built-in <strong>BLE GATT / Firmware Tester</strong> to inspect any Bluetooth remote.",
+      ch2c3: "Ensure <strong>Remote Service</strong> is green <strong>Running</strong>. Switch Light/Dark/System right in the top title bar; general switches sit in neat single rows.",
+      ch3Tag: "Chapter 3", ch3Title: "Choose Your AI Voice Engine (Live Streaming & Dialects)", ch3Sub: "Click any card below to preview its setup & backup engine",
+      engLiveBadge: "Live Stream + Backup", engLiveDesc: "Pick <code>gemini-transcribe-live-1</code> for instant live captions while retaining full local audio—auto-hands off to your <strong>Fallback Engine</strong> on disconnect!",
       engGemBadge: "Best for Mandarin & Translate", engGemDesc: "Generous free tier, natural punctuation & top-notch translation. Best for <strong>Standard Mandarin, English & Japanese</strong>.",
       engGroqBadge: "Best for Cantonese & Speed", engGroqDesc: "Blazing fast with a free tier. Excels at <strong>Cantonese, Mandarin & multilingual mixing</strong>.",
       engLocName: "Offline Breeze-ASR-26", engLocBadge: "100% Offline / Taiwanese", engLocDesc: "Zero API key, works without internet! Great for <strong>Taiwanese Hokkien, Mandarin & code-switching</strong>.",
       uiVoiceModalTitle: "Voice Recognition Settings", uiVoiceModalSub: "Go to Voice tab › Click Settings…",
       uiLocalModelRow: "Local Offline Model (Breeze-ASR-26 · ~1.56 GB)", uiInstallAddon: "Install Add-on",
       uiCloudVoiceLabel: "Cloud AI Voice Typing", uiSave: "Save", uiClose: "Close",
-      ch3s1t: "Open the Voice tab and click “Settings…”", ch3s1d: "Pick <strong>Gemini</strong> (Mandarin / Translate), <strong>Groq</strong> (Cantonese / Fast Whisper), or <strong>OpenAI</strong>. Each provider saves its own API key independently.",
-      ch3s2t: "Paste your API key and click “Save”", ch3s2d: "Keep the recommended dedicated transcription model selected. Once you see the green <strong>Ready</strong> badge, you're all set!",
+      ch3s1t: "Open the Voice tab and click “Settings…”", ch3s1d: "Pick <strong>Gemini</strong> (Live streaming + Mandarin/Translation), <strong>Groq</strong> (Cantonese / Fast Whisper), or <strong>OpenAI</strong>. Each provider saves its key independently.",
+      ch3s2t: "Paste your API key & choose Live or Dedicated model", ch3s2d: "Pick <code>gemini-transcribe-live-1</code> for Live streaming (<strong>SMART / VERBATIM</strong>, language hints, interim captions, 1,000-term dictionary & <strong>Fallback Engine</strong>), or keep the default REST transcription model!",
       ch3s3t: "Click “+ Create Cloud Voice Key”", ch3s3d: "One click creates and links your voice key. Prefer 100% offline use? Click <strong>Install</strong> above to download the offline add-on directly from GitHub!",
       ch3ApiSummary: "🔑 Need a free API key? Click for the 2-minute guide (Google Gemini & Groq)", clickExpand: "Expand ▾",
       ch3ApiGem: "<strong>Google Gemini (Free Tier)</strong><ol style='margin:6px 0 0;padding-left:20px;'><li>Sign in to <a href='https://aistudio.google.com/apikey' target='_blank' rel='noopener' style='color:var(--accent);'>Google AI Studio</a> with your Google account.</li><li>Click <strong>Create API Key</strong>.</li><li>Copy the <code>AIza...</code> key, paste it into HiBiKi AI, and click <strong>Save</strong>!</li></ol>",
@@ -1818,15 +1862,15 @@
       ch4f1t: "🌐 Speak One Language, Type Another", ch4f1d: "Choose your output language (<strong>Traditional/Simplified Chinese, English, Japanese, or Original</strong>). Bind a remote key to <strong>Cycle Output Language</strong> to switch on the fly with a screen toast!",
       ch4f2t: "✨ Made a Slip? “Voice Edit Last Sentence”", ch4f2d: "Don't spam Backspace! Tap your <strong>Edit Last</strong> key to open a 30-second yellow standby prompt, then hold the mic key and say <em>“Change 3 PM to 4:30 PM”</em>—AI rewrites it in place!",
       ch4f3t: "📖 Custom Dictionary (Nail Every Name)", ch4f3d: "Fix tricky names or jargon once and for all in <strong>Voice Settings › Custom Dictionary…</strong> (e.g., correct “HiBiKi AI” with misheard aliases) for automatic replacement.",
-      ch4Note: "<strong>Typing compatibility tip:</strong> Direct typing is on by default. If a remote desktop or special app ignores direct input, switch to <strong>Clipboard Paste</strong> in Voice Settings.",
+      ch4Note: "<strong>Long Speech Toggle & Countdown Ring:</strong> Need more than 15 seconds? Bind any key to <strong>Long Speech Toggle</strong> (tap once to start, tap again to stop). OEM Google G9N9N (FW 26.5) shows a <strong>corner circular countdown ring</strong> for its 15s hardware cap, while uncapped compatible remotes automatically hide the ring in short speech. See <a href='./firmware-guide.html' target='_blank' rel='noopener' style='color:var(--accent);text-decoration:underline;'>Firmware & Long-Speech Guide ↗</a>.",
       ch5Tag: "Chapter 5", ch5Title: "Make the Remote Yours: Custom Buttons & Macros", ch5Sub: "Click any card below to watch the purple Bézier wire lock onto the button!",
       gl1: "<strong>Single Click</strong>: Tap once (holds & repeats if double/long are unset)", gl2: "<strong>Double Click</strong>: Tap twice quickly", gl3: "<strong>Long Press</strong>: Hold ~0.5s", gl4: "<strong>—</strong>: Unset", gl5: "<strong>Disabled</strong>: Blocked",
       clickCardHint: "Click any card for tips",
       ch5f1t: "⇧ One-Handed “Text Selection Mode”", ch5f1d: "Tap once to lock Shift—now the D-pad highlights text effortlessly! Automatically releases when you press Backspace, Copy (Ctrl+C), or toggle again.",
       ch5f2t: "🎹 Keyboard Macros (One-Tap Combos)", ch5f2d: "Click <strong>Manage Keyboard Macros…</strong> to chain shortcuts, fixed text snippets, and delays into a single button press (like pasting your email signature).",
-      ch5f3t: "🌍 Per-App Auto Profiles", ch5f3d: "Click the <strong>+</strong> beside the globe icon at top-right to build custom layouts for Chrome, PowerPoint, or YouTube—switches automatically with your active window! Also supports <strong>Import / Export</strong>.",
-      ch6Tag: "Chapter 6", ch6Title: "TV-Style Live Subtitles (Even Without a Cursor)", ch6Sub: "Perfect for meetings, presentations, language translation & TV setups",
-      ch6Intro: "Turn on <strong>TV Subtitles</strong> in the Voice tab or toggle via remote button. Whenever <strong>no text cursor is active</strong> (or set to Always Show), your spoken words appear as crisp TV captions—completely click-through! Drag the sliders to try:",
+      ch5f3t: "🌍 Per-App Profiles & Long Speech Key", ch5f3d: "Click <strong>+</strong> beside the globe icon to auto-switch layouts per app; bind <strong>Long Speech Toggle</strong> under Voice actions for hands-free long dictation! Also supports <strong>Import / Export</strong>.",
+      ch6Tag: "Chapter 6", ch6Title: "TV-Style Live Subtitles (Interim Preview & Zero-Flicker Dodge)", ch6Sub: "Perfect for meetings, presentations, language translation & TV setups",
+      ch6Intro: "Turn on <strong>TV Subtitles</strong> in Voice or toggle via remote. With <strong>Gemini Live Interim Preview</strong>, watch words appear live on captions while your cursor only gets final text—and voice bubbles auto-dodge subtitles cleanly! Drag sliders to try:",
       tvScreenLabel: "Desktop Preview (Click-Through Overlay)", tvMetaFmt: (s,p)=>`Font ${s}px · Height ${p}%`,
       tvOrigSample: "Lovely weather today—shall we grab coffee this afternoon?", tvOutSample: "今日はいい天気ですね、午後コーヒーを飲みましょう",
       tvSizeLabel: "Subtitle Size (App supports 20 – 144 px)", tvPosLabel: "Screen Height Ratio (0% Bottom – 100% Top)",
@@ -1858,8 +1902,12 @@
       a5: "HiBiKi AI quietly minimizes to the Windows system tray (bottom-right taskbar, sometimes under “⌃”) so your remote keeps working in the background. Click the “響” icon to reopen, or right-click › <strong>Quit Completely</strong>.",
       q6: "Q6: How do I move my button layouts to another PC?",
       a6: "In the Buttons tab, click <strong>Import / Export</strong> at bottom-left to save a single portable file. For your privacy, API keys and Bluetooth addresses are never exported—just re-paste your API key on the new PC.",
-      footLine: "<strong>HiBiKi AI (Hibiki-Remote v0.1.4)</strong> · Complete Illustrated Manual for Google TV Remote (G9N9N)",
-      footRepo: "GitHub Repository", footRel: "Download Latest", footHome: "Detailed Technical Manual",
+      q7: "Q7: Why does an OEM G9N9N stop after 15 seconds? How do I speak longer?",
+      a7: "Some OEM Google G9N9N remotes (e.g. FW 26.5) enforce a 15-second hardware mic limit, so HiBiKi AI displays a <strong>corner circular countdown ring</strong> (amber at 5s, red at 3s). Bind any key to <strong>Long Speech Toggle</strong> to seamlessly chain segments past 15s! Uncapped third-party remotes automatically hide the countdown ring during short speech. See the <a href='./firmware-guide.html' target='_blank' rel='noopener' style='color:var(--accent);text-decoration:underline;'>Firmware & Long-Speech Guide ↗</a>.",
+      q8: "Q8: If Gemini Live WebSocket disconnects mid-sentence, will I lose what I said?",
+      a8: "<strong>Never!</strong> HiBiKi AI uses <strong>dual-track full-recording buffering</strong>: the entire raw 16 kHz PCM stream is kept in memory from press to release. On handshake failure, mid-stream drop, or timeout, recording continues uninterrupted and the complete audio is automatically finished by your chosen <strong>Fallback Engine</strong> (Gemini REST, Groq, OpenAI, or local Breeze-ASR-26) with a subtle toast notice.",
+      footLine: "<strong>HiBiKi AI (Hibiki-Remote v0.1.5)</strong> · Complete Illustrated Manual for Google TV Remote (G9N9N)",
+      footRepo: "GitHub Repository", footRel: "Download Latest", footFw: "Firmware & Long-Speech Guide", footHome: "Detailed Technical Manual",
       mcards: {
         up_1:"↑", left_1:"←", down_1:"↓", back_1:"Del", home_1:"Desktop", youtube_1:"Select Mode", power_1:"Esc",
         ok_1:"Enter", right_1:"→", vol_up_1:"Vol +", vol_down_1:"Vol −", mic_1:"Cloud AI Voice", mic_2:"Paused in Voice Mode",
@@ -1883,6 +1931,7 @@
         input:"Input Key Example: Bound to a Keyboard Macro—fire off signatures or multi-step shortcuts in one click!"
       },
       engines: {
+        gemini_live: { pill:"Live Ready", pillCls:"pill ok hl-ring-green", key:"AIzaSy••••••••••••••••••••••••", model:"(Live Streaming) gemini-transcribe-live-1  ▾", dialect:"<strong>Live Streaming + Dual-Track Backup:</strong> Supports <code>SMART</code> / <code>VERBATIM</code>, language hints, interim subtitles & auto-injected custom dictionary (up to 1,000 terms). Any drop seamlessly falls back with full audio to your <strong>Fallback Engine</strong>!", btn:"+ Create Cloud Voice Key", localPill:"Not Installed", localCls:"pill" },
         gemini: { pill:"Ready", pillCls:"pill ok hl-ring-green", key:"AIzaSy••••••••••••••••••••••••", model:"(Recommended) gemini-3.5-transcribe  ▾", dialect:"<strong>Language Tip:</strong> Google models excel at Standard Mandarin, English & translation. For Cantonese switch to Groq; for Taiwanese Hokkien install offline Breeze-ASR-26.", btn:"+ Create Cloud Voice Key", localPill:"Not Installed", localCls:"pill" },
         groq: { pill:"Ready", pillCls:"pill ok hl-ring-green", key:"gsk_••••••••••••••••••••••••••", model:"(Recommended) whisper-large-v3-turbo  ▾", dialect:"<strong>Language Tip:</strong> Groq Whisper is ultra-fast and excels at <strong>Cantonese</strong>, Mandarin & multilingual speech.", btn:"+ Create Cloud Voice Key", localPill:"Not Installed", localCls:"pill" },
         openai: { pill:"Not Set", pillCls:"pill", key:"Enter OpenAI API Key (sk-...)", model:"(Recommended) gpt-4o-mini-transcribe  ▾", dialect:"<strong>Language Tip:</strong> Each provider stores its key separately—OpenAI honestly shows “Not Set” until you save its key.", btn:"+ Create Cloud Voice Key", localPill:"Not Installed", localCls:"pill" },
@@ -1910,7 +1959,7 @@
     "ja": {
       htmlLang: "ja",
       pageTitle: "HiBiKi AI（響）× Google TV リモコン G9N9N — 図解ユーザーマニュアル",
-      tbBadge: "完全図解マニュアル · v0.1.4",
+      tbBadge: "完全図解マニュアル · v0.1.5",
       tbThemeDark: "🌙 ダーク表示",
       tbThemeLight: "☀️ ライト表示",
       tbPrint: "🖨️ 印刷 / PDF保存",
@@ -1931,11 +1980,11 @@
       heroLead: "専門用語はいっさい使わない、はじめての方向け完全ガイドです。写真と画面上の「赤・紫のピン」に沿って進めるだけで、3分で Google TV リモコンがワイヤレス AI 音声入力機に変わります。",
       rm1: "ペアリング", rm2: "AIエンジン設定", rm3: "押して話す", rm4: "ボタン自由設定",
       heroRemoteBadge: "Google TV リモコン · G9N9N",
-      hl1t: "押して話し、離すと文字入力", hl1d: "LINE・Word・ブラウザへ直接入力。仮想オーディオドライバ不要。",
+      hl1t: "Gemini Live ストリーミング＋完全録音予備", hl1d: "話しながら字幕表示＆全音声をローカル保持。切断時もバックアップが自動引継ぎ。",
       hl2t: "話すだけで多言語に即翻訳", hl2d: "日本語・英語・繁体/簡体中国語の出力切替をリモコン1ボタンで。",
-      hl3t: "テレビ風の特大2言語字幕", hl3d: "入力カーソルがなくてもテレビ番組のように画面に字幕を表示。",
-      hl4t: "15ボタンを自由にカスタマイズ", hl4d: "単押し・2回押し・長押しを個別設定。文字選択やマクロも搭載。",
-      ch1Tag: "第 1 章", ch1Title: "お手元の G9N9N リモコンを見てみよう", ch1Sub: "リモコン上の番号または右のカードをクリックすると役割がわかります！",
+      hl3t: "テレビ風の特大2言語字幕", hl3d: "カーソルなしでも大字幕を表示。バブルは字幕を自動回避してチラつきゼロ。",
+      hl4t: "長音声トグル＋15ボタン自由設定", hl4d: "1ボタン長音声、画面隅カウントダウンリング、文字選択、マクロを搭載。",
+      ch1Tag: "第 1 章", ch1Title: "お手元の G9N9N リモコンを見てみよう", ch1Sub: "リモコン上のボタンまたは右のカードをクリックすると役割がわかります！",
       edPrefix: "初期設定／おすすめ：",
       ch1Note: "<strong>豆知識：</strong>リモコン下部中央には隠れた<strong>白色 LED ランプ</strong>（ペアリング時に点滅）があり、電源と入力切替ボタンの間の小さな横穴が<strong>マイク穴</strong>です。話すときは指でふさがないようにすると綺麗に収音できます！",
       ch2Tag: "第 2 章", ch2Title: "Bluetooth ペアリングと HiBiKi AI の起動", ch2Sub: "最初の1回だけ3分で完了。次回からは自動接続",
@@ -1946,21 +1995,23 @@
       ch2s4t: "HiBiKi AI を解凍して起動（インストール不要）", ch2s4d: "GitHub から最新の <code>Portable.zip</code> を解凍し、<strong>Hibiki.exe</strong> をダブルクリック。左メニューの「<strong>初回起動</strong>」タブで準備項目をチェックリスト確認できます！",
       navDevice: "デバイス", navButtons: "ボタン", navVoice: "音声", navFirstRun: "初回起動",
       uiConnected: "接続済み", uiPowerNormal: "省電力：標準", uiHeroModel: "Google TV リモコン（G9N9N）",
+      uiTopTheme: "☀ ライト / 🌙 ダーク / システム", uiHeroMeta: "メーカー：Google Inc. · FW：26.5", uiFwGuideLink: "ファームウェア＆長音声ガイド ↗",
       uiRecheck: "↻ 再確認", uiBtSettings: "Bluetooth設定 ↗", uiSelectDev: "デバイス選択",
       uiTileKey: "キー受信", uiTileSvc: "リモコンサービス", uiTileUpd: "更新確認（GitHub）",
       uiReady: "準備完了", uiRunning: "実行中",
-      ch2c1: "左下に<strong>緑の ● 接続済み</strong>とバッテリー残量が表示されれば接続完了です。",
-      ch2c2: "G9N9N が表示されないときは右上の<strong>「デバイス選択」</strong>から選んでください。",
-      ch2c3: "<strong>「リモコンサービス」</strong>が緑の<strong>実行中</strong>であることを確認。右の「更新確認」から最新版もチェックできます。",
-      ch3Tag: "第 3 章", ch3Title: "AI 音声エンジンを選ぶ（言語・用途別ガイド）", ch3Sub: "下の3枚のカードをクリックして設定画面を体験できます",
+      ch2c1: "左下の<strong>緑の ● 接続済み</strong>と電池残量を確認。リモコン直下に<strong>メーカー・ファームウェア</strong>とガイドリンクを表示します。",
+      ch2c2: "G9N9N が出ない時は<strong>「デバイス選択」</strong>から選択。内蔵の<strong>BLE GATT 検証ツール</strong>で他社リモコンも解析可能です。",
+      ch2c3: "<strong>「リモコンサービス」</strong>が<strong>実行中</strong>なのを確認。ライト／ダーク切替は上部タイトルバーから即座に行えます。",
+      ch3Tag: "第 3 章", ch3Title: "AI 音声エンジンを選ぶ（Live ストリーミング・言語別ガイド）", ch3Sub: "下のカードをクリックして Live 設定やバックアップを体験",
+      engLiveBadge: "Live＋完全予備", engLiveDesc: "<code>gemini-transcribe-live-1</code> で話しながら字幕プレビュー。全録音保持により切断時も<strong>バックアップエンジン</strong>が自動完了！",
       engGemBadge: "日本語・翻訳に最適", engGemDesc: "無料枠が充実し、句読点や翻訳がとても自然。<strong>日本語・英語・標準中国語</strong>におすすめ。",
       engGroqBadge: "超高速・広東語対応", engGroqDesc: "応答が爆速で無料枠あり。<strong>広東語・多言語ミックス</strong>もスムーズに認識します。",
       engLocName: "オフライン Breeze-ASR-26", engLocBadge: "ネット不要・台湾語", engLocDesc: "APIキー不要で完全オフライン動作！<strong>台湾華語・台湾語</strong>に特に強いモデルです。",
       uiVoiceModalTitle: "音声認識設定", uiVoiceModalSub: "左の「音声」›「設定…」をクリック",
       uiLocalModelRow: "ローカルオフラインモデル（約 1.56GB）", uiInstallAddon: "ワンクリック導入",
       uiCloudVoiceLabel: "クラウド AI 音声入力", uiSave: "保存", uiClose: "閉じる",
-      ch3s1t: "左メニュー「音声」から「設定…」を開く", ch3s1d: "<strong>Gemini</strong>（日本語・翻訳向け）、<strong>Groq</strong>（高速・広東語向け）、または <strong>OpenAI</strong> を選択します。APIキーはサービスごとに独立保存されます。",
-      ch3s2t: "APIキーを貼り付けて「保存」をクリック", ch3s2d: "モデルは初期設定の<strong>（推奨）専用文字起こしモデル</strong>のままでOK。緑の<strong>「準備完了」</strong>が出たら設定完了です！",
+      ch3s1t: "左メニュー「音声」から「設定…」を開く", ch3s1d: "<strong>Gemini</strong>（Live ストリーミング＆日本語・翻訳向け）、<strong>Groq</strong>（高速・広東語）、または <strong>OpenAI</strong> を選択。キーはサービス別に独立保存されます。",
+      ch3s2t: "APIキーを貼付し Live または専用モデルを選択", ch3s2d: "<code>gemini-transcribe-live-1</code> を選ぶと Live 設定（<strong>SMART／VERBATIM</strong>・言語ヒント・字幕プレビュー・辞書 1,000 語連携・<strong>バックアップエンジン</strong>）が使えます！",
       ch3s3t: "左下の「+ クラウド音声キーを作成」をクリック", ch3s3d: "ワンクリックで音声キーを自動設定します。オフライン運用したい場合は上の「<strong>導入</strong>」からアドオンを追加できます。",
       ch3ApiSummary: "🔑 APIキーをお持ちでない方：2分で無料取得する手順（Gemini & Groq）", clickExpand: "クリックして開く ▾",
       ch3ApiGem: "<strong>Google Gemini（無料枠あり・おすすめ）</strong><ol style='margin:6px 0 0;padding-left:20px;'><li>Google アカウントで <a href='https://aistudio.google.com/apikey' target='_blank' rel='noopener' style='color:var(--accent);'>Google AI Studio</a> にログイン。</li><li>「<strong>Create API Key</strong>」をクリック。</li><li><code>AIza...</code> で始まるキーをコピーし、HiBiKi AI に貼って「保存」！</li></ol>",
@@ -1973,15 +2024,15 @@
       ch4f1t: "🌐 話すだけで別言語にリアルタイム翻訳", ch4f1d: "出力言語（<strong>日本語・English・繁体/簡体中国語・原文</strong>）を選択可能。リモコンに「<strong>出力言語切替</strong>」を割り当てれば、押すたびにポップアップ付きで切り替わります！",
       ch4f2t: "✨ 言い間違えたら「直前の文を音声修正」", ch4f2d: "Backspace連打は不要！「<strong>直前を修正</strong>」ボタンを押して黄色い待機表示が出たら、音声ボタンで「<em>3時を4時半に直して</em>」「<em>敬語にして</em>」と話すだけでその場修正！",
       ch4f3t: "📖 よく使う単語辞書（固有名詞も正確に）", ch4f3d: "人名や社名が誤変換される場合は「音声認識設定 › <strong>単語辞書…</strong>」に正しい表記と誤認識例を登録しておくと自動置換されます。",
-      ch4Note: "<strong>入力のヒント：</strong>通常は「直接入力」ですが、一部ゲームやリモートデスクトップで入力できない場合は音声設定で<strong>「クリップボード貼付」</strong>に切り替えてください。",
+      ch4Note: "<strong>長音声トグルとカウントダウンリング：</strong>15秒以上続けて話したいときは任意キーに<strong>「長音声トグル」</strong>を割り当てられます。純正 G9N9N（FW 26.5）の 15 秒上限時は画面右下に<strong>反時計回りカウントダウンリング</strong>を表示し、上限のない互換リモコンでは短音声時に自動非表示になります。詳細は <a href='./firmware-guide.html' target='_blank' rel='noopener' style='color:var(--accent);text-decoration:underline;'>ファームウェア＆長音声ガイド ↗</a>。",
       ch5Tag: "第 5 章", ch5Title: "ボタン自由設定・片手選択モード・キーボードマクロ", ch5Sub: "下のカードをクリックすると紫の曲線が実物ボタンを指します！",
       gl1: "<strong>単押し</strong>：1回押す（2回/長押し未設定時は長押し連射）", gl2: "<strong>2回押し</strong>：素早く2回押す", gl3: "<strong>長押し</strong>：約0.5秒押す", gl4: "<strong>—</strong>：未設定", gl5: "<strong>無効</strong>：動作停止",
       clickCardHint: "カードをクリックして詳細表示",
       ch5f1t: "⇧ 片手でラクラク「文字選択モード」", ch5f1d: "1回押すと Shift ロック状態になり、十字キーだけでテキストを範囲選択できます。削除・コピー（Ctrl+C）または再押しで自動解除。",
       ch5f2t: "🎹 キーボードマクロ（ワンタッチ連打）", ch5f2d: "ボタン画面右下の「<strong>キーボードマクロ管理…</strong>」から、ショートカット＋定型文＋待機時間を1ボタンにまとめられます。",
-      ch5f3t: "🌍 アプリごとの自動プロファイル切替", ch5f3d: "右上の地球アイコン横の「<strong>＋</strong>」から Chrome・PowerPoint・YouTube 専用の配置を作成可能！ウィンドウ切替で自動適用され、<strong>インポート／エクスポート</strong>にも対応。",
-      ch6Tag: "第 6 章", ch6Title: "テレビ風デカ文字字幕（カーソルなしでも見える）", ch6Sub: "会議・プレゼン・外国語翻訳・大画面テレビ接続に大活躍",
-      ch6Intro: "「音声」タブで<strong>「テレビ字幕」</strong>をオンにするか、リモコンのショートカットで切り替え。<strong>入力カーソルがない場面</strong>（または常時表示）でも、話した内容がテレビ字幕のように大きく画面に表示されます。右のスライダーでお試しください：",
+      ch5f3t: "🌍 アプリ別プロファイル＆長音声トグル", ch5f3d: "右上の「<strong>＋</strong>」でアプリ別に自動切替できるほか、「音声」カテゴリに<strong>「長音声トグル」</strong>を追加！底部から<strong>インポート／エクスポート</strong>も可能。",
+      ch6Tag: "第 6 章", ch6Title: "テレビ風デカ文字字幕（Live リアルタイム表示＆重なり回避）", ch6Sub: "会議・プレゼン・外国語翻訳・大画面テレビ接続に大活躍",
+      ch6Intro: "「音声」タブで<strong>「テレビ字幕」</strong>をオン。<strong>Gemini Live リアルタイム字幕プレビュー</strong>なら話しながら途中結果を字幕表示（カーソルへは最終確定文のみ入力）し、音声バブルも字幕を自動回避してチラつきません：",
       tvScreenLabel: "デスクトップ表示プレビュー（クリック透過）", tvMetaFmt: (s,p)=>`文字 ${s}px · 高さ ${p}%`,
       tvOrigSample: "今日はいい天気ですね、午後コーヒーを飲みましょう", tvOutSample: "Lovely weather today—shall we grab coffee this afternoon?",
       tvSizeLabel: "字幕サイズ（実機は 20 – 144 px 対応）", tvPosLabel: "画面の高さ位置（0% 下端 ～ 100% 上端）",
@@ -2013,8 +2064,12 @@
       a5: "ウィンドウを閉じても裏で動き続け、Windows 右下のタスクトレイ（「⌃」内に隠れている場合あり）に常駐します。「響」アイコンをクリックすれば再表示、完全終了は右クリックから行えます。",
       q6: "Q6：別のPCにボタン設定をそのまま移せますか？",
       a6: "「ボタン」タブ左下の<strong>「インポート／エクスポート」</strong>で1つのファイルに保存できます。プライバシー保護のため APIキーと Bluetooth アドレスは含まれないので、新しいPCでAPIキーだけ再入力してください。",
-      footLine: "<strong>HiBiKi AI（響 / Hibiki-Remote v0.1.4）</strong> · Google TV リモコン G9N9N 図解ユーザーマニュアル",
-      footRepo: "GitHub プロジェクト", footRel: "最新版をダウンロード", footHome: "詳細技術マニュアル",
+      q7: "Q7：純正 G9N9N で15秒で録音が止まるのはなぜ？長く話す方法は？",
+      a7: "純正 Google G9N9N（FW 26.5 等）には1回約15秒のハードウェア上限があり、録音中は画面隅に<strong>カウントダウンリング</strong>が表示されます（残り5秒で黄、3秒で赤）。任意のキーに<strong>「長音声トグル」</strong>を割り当てれば 15 秒超の連続録音に対応でき、上限のない互換リモコンでは短音声時にリングを自動非表示にします。詳細は <a href='./firmware-guide.html' target='_blank' rel='noopener' style='color:var(--accent);text-decoration:underline;'>ファームウェア＆長音声ガイド ↗</a>。",
+      q8: "Q8：Gemini Live ストリーミング中に回線が切れたら話した内容は消えますか？",
+      a8: "<strong>消えません！</strong>HiBiKi AI は<strong>デュアルトラック完全録音バッファ</strong>を備えており、最初から最後までの生 PCM をローカルに保持します。接続エラーや途中切断・タイムアウト時も録音を中断せず、設定した<strong>バックアップエンジン</strong>（Gemini REST / Groq / OpenAI / ローカル Breeze-ASR-26）へ全音声を自動引き継ぎして完了します。",
+      footLine: "<strong>HiBiKi AI（響 / Hibiki-Remote v0.1.5）</strong> · Google TV リモコン G9N9N 図解ユーザーマニュアル",
+      footRepo: "GitHub プロジェクト", footRel: "最新版をダウンロード", footFw: "ファームウェア＆長音声ガイド", footHome: "詳細技術マニュアル",
       mcards: {
         up_1:"↑", left_1:"←", down_1:"↓", back_1:"Del", home_1:"デスクトップ", youtube_1:"選択モード", power_1:"Esc",
         ok_1:"Enter", right_1:"→", vol_up_1:"Vol +", vol_down_1:"Vol −", mic_1:"クラウドAI音声", mic_2:"音声モード中は一時停止",
@@ -2038,6 +2093,7 @@
         input:"入力切替ボタン例：「キーボードマクロ」を割り当てて定型文や連続ショートカットを一発実行！"
       },
       engines: {
+        gemini_live: { pill:"Live 準備完了", pillCls:"pill ok hl-ring-green", key:"AIzaSy••••••••••••••••••••••••", model:"（Live リアルタイム）gemini-transcribe-live-1  ▾", dialect:"<strong>Live リアルタイム＋完全録音バックアップ：</strong><code>SMART</code>／<code>VERBATIM</code>・言語ヒント・字幕プレビュー・辞書最大 1,000 語連携に対応。切断時は全録音で<strong>バックアップエンジン</strong>が自動完了します！", btn:"+ クラウド音声キーを作成", localPill:"未導入", localCls:"pill" },
         gemini: { pill:"準備完了", pillCls:"pill ok hl-ring-green", key:"AIzaSy••••••••••••••••••••••••", model:"（推奨）gemini-3.5-transcribe  ▾", dialect:"<strong>言語ヒント：</strong>Google モデルは日本語・英語・標準中国語と翻訳が非常に優秀です。広東語は Groq、台湾語はオフラインモデルをおすすめします。", btn:"+ クラウド音声キーを作成", localPill:"未導入", localCls:"pill" },
         groq: { pill:"準備完了", pillCls:"pill ok hl-ring-green", key:"gsk_••••••••••••••••••••••••••", model:"（推奨）whisper-large-v3-turbo  ▾", dialect:"<strong>言語ヒント：</strong>Groq Whisper は応答が非常に速く、多言語や<strong>広東語</strong>にも強いエンジンです。", btn:"+ クラウド音声キーを作成", localPill:"未導入", localCls:"pill" },
         openai: { pill:"未設定", pillCls:"pill", key:"OpenAI APIキーを入力（sk-...）", model:"（推奨）gpt-4o-mini-transcribe  ▾", dialect:"<strong>言語ヒント：</strong>APIキーはプロバイダー別に独立管理されるため、未入力時は正直に「未設定」と表示されます。", btn:"+ クラウド音声キーを作成", localPill:"未導入", localCls:"pill" },
@@ -2081,7 +2137,7 @@
 
   let currentLang = "zh-TW";
   let activeExplorerKey = "mic";
-  let activeEngine = "gemini";
+  let activeEngine = "gemini_live";
   let activeManualBtn = "mic";
   let activePowerMode = "normal";
   let tvSize = 32, tvPos = 15, tvBilingual = true;
@@ -2152,6 +2208,36 @@
     }).join("");
   }
 
+  // CH 1 遙控器實物原圖 453x1443 精準按鈕外框幾何（圓形框住按鍵 / 方向環各 1/8 弧長 / 右側音量直線）
+  const REMOTE_IMG_W = 453, REMOTE_IMG_H = 1443;
+  const REMOTE_SHAPES = {
+    ok:       { type: "circle", cx: 224.0, cy: 226.5, r: 76.0 },
+    up:       { type: "arc",    cx: 225.0, cy: 227.5, r: 198.0, startDeg: -112.5, endDeg: -67.5 },
+    right:    { type: "arc",    cx: 225.0, cy: 227.5, r: 198.0, startDeg: -22.5,  endDeg: 22.5 },
+    down:     { type: "arc",    cx: 225.0, cy: 227.5, r: 198.0, startDeg: 67.5,   endDeg: 112.5 },
+    left:     { type: "arc",    cx: 225.0, cy: 227.5, r: 198.0, startDeg: 157.5,  endDeg: 202.5 },
+    back:     { type: "circle", cx: 113.0, cy: 517.0, r: 73.5 },
+    mic:      { type: "circle", cx: 331.5, cy: 518.0, r: 72.5 },
+    home:     { type: "circle", cx: 112.0, cy: 701.0, r: 73.5 },
+    mute:     { type: "circle", cx: 330.0, cy: 702.0, r: 73.5 },
+    youtube:  { type: "circle", cx: 112.5, cy: 884.5, r: 73.0 },
+    netflix:  { type: "circle", cx: 328.5, cy: 884.5, r: 73.0 },
+    power:    { type: "circle", cx: 112.0, cy: 1058.5, r: 43.0 },
+    input:    { type: "circle", cx: 330.0, cy: 1059.5, r: 43.0 },
+    vol_up:   { type: "line",   x1: 456.0, y1: 295.0, x2: 456.0, y2: 396.0 },
+    vol_down: { type: "line",   x1: 456.0, y1: 410.0, x2: 456.0, y2: 497.0 }
+  };
+
+  function buildArcPath(cx, cy, r, startDeg, endDeg) {
+    const a1 = startDeg * Math.PI / 180;
+    const a2 = endDeg * Math.PI / 180;
+    const x1 = cx + r * Math.cos(a1);
+    const y1 = cy + r * Math.sin(a1);
+    const x2 = cx + r * Math.cos(a2);
+    const y2 = cy + r * Math.sin(a2);
+    return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+  }
+
   function placeExplorerDots() {
     const stage = document.getElementById("explorerStage");
     const img = document.getElementById("explorerImg");
@@ -2161,12 +2247,44 @@
     const ib = img.getBoundingClientRect();
     if (!ib.width) return;
     const keys = T().keys;
-    layer.innerHTML = REMOTE_COORDS.map((c, idx) => {
-      const left = ib.left - sb.left + ib.width * c.x;
-      const top = ib.top - sb.top + ib.height * c.y;
-      const act = c.id === activeExplorerKey ? "active" : "";
-      return `<button class="hs-dot ${act}" style="left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;" title="${keys[c.id].name}" onclick="selectExplorerKey('${c.id}')">${idx + 1}</button>`;
+    const left = (ib.left - sb.left).toFixed(1);
+    const top = (ib.top - sb.top).toFixed(1);
+    const width = ib.width.toFixed(1);
+    const height = ib.height.toFixed(1);
+
+    // 非選中項目先繪製，選中項目最後繪製確保在最上層
+    const ordered = [...REMOTE_COORDS].sort((a, b) => (a.id === activeExplorerKey ? 1 : 0) - (b.id === activeExplorerKey ? 1 : 0));
+    const shapesHtml = ordered.map(c => {
+      const s = REMOTE_SHAPES[c.id];
+      if (!s) return "";
+      const act = c.id === activeExplorerKey ? " active" : "";
+      const title = keys[c.id] ? keys[c.id].name : c.id;
+      if (s.type === "circle") {
+        return `<g class="hs-item is-circle${act}" role="button" tabindex="0" aria-label="${title}" onclick="selectExplorerKey('${c.id}')">` +
+               `<title>${title}</title>` +
+               `<circle class="hs-hit-circle" cx="${s.cx}" cy="${s.cy}" r="${s.r}"/>` +
+               `<circle class="hs-shape" cx="${s.cx}" cy="${s.cy}" r="${s.r}"/>` +
+               `</g>`;
+      }
+      if (s.type === "arc") {
+        const d = buildArcPath(s.cx, s.cy, s.r, s.startDeg, s.endDeg);
+        return `<g class="hs-item is-arc${act}" role="button" tabindex="0" aria-label="${title}" onclick="selectExplorerKey('${c.id}')">` +
+               `<title>${title}</title>` +
+               `<path class="hs-hit" d="${d}"/>` +
+               `<path class="hs-shape" d="${d}"/>` +
+               `</g>`;
+      }
+      if (s.type === "line") {
+        return `<g class="hs-item is-line${act}" role="button" tabindex="0" aria-label="${title}" onclick="selectExplorerKey('${c.id}')">` +
+               `<title>${title}</title>` +
+               `<line class="hs-hit" x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}"/>` +
+               `<line class="hs-shape" x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}"/>` +
+               `</g>`;
+      }
+      return "";
     }).join("");
+
+    layer.innerHTML = `<svg class="hs-svg" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px;" viewBox="0 0 ${REMOTE_IMG_W} ${REMOTE_IMG_H}" preserveAspectRatio="none">${shapesHtml}</svg>`;
   }
 
   function selectExplorerKey(id) {
@@ -2188,12 +2306,12 @@
       document.querySelectorAll(".eng-card").forEach(c => c.classList.remove("active"));
       cardEl.classList.add("active");
     } else {
-      const idxMap = { gemini: 0, groq: 1, local: 2 };
+      const idxMap = { gemini_live: 0, gemini: 0, groq: 1, local: 2 };
       if (type in idxMap) {
         document.querySelectorAll(".eng-card").forEach((c, i) => c.classList.toggle("active", i === idxMap[type]));
       }
     }
-    const chipNames = ["gemini", "groq", "openai"];
+    const chipNames = ["gemini_live", "gemini", "groq", "openai"];
     document.querySelectorAll("#modalProviderChips .m-chip").forEach((b, i) => {
       b.classList.toggle("active", chipNames[i] === type);
     });

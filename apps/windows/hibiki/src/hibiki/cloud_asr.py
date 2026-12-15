@@ -26,6 +26,7 @@ import re
 import ssl
 import sys
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -33,7 +34,7 @@ import uuid
 import wave
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import __version__, i18n, voice_dictionary, voice_edit, zh_tw_converter
 
@@ -70,6 +71,38 @@ VALID_PROVIDERS: Tuple[str, ...] = (
     PROVIDER_CUSTOM,
 )
 DEFAULT_PROVIDER = PROVIDER_GEMINI
+
+GEMINI_LIVE_MODEL = "gemini-transcribe-live-1"
+GEMINI_LIVE_WS_URL = (
+    "wss://generativelanguage.googleapis.com/ws/"
+    "google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
+)
+LIVE_MODE_SMART = "SMART"
+LIVE_MODE_VERBATIM = "VERBATIM"
+VALID_LIVE_MODES: Tuple[str, ...] = (LIVE_MODE_SMART, LIVE_MODE_VERBATIM)
+DEFAULT_LIVE_MODE = LIVE_MODE_SMART
+
+FALLBACK_GEMINI_REST = "gemini_rest"
+FALLBACK_GROQ = "groq"
+FALLBACK_OPENAI = "openai"
+FALLBACK_CUSTOM = "custom"
+FALLBACK_LOCAL_BREEZE = "local_asr"
+FALLBACK_NONE = "none"
+VALID_LIVE_FALLBACK_ENGINES: Tuple[str, ...] = (
+    FALLBACK_GEMINI_REST,
+    FALLBACK_GROQ,
+    FALLBACK_OPENAI,
+    FALLBACK_CUSTOM,
+    FALLBACK_LOCAL_BREEZE,
+    FALLBACK_NONE,
+)
+DEFAULT_LIVE_FALLBACK_ENGINE = FALLBACK_GEMINI_REST
+DEFAULT_GEMINI_REST_FALLBACK_MODEL = "gemini-3.5-transcribe"
+LIVE_CUSTOM_VOCABULARY_LIMIT = 1000
+LIVE_CHUNK_BYTES = 3200  # 100 ms of 16 kHz / 16-bit mono PCM
+LIVE_OPEN_TIMEOUT_SECONDS = 5.0
+LIVE_SETUP_TIMEOUT_SECONDS = 5.0
+LIVE_FINALIZE_TIMEOUT_SECONDS = 6.0
 
 OUTPUT_SCRIPT_ZH_TW = "zh-TW"
 OUTPUT_SCRIPT_ZH_CN = "zh-CN"
@@ -222,6 +255,7 @@ DEFAULT_MODELS: Dict[str, str] = {
 PROVIDER_MODELS: Dict[str, Tuple[str, ...]] = {
     PROVIDER_GEMINI: (
         "gemini-3.5-transcribe",
+        GEMINI_LIVE_MODEL,
         "gemini-3.5-flash-lite",
         "gemini-2.5-flash-lite",
         "gemini-2.5-flash",
@@ -282,6 +316,83 @@ def is_gemini_transcribe_model(model: str) -> bool:
     """Return True when ``model`` is a dedicated Gemini transcription model."""
 
     return "transcribe" in str(model or "").strip().casefold()
+
+
+def is_gemini_live_model(model: object) -> bool:
+    """Return True when ``model`` uses the Gemini Live WebSocket API."""
+
+    cleaned = str(model or "").strip().casefold()
+    if not cleaned:
+        return False
+    return cleaned == GEMINI_LIVE_MODEL or ("gemini" in cleaned and "live" in cleaned)
+
+
+def normalize_live_mode(value: object) -> str:
+    if isinstance(value, str):
+        cleaned = value.strip().upper()
+        if cleaned in VALID_LIVE_MODES:
+            return cleaned
+    return DEFAULT_LIVE_MODE
+
+
+def normalize_live_language_codes(value: object) -> Tuple[str, ...]:
+    """Parse optional BCP-47 language hints (string or sequence) into a clean tuple."""
+
+    raw_items: List[str] = []
+    if isinstance(value, str):
+        raw_items = re.split(r"[,;\s]+", value.strip())
+    elif isinstance(value, (list, tuple)):
+        raw_items = [str(item or "").strip() for item in value]
+    result: List[str] = []
+    seen = set()
+    for item in raw_items:
+        cleaned = item.strip().replace("_", "-")
+        if not cleaned:
+            continue
+        if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}", cleaned):
+            continue
+        key = cleaned.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        result.append(cleaned)
+        if len(result) >= 8:
+            break
+    return tuple(result)
+
+
+def format_live_language_codes(value: object) -> str:
+    return ",".join(normalize_live_language_codes(value))
+
+
+def normalize_live_fallback_engine(value: object) -> str:
+    if isinstance(value, str):
+        cleaned = value.strip().casefold()
+        if cleaned in VALID_LIVE_FALLBACK_ENGINES:
+            return cleaned
+    return DEFAULT_LIVE_FALLBACK_ENGINE
+
+
+def build_live_custom_vocabulary(
+    entries: Tuple[voice_dictionary.DictionaryEntry, ...],
+    *,
+    max_terms: int = LIVE_CUSTOM_VOCABULARY_LIMIT,
+) -> List[str]:
+    """Extract up to ``max_terms`` unique enabled vocabulary strings for Gemini Live setup."""
+
+    terms: List[str] = []
+    seen = set()
+    limit = max(1, int(max_terms))
+    for entry in entries:
+        if not bool(getattr(entry, "enabled", True)):
+            continue
+        word = str(getattr(entry, "word", "") or "").strip()
+        if word and word.casefold() not in seen:
+            seen.add(word.casefold())
+            terms.append(word)
+            if len(terms) >= limit:
+                return terms
+    return terms
 
 DEFAULT_CHAT_ENDPOINTS: Dict[str, str] = {
     PROVIDER_GROQ: "https://api.groq.com/openai/v1/chat/completions",
@@ -347,11 +458,20 @@ class CloudAsrSettings:
     output_script: str = DEFAULT_OUTPUT_SCRIPT
     api_key: str = ""
     dictionary_entries: Tuple[voice_dictionary.DictionaryEntry, ...] = ()
+    live_mode: str = DEFAULT_LIVE_MODE
+    live_language_codes: str = ""
+    live_interim_subtitle: bool = True
+    live_fallback_engine: str = DEFAULT_LIVE_FALLBACK_ENGINE
 
     def resolved_model(self) -> str:
         provider = normalize_provider(self.provider)
         custom = self.model.strip()
         return custom or DEFAULT_MODELS.get(provider, DEFAULT_MODELS[DEFAULT_PROVIDER])
+
+    def is_live_streaming(self) -> bool:
+        return normalize_provider(self.provider) == PROVIDER_GEMINI and is_gemini_live_model(
+            self.resolved_model()
+        )
 
     def resolved_endpoint(self) -> str:
         provider = normalize_provider(self.provider)
@@ -871,6 +991,14 @@ def transcribe_pcm_detailed(
     if not pcm:
         raise CloudAsrError(i18n.t("没有录到声音"))
     provider = normalize_provider(settings.provider)
+    if provider == PROVIDER_GEMINI and is_gemini_live_model(settings.resolved_model()):
+        return transcribe_pcm_via_gemini_live(
+            pcm,
+            settings,
+            sample_rate=sample_rate,
+            timeout=timeout,
+            _opener=_opener,
+        )
     api_key = settings.api_key.strip()
     if not api_key and provider != PROVIDER_CUSTOM:
         raise CloudAsrError(i18n.t("尚未设置云端语音 API 密钥"))
@@ -1560,6 +1688,27 @@ def edit_text_with_audio(
         if not api_key:
             raise CloudAsrError(i18n.t("尚未设置云端语音 API 密钥"))
         model = settings.resolved_model()
+        if is_gemini_live_model(model):
+            # 「語音修改上一句」永遠走非串流 Gemini 模型，不經 WebSocket Live 通道。
+            non_live_model = DEFAULT_CHAT_MODELS.get(
+                PROVIDER_GEMINI, "gemini-3.5-flash-lite"
+            )
+            non_live_settings = CloudAsrSettings(
+                provider=PROVIDER_GEMINI,
+                model=non_live_model,
+                endpoint=settings.endpoint,
+                output_script=settings.output_script,
+                api_key=api_key,
+                dictionary_entries=settings.dictionary_entries,
+            )
+            return edit_text_with_audio(
+                pcm,
+                base,
+                non_live_settings,
+                sample_rate=sample_rate,
+                timeout=timeout,
+                _opener=_opener,
+            )
         if is_gemini_transcribe_model(model):
             # Dedicated transcription models do not accept prompt instructions;
             # transcribe first, apply instant local edit rules, then fall back to Gemini flash.
@@ -1784,3 +1933,642 @@ class CloudAsrRunner:
 
     def close(self) -> None:
         self._queue.put(None)
+
+
+def build_gemini_live_ws_url(api_key: str) -> str:
+    """Build the Gemini Live v1beta BidiGenerateContent WebSocket URL."""
+
+    key = urllib.parse.quote(str(api_key or "").strip(), safe="")
+    return f"{GEMINI_LIVE_WS_URL}?key={key}"
+
+
+def build_gemini_live_setup_payload(settings: CloudAsrSettings) -> Dict[str, object]:
+    """Build the initial ``BidiGenerateContentSetup`` message for Gemini Live ASR."""
+
+    model = settings.resolved_model()
+    model_resource = model if model.startswith("models/") else f"models/{model}"
+    input_audio_tx: Dict[str, object] = {
+        "mode": normalize_live_mode(settings.live_mode),
+    }
+    lang_codes = normalize_live_language_codes(settings.live_language_codes)
+    if lang_codes:
+        input_audio_tx["languageCodes"] = list(lang_codes)
+    vocab = build_live_custom_vocabulary(
+        settings.dictionary_entries, max_terms=LIVE_CUSTOM_VOCABULARY_LIMIT
+    )
+    if vocab:
+        input_audio_tx["customVocabulary"] = vocab
+    return {
+        "setup": {
+            "model": model_resource,
+            "generationConfig": {
+                "responseModalities": ["TEXT"],
+            },
+            "inputAudioTranscription": input_audio_tx,
+        }
+    }
+
+
+def build_gemini_live_audio_payload(
+    pcm_chunk: bytes, *, sample_rate: int = SAMPLE_RATE
+) -> Dict[str, object]:
+    """Build one ``realtimeInput`` audio chunk message for 16-bit mono PCM."""
+
+    return {
+        "realtimeInput": {
+            "audio": {
+                "mimeType": f"audio/pcm;rate={int(sample_rate)}",
+                "data": base64.b64encode(pcm_chunk).decode("ascii"),
+            }
+        }
+    }
+
+
+def build_gemini_live_end_payload() -> Dict[str, object]:
+    """Build the ``audioStreamEnd`` signal sent when the user stops speaking."""
+
+    return {
+        "realtimeInput": {
+            "audioStreamEnd": True,
+        }
+    }
+
+
+def _merge_live_segment(committed: str, incoming: str) -> str:
+    """Append or replace a live transcription segment without duplicating overlapping text."""
+
+    cur = committed.strip()
+    nxt = incoming.strip()
+    if not nxt:
+        return cur
+    if not cur:
+        return nxt
+    if nxt.startswith(cur):
+        return nxt
+    if cur.endswith(nxt):
+        return cur
+    # Insert a space only when joining two ASCII/Latin words.
+    if cur[-1].isascii() and cur[-1].isalnum() and nxt[0].isascii() and nxt[0].isalnum():
+        return f"{cur} {nxt}"
+    return cur + nxt
+
+
+def _extract_live_transcription_event(
+    doc: dict,
+) -> Tuple[Optional[str], bool, bool]:
+    """Extract ``(text, is_final, turn_complete)`` from a Gemini Live server message."""
+
+    server_content = doc.get("serverContent") or doc.get("server_content")
+    if not isinstance(server_content, dict):
+        return None, False, False
+    turn_complete = bool(
+        server_content.get("turnComplete")
+        or server_content.get("turn_complete")
+        or server_content.get("generationComplete")
+        or server_content.get("generation_complete")
+    )
+
+    tx = (
+        server_content.get("inputTranscription")
+        or server_content.get("input_transcription")
+    )
+    if isinstance(tx, dict):
+        raw = str(tx.get("text") or tx.get("transcript") or "")
+        is_final = bool(
+            tx.get("finished")
+            or tx.get("isFinal")
+            or tx.get("is_final")
+            or tx.get("final")
+        )
+        if raw.strip():
+            return raw, is_final, turn_complete
+        # Also support segment lists if returned by future API revisions.
+        segments = tx.get("segments")
+        if isinstance(segments, list):
+            joined = "".join(
+                str(seg.get("text") or "")
+                for seg in segments
+                if isinstance(seg, dict)
+            ).strip()
+            if joined:
+                return joined, is_final, turn_complete
+
+    # Fallback: some Live revisions emit transcribed text inside modelTurn.parts.
+    model_turn = server_content.get("modelTurn") or server_content.get("model_turn")
+    if isinstance(model_turn, dict):
+        parts = model_turn.get("parts")
+        if isinstance(parts, list):
+            chunks = [
+                str(part.get("text") or "")
+                for part in parts
+                if isinstance(part, dict)
+                and not part.get("thought")
+                and part.get("text")
+            ]
+            joined = "".join(chunks).strip()
+            if joined:
+                return joined, turn_complete, turn_complete
+
+    return None, False, turn_complete
+
+
+def finalize_live_transcript(
+    raw_text: str,
+    settings: CloudAsrSettings,
+    *,
+    timeout: float = REQUEST_TIMEOUT_SECONDS,
+    _opener: Optional[Callable[[urllib.request.Request, float], bytes]] = None,
+) -> TranscriptionResult:
+    """Apply cross-language translation, Traditional/Simplified conversion, and dictionary replacements."""
+
+    spoken_original = str(raw_text or "").strip()
+    if not spoken_original:
+        return TranscriptionResult(text="", original_text="")
+    working = spoken_original
+    if needs_translation(working, settings.output_script):
+        translated = _translate_text_via_gemini(
+            working,
+            settings,
+            timeout=timeout,
+            _opener=_opener,
+        )
+        if translated:
+            working = translated
+    final_text = postprocess_text(working, settings.output_script)
+    if final_text and settings.dictionary_entries:
+        final_text = voice_dictionary.apply_replacements(
+            final_text, settings.dictionary_entries
+        )
+    return TranscriptionResult(
+        text=final_text,
+        original_text=spoken_original or final_text,
+    )
+
+
+def _default_ws_connect(url: str, *, ssl_context: Optional[ssl.SSLContext], open_timeout: float):
+    """Open a synchronous WebSocket connection using the optional ``websockets`` library."""
+
+    try:
+        from websockets.sync.client import connect as ws_connect  # type: ignore[import-not-found]
+    except ImportError as exc:
+        raise CloudAsrError(
+            "missing_websockets_package"
+        ) from exc
+    kwargs: Dict[str, object] = {
+        "open_timeout": open_timeout,
+        "close_timeout": 2.0,
+        "user_agent_header": _USER_AGENT,
+    }
+    if ssl_context is not None and url.startswith("wss://"):
+        kwargs["ssl"] = ssl_context
+    return ws_connect(url, **kwargs)
+
+
+class GeminiLiveSession:
+    """Real-time WebSocket streaming session for ``gemini-transcribe-live-1``.
+
+    Designed for dual-track recording:
+    - ``start()`` opens the WebSocket and sends ``BidiGenerateContentSetup`` on a
+      background thread so button press latency is never blocked.
+    - ``send_pcm(chunk)`` enqueues raw 16kHz 16-bit mono PCM non-blockingly; if
+      the WebSocket failed at startup or dropped mid-stream, ``send_pcm`` is a
+      safe no-op while the caller keeps full local PCM for fallback takeover.
+    - ``finish(timeout)`` flushes remaining PCM, sends ``audioStreamEnd``, waits
+      for final transcription, and returns ``TranscriptionResult`` (or ``None``
+      when fallback should take over using the full local PCM buffer).
+    """
+
+    _FINISH_SENTINEL = object()
+    _CANCEL_SENTINEL = object()
+
+    def __init__(
+        self,
+        settings: CloudAsrSettings,
+        *,
+        sample_rate: int = SAMPLE_RATE,
+        on_interim: Optional[Callable[[str], None]] = None,
+        open_timeout: float = LIVE_OPEN_TIMEOUT_SECONDS,
+        setup_timeout: float = LIVE_SETUP_TIMEOUT_SECONDS,
+        finalize_timeout: float = LIVE_FINALIZE_TIMEOUT_SECONDS,
+        chunk_bytes: int = LIVE_CHUNK_BYTES,
+        ws_connect: Optional[Callable[..., object]] = None,
+        _opener: Optional[Callable[[urllib.request.Request, float], bytes]] = None,
+    ) -> None:
+        self._settings = settings
+        self._sample_rate = int(sample_rate)
+        self._on_interim = on_interim
+        self._open_timeout = max(0.2, float(open_timeout))
+        self._setup_timeout = max(0.2, float(setup_timeout))
+        self._finalize_timeout = max(0.2, float(finalize_timeout))
+        self._chunk_bytes = max(320, int(chunk_bytes))
+        self._ws_connect = ws_connect or _default_ws_connect
+        self._opener = _opener
+
+        self._lock = threading.RLock()
+        self._send_queue: "queue.Queue[object]" = queue.Queue()
+        self._done_event = threading.Event()
+        self._cancel_event = threading.Event()
+        self._finish_requested_at: Optional[float] = None
+        self._setup_complete = False
+        self._committed_text = ""
+        self._interim_text = ""
+        self._final_raw_text = ""
+        self._failed = False
+        self._failure_stage = ""
+        self._failure_reason = ""
+        self._thread: Optional[threading.Thread] = None
+        self._ws: Any = None
+
+    @property
+    def failed(self) -> bool:
+        with self._lock:
+            return self._failed
+
+    @property
+    def failure_stage(self) -> str:
+        with self._lock:
+            return self._failure_stage
+
+    @property
+    def failure_reason(self) -> str:
+        with self._lock:
+            return self._failure_reason
+
+    @property
+    def setup_complete(self) -> bool:
+        with self._lock:
+            return self._setup_complete
+
+    def start(self) -> None:
+        with self._lock:
+            if self._thread is not None:
+                return
+            thread = threading.Thread(
+                target=self._run, name="gemini-live-asr", daemon=True
+            )
+            self._thread = thread
+        thread.start()
+
+    def send_pcm(self, pcm: bytes) -> bool:
+        if not pcm:
+            return False
+        with self._lock:
+            if self._failed or self._cancel_event.is_set() or self._finish_requested_at is not None:
+                return False
+        self._send_queue.put(bytes(pcm))
+        return True
+
+    def cancel(self) -> None:
+        self._cancel_event.set()
+        self._send_queue.put(self._CANCEL_SENTINEL)
+        self._close_ws_best_effort()
+        self._done_event.set()
+
+    def finish(self, timeout: Optional[float] = None) -> Optional[TranscriptionResult]:
+        """Signal end of speech and wait for the finalized transcription result."""
+
+        wait_s = self._finalize_timeout if timeout is None else max(0.1, float(timeout))
+        with self._lock:
+            if self._finish_requested_at is None:
+                self._finish_requested_at = time.monotonic()
+                self._send_queue.put(self._FINISH_SENTINEL)
+        if not self._done_event.wait(timeout=wait_s):
+            self._mark_failed("finalize", "finalize_timeout")
+            self._close_ws_best_effort()
+            return None
+        with self._lock:
+            if self._failed or self._cancel_event.is_set():
+                return None
+            raw_text = self._final_raw_text.strip()
+        if not raw_text:
+            self._mark_failed("finalize", "empty_live_transcript")
+            return None
+        try:
+            result = finalize_live_transcript(
+                raw_text,
+                self._settings,
+                _opener=self._opener,
+            )
+        except Exception as exc:  # noqa: BLE001
+            self._mark_failed("finalize", f"postprocess_{type(exc).__name__}")
+            return None
+        if not result.text:
+            self._mark_failed("finalize", "empty_final_text")
+            return None
+        return result
+
+    def _mark_failed(self, stage: str, reason: str) -> None:
+        with self._lock:
+            if not self._failed:
+                self._failed = True
+                self._failure_stage = str(stage)
+                self._failure_reason = str(reason)
+        self._done_event.set()
+
+    def _close_ws_best_effort(self) -> None:
+        with self._lock:
+            ws = self._ws
+            self._ws = None
+        if ws is not None:
+            try:
+                ws.close()
+            except Exception:  # noqa: BLE001 - best effort close
+                pass
+
+    def _emit_interim(self, raw_preview: str) -> None:
+        callback = self._on_interim
+        if callback is None:
+            return
+        preview = postprocess_text(raw_preview, self._settings.output_script)
+        if preview and self._settings.dictionary_entries:
+            preview = voice_dictionary.apply_replacements(
+                preview, self._settings.dictionary_entries
+            )
+        if not preview:
+            return
+        try:
+            callback(preview)
+        except BaseException:  # noqa: BLE001 - preview must never break streaming
+            pass
+
+    def _run(self) -> None:
+        api_key = self._settings.api_key.strip()
+        if not api_key:
+            self._mark_failed("startup", "missing_api_key")
+            return
+        model = self._settings.resolved_model()
+        url = build_gemini_live_ws_url(api_key)
+        _LOGGER.info("gemini live connect start: model=%s", model)
+
+        try:
+            ws = self._ws_connect(
+                url,
+                ssl_context=_ssl_context(),
+                open_timeout=self._open_timeout,
+            )
+        except Exception as exc:  # noqa: BLE001
+            status_code = getattr(getattr(exc, "response", None), "status_code", None)
+            reason = (
+                f"http_{status_code}"
+                if status_code is not None
+                else type(exc).__name__
+            )
+            _LOGGER.warning(
+                "gemini live connect failed: model=%s reason=%s",
+                model,
+                reason,
+            )
+            self._mark_failed("startup", reason)
+            return
+
+        with self._lock:
+            if self._cancel_event.is_set():
+                try:
+                    ws.close()
+                except Exception:
+                    pass
+                return
+            self._ws = ws
+
+        sender_thread: Optional[threading.Thread] = None
+        try:
+            setup_payload = build_gemini_live_setup_payload(self._settings)
+            ws.send(json.dumps(setup_payload, ensure_ascii=False))
+
+            # Wait for setupComplete before streaming audio chunks.
+            setup_deadline = time.monotonic() + self._setup_timeout
+            while not self._cancel_event.is_set():
+                remaining = setup_deadline - time.monotonic()
+                if remaining <= 0.0:
+                    _LOGGER.warning("gemini live setup timeout: model=%s", model)
+                    self._mark_failed("startup", "setup_timeout")
+                    return
+                try:
+                    raw_msg = ws.recv(timeout=min(0.25, remaining))
+                except TimeoutError:
+                    continue
+                if raw_msg is None:
+                    self._mark_failed("startup", "setup_closed")
+                    return
+                doc = self._decode_server_message(raw_msg)
+                if doc is None:
+                    continue
+                if "error" in doc:
+                    err_code = (
+                        doc["error"].get("code", "unknown")
+                        if isinstance(doc.get("error"), dict)
+                        else "unknown"
+                    )
+                    _LOGGER.warning(
+                        "gemini live setup error: model=%s code=%s", model, err_code
+                    )
+                    self._mark_failed("startup", f"server_error_{err_code}")
+                    return
+                if "setupComplete" in doc or "setup_complete" in doc:
+                    with self._lock:
+                        self._setup_complete = True
+                    _LOGGER.info("gemini live setup complete: model=%s", model)
+                    break
+
+            if self._cancel_event.is_set():
+                return
+
+            sender_thread = threading.Thread(
+                target=self._sender_loop,
+                args=(ws,),
+                name="gemini-live-asr-send",
+                daemon=True,
+            )
+            sender_thread.start()
+
+            # Receive streaming interim & final transcriptions until turnComplete.
+            while not self._cancel_event.is_set():
+                with self._lock:
+                    finish_at = self._finish_requested_at
+                    failed_already = self._failed
+                if failed_already:
+                    return
+                if finish_at is not None and (
+                    time.monotonic() - finish_at >= self._finalize_timeout
+                ):
+                    self._mark_failed("finalize", "finalize_timeout")
+                    return
+                try:
+                    raw_msg = ws.recv(timeout=0.15)
+                except TimeoutError:
+                    continue
+                except Exception as exc:  # noqa: BLE001
+                    clean_close = type(exc).__name__ == "ConnectionClosedOK"
+                    with self._lock:
+                        has_final = bool(
+                            clean_close
+                            and self._finish_requested_at is not None
+                            and (self._committed_text or self._interim_text)
+                        )
+                    if has_final and not self._failed:
+                        with self._lock:
+                            self._final_raw_text = _merge_live_segment(
+                                self._committed_text, self._interim_text
+                            )
+                        self._done_event.set()
+                        return
+                    _LOGGER.warning(
+                        "gemini live recv failed: model=%s error_type=%s",
+                        model,
+                        type(exc).__name__,
+                    )
+                    self._mark_failed("stream", type(exc).__name__)
+                    return
+
+                if raw_msg is None:
+                    with self._lock:
+                        if self._finish_requested_at is not None and (
+                            self._committed_text or self._interim_text
+                        ):
+                            self._final_raw_text = _merge_live_segment(
+                                self._committed_text, self._interim_text
+                            )
+                            self._done_event.set()
+                            return
+                    self._mark_failed("stream", "connection_closed")
+                    return
+
+                doc = self._decode_server_message(raw_msg)
+                if doc is None:
+                    continue
+                if "error" in doc:
+                    err_code = (
+                        doc["error"].get("code", "unknown")
+                        if isinstance(doc.get("error"), dict)
+                        else "unknown"
+                    )
+                    _LOGGER.warning(
+                        "gemini live stream error: model=%s code=%s", model, err_code
+                    )
+                    self._mark_failed("stream", f"server_error_{err_code}")
+                    return
+
+                text, is_final, turn_complete = _extract_live_transcription_event(doc)
+                preview_to_emit = ""
+                done_now = False
+                with self._lock:
+                    if text:
+                        if is_final:
+                            self._committed_text = _merge_live_segment(
+                                self._committed_text, text
+                            )
+                            self._interim_text = ""
+                        else:
+                            self._interim_text = text.strip()
+                        preview_to_emit = _merge_live_segment(
+                            self._committed_text, self._interim_text
+                        )
+                    if turn_complete and self._finish_requested_at is not None:
+                        self._final_raw_text = _merge_live_segment(
+                            self._committed_text, self._interim_text
+                        )
+                        done_now = True
+
+                if preview_to_emit:
+                    self._emit_interim(preview_to_emit)
+                if done_now:
+                    _LOGGER.info(
+                        "gemini live turn complete: model=%s raw_chars=%s",
+                        model,
+                        len(self._final_raw_text),
+                    )
+                    self._done_event.set()
+                    return
+        except Exception as exc:  # noqa: BLE001
+            stage = "stream" if self.setup_complete else "startup"
+            _LOGGER.warning(
+                "gemini live session failed: model=%s stage=%s error_type=%s",
+                model,
+                stage,
+                type(exc).__name__,
+            )
+            self._mark_failed(stage, type(exc).__name__)
+        finally:
+            self._send_queue.put(self._CANCEL_SENTINEL)
+            self._close_ws_best_effort()
+            if sender_thread is not None and sender_thread.is_alive():
+                sender_thread.join(timeout=1.0)
+            self._done_event.set()
+
+    def _sender_loop(self, ws: Any) -> None:
+        buf = bytearray()
+        try:
+            while not self._cancel_event.is_set() and not self.failed:
+                try:
+                    item = self._send_queue.get(timeout=0.1)
+                except queue.Empty:
+                    if buf:
+                        self._send_audio_chunk(ws, bytes(buf))
+                        buf.clear()
+                    continue
+                if item is self._CANCEL_SENTINEL:
+                    return
+                if item is self._FINISH_SENTINEL:
+                    if buf:
+                        self._send_audio_chunk(ws, bytes(buf))
+                        buf.clear()
+                    ws.send(json.dumps(build_gemini_live_end_payload(), ensure_ascii=False))
+                    return
+                if isinstance(item, (bytes, bytearray)) and item:
+                    buf.extend(item)
+                    while len(buf) >= self._chunk_bytes:
+                        chunk = bytes(buf[: self._chunk_bytes])
+                        del buf[: self._chunk_bytes]
+                        self._send_audio_chunk(ws, chunk)
+        except Exception as exc:  # noqa: BLE001
+            _LOGGER.warning(
+                "gemini live send failed: error_type=%s", type(exc).__name__
+            )
+            self._mark_failed("stream", f"send_{type(exc).__name__}")
+
+    def _send_audio_chunk(self, ws: Any, pcm_chunk: bytes) -> None:
+        payload = build_gemini_live_audio_payload(
+            pcm_chunk, sample_rate=self._sample_rate
+        )
+        ws.send(json.dumps(payload, ensure_ascii=False))
+
+    @staticmethod
+    def _decode_server_message(raw_msg: object) -> Optional[dict]:
+        try:
+            if isinstance(raw_msg, bytes):
+                text = raw_msg.decode("utf-8", errors="ignore")
+            else:
+                text = str(raw_msg)
+            parsed = json.loads(text)
+            return parsed if isinstance(parsed, dict) else None
+        except (ValueError, TypeError):
+            return None
+
+
+def transcribe_pcm_via_gemini_live(
+    pcm: bytes,
+    settings: CloudAsrSettings,
+    *,
+    sample_rate: int = SAMPLE_RATE,
+    timeout: float = LIVE_FINALIZE_TIMEOUT_SECONDS,
+    ws_connect: Optional[Callable[..., object]] = None,
+    _opener: Optional[Callable[[urllib.request.Request, float], bytes]] = None,
+) -> TranscriptionResult:
+    """One-shot helper that streams a PCM buffer through ``GeminiLiveSession``."""
+
+    session = GeminiLiveSession(
+        settings,
+        sample_rate=sample_rate,
+        finalize_timeout=timeout,
+        ws_connect=ws_connect,
+        _opener=_opener,
+    )
+    session.start()
+    session.send_pcm(pcm)
+    result = session.finish(timeout=timeout)
+    if result is None:
+        raise CloudAsrError(
+            i18n.t("Gemini Live 语音转录失败")
+            + (f" ({session.failure_reason})" if session.failure_reason else "")
+        )
+    return result

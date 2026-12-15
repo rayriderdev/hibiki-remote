@@ -284,6 +284,26 @@ class PluginVoiceTests(unittest.TestCase):
         self.assertEqual(self.ends, ["Chromecast voice end"])
         self.assertEqual(self.short_taps, [])
 
+    def test_start_host_recovers_when_previous_attempt_closed_without_idle_event(self):
+        host = self._host()
+        host._handle(_host_start_event(1))
+        host._handle(_host_stop_event(1))
+        # Simulate VoiceHost still in "stopping" with closed=True (prior idle missed)
+        self.assertTrue(host.closed)
+        self.assertEqual(host.state, "stopping")
+        host._handle(_host_start_event(2))
+        self.assertEqual(host.attempt, 2)
+        self.assertEqual(host.state, "recording")
+        self.assertIn((2, "ready"), self.client.calls)
+
+    def test_unstarted_future_attempt_host_stop_still_replies_released(self):
+        host = self._host()
+        host._handle(_host_start_event(1))
+        host._handle(_host_stop_event(1))
+        host._handle({"event": "state", "attempt": 1, "data": "idle"})
+        host._handle(_host_stop_event(5))
+        self.assertIn((5, "released"), self.client.calls)
+
 
 if __name__ == "__main__":
     unittest.main()

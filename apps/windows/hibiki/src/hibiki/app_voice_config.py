@@ -711,6 +711,47 @@ class VoiceConfigMixin:
             )
             return new_enabled
 
+    def _toggle_long_speech_mode_by_button(
+        self, button_id: str, trigger: button_gesture.ButtonTrigger
+    ) -> bool:
+        """Ordinary button mapped to 「長語音開關」: toggle long-speech toggle mode."""
+
+        with self._voice_shortcut.lock:
+            new_enabled = not config.long_speech_toggle_mode(self._config)
+            self._config["long_speech_toggle_mode"] = new_enabled
+
+            config_path = getattr(self, "_config_path", None)
+            if config_path is not None:
+                try:
+                    disk_cfg = (
+                        config.load_config(config_path)
+                        if config_path.exists()
+                        else dict(self._config)
+                    )
+                    disk_cfg["long_speech_toggle_mode"] = new_enabled
+                    config.save_config(config_path, disk_cfg)
+                    mtime_getter = getattr(self, "_settings_file_mtime_ns", None)
+                    if callable(mtime_getter):
+                        self._config_mtime_ns = mtime_getter(config_path)
+                except Exception as exc:  # noqa: BLE001 - best-effort persistence
+                    self._logger.warning(
+                        "failed to persist long speech toggle: %s", exc
+                    )
+
+            self._show_direct_asr_notice(
+                i18n.t("已开启长语音模式") if new_enabled else i18n.t("已关闭长语音模式"),
+                duration_ms=1800,
+                theme=config.VOICE_CYCLE_TOAST_DARK,
+                text_color="#C4B5FD" if new_enabled else "#E5E7EB",
+            )
+            self._logger.info(
+                "long speech toggle mode toggled by button: enabled=%s button=%s trigger=%s",
+                new_enabled,
+                button_id,
+                trigger.value,
+            )
+            return new_enabled
+
     def _arm_voice_edit_by_button(
         self, button_id: str, trigger: button_gesture.ButtonTrigger
     ) -> None:

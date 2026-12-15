@@ -154,6 +154,10 @@ class VoiceCaptureMixin:
             output_script=config.asr_output_script(self._config),
             api_key=cloud_asr.load_api_key(self._config_root, provider=provider),
             dictionary_entries=tuple(voice_dictionary.load_entries(self._config_root)),
+            live_mode=config.cloud_asr_live_mode(self._config),
+            live_language_codes=config.cloud_asr_live_language_codes(self._config),
+            live_interim_subtitle=config.cloud_asr_live_interim_subtitle(self._config),
+            live_fallback_engine=config.cloud_asr_live_fallback_engine(self._config),
         )
 
     def _asr_slot_mode(self, slot: Optional[int]) -> str:
@@ -322,14 +326,29 @@ class VoiceCaptureMixin:
         self._store_asr_frame_locked(array.array("h", samples))
 
     def _store_asr_frame_locked(self, frame: "array.array") -> None:
-        """缓存一帧已经确认来源的 PCM。"""
+        """缓存一帧已经确认来源的 PCM；若 Live 串流开启则同步实时送出（双轨缓冲保底）。"""
 
         if not frame:
             return
         self._asr_frames.append(frame)
         self._asr_samples += len(frame)
         self._update_asr_level_locked(frame)
-        limit = int(16000 * _OPENMEXIA_ASR_MAX_SECONDS)
+        live_session = getattr(self, "_live_asr_session", None)
+        if live_session is not None:
+            try:
+                live_session.send_pcm(frame.tobytes())
+            except BaseException:  # noqa: BLE001 - local buffer remains intact for fallback
+                pass
+        max_seconds = _OPENMEXIA_ASR_MAX_SECONDS
+        if live_session is not None or config.long_speech_toggle_mode(self._config):
+            try:
+                configured_limit = float(
+                    self._config.get("remote_recording_limit_seconds", 120)
+                )
+            except (TypeError, ValueError):
+                configured_limit = 120.0
+            max_seconds = max(max_seconds, configured_limit, 120.0)
+        limit = int(16000 * max_seconds)
         while self._asr_samples > limit and self._asr_frames:
             dropped = self._asr_frames.pop(0)
             self._asr_samples -= len(dropped)
@@ -493,8 +512,73 @@ class VoiceCaptureMixin:
         self._set_runtime_voice_result(bridge_runtime_status.VOICE_RUNTIME_ACTIVE)
         # 長按期間的意見回饋：在模式提示氣泡的位置彈出音量膠囊，告訴用戶開始說話。
         self._show_voice_level_capsule()
+        self._start_live_asr_if_configured_locked(slot)
         self._logger.info("openmexia asr started: slot=%s", slot)
         return True
+
+    def _create_live_asr_session(
+        self, settings: cloud_asr.CloudAsrSettings
+    ) -> cloud_asr.GeminiLiveSession:
+        """Create a Gemini Live WebSocket session (overridable in unit tests)."""
+
+        return cloud_asr.GeminiLiveSession(
+            settings,
+            on_interim=self._on_live_asr_interim,
+        )
+
+    def _start_live_asr_if_configured_locked(self, slot: int) -> None:
+        """Start Gemini Live streaming alongside local full-PCM buffering when active."""
+
+        prev = getattr(self, "_live_asr_session", None)
+        if prev is not None:
+            self._live_asr_session = None
+            try:
+                prev.cancel()
+            except BaseException:  # noqa: BLE001
+                pass
+        asr_mode = getattr(self, "_asr_mode", "") or self._asr_slot_mode(slot)
+        if asr_mode != config.VOICE_KEY_PLUGIN_CLOUD_ASR:
+            return
+        # 「語音修改上一句」固定走非串流模型。
+        if getattr(self, "_asr_edit_target_text", ""):
+            return
+        settings = self._cloud_asr_settings()
+        if not settings.is_live_streaming():
+            return
+        try:
+            session = self._create_live_asr_session(settings)
+            self._live_asr_session = session
+            session.start()
+            # 把長按閾值期間已預錄的 PCM 一併送入 Live，開口第一個字不遺漏。
+            if self._asr_frames:
+                preroll = b"".join(frame.tobytes() for frame in self._asr_frames)
+                if preroll:
+                    session.send_pcm(preroll)
+            self._logger.info(
+                "gemini live session armed: slot=%s model=%s fallback=%s preroll_bytes=%s",
+                slot,
+                settings.resolved_model(),
+                settings.live_fallback_engine,
+                sum(len(f) * 2 for f in self._asr_frames),
+            )
+        except BaseException as exc:  # noqa: BLE001 - local recording must never stop
+            self._live_asr_session = None
+            self._logger.warning(
+                "gemini live session create failed: error_type=%s",
+                type(exc).__name__,
+            )
+
+    def _on_live_asr_interim(self, preview_text: str) -> None:
+        """Display live interim transcript on TV subtitle overlay without touching the cursor."""
+
+        text = str(preview_text or "").strip()
+        if not text:
+            return
+        if not config.cloud_asr_live_interim_subtitle(self._config):
+            return
+        if not getattr(self, "_asr_active", False):
+            return
+        self._show_subtitle(text, original_text=text)
 
     def _end_openmexia_asr_locked(
         self, reason: str, *, close_mic: bool = True
@@ -553,6 +637,8 @@ class VoiceCaptureMixin:
         self._asr_mode = ""
         self._voice_pcm_forwarding_enabled = False
         self._set_runtime_voice_active(False)
+        live_session = getattr(self, "_live_asr_session", None)
+        self._live_asr_session = None
         frames = self._asr_frames
         self._reset_asr_capture_locked()
         self._hide_voice_level_capsule()
@@ -567,6 +653,11 @@ class VoiceCaptureMixin:
                         type(exc).__name__,
                     )
         if not was_active:
+            if live_session is not None:
+                try:
+                    live_session.cancel()
+                except BaseException:  # noqa: BLE001
+                    pass
             # 短按：這段預錄原樣丟掉，只當一次切模式。
             self._logger.info(
                 "openmexia asr cancelled on %s: short press", reason
@@ -604,6 +695,16 @@ class VoiceCaptureMixin:
             peak,
         )
         if not pcm:
+            if live_session is not None:
+                try:
+                    live_session.cancel()
+                except BaseException:  # noqa: BLE001
+                    pass
+            if asr_mode in {
+                config.VOICE_KEY_PLUGIN_CLOUD_ASR,
+                config.VOICE_KEY_PLUGIN_LOCAL_ASR,
+            }:
+                self._show_asr_empty_hint(garbled=False)
             return
         # 排解辨識問題時用：設了 MOTEDECK_ASR_DUMP 就把這段錄音存下來。
         dump_root = os.environ.get("MOTEDECK_ASR_DUMP", "").strip()
@@ -661,31 +762,45 @@ class VoiceCaptureMixin:
                     output_script=config.asr_output_script(self._config),
                 )
             elif asr_mode == config.VOICE_KEY_PLUGIN_CLOUD_ASR:
-                self._logger.info(
-                    "direct asr submit: mode=cloud_asr provider=%s samples=%s peak=%s",
-                    config.cloud_asr_provider(self._config),
-                    len(pcm) // 2,
-                    peak,
-                )
                 sub_cfg = config.subtitle_settings(self._config)
                 want_orig = bool(sub_cfg.get("show_comparison", True))
-                self._cloud_asr_runner.submit(
-                    pcm,
-                    include_original=want_orig,
-                    on_result=(
-                        (
-                            lambda txt, err, orig="", s=slot: self._on_direct_asr_result(
-                                txt, err, slot=s, original_text=orig
+                if live_session is not None:
+                    self._logger.info(
+                        "direct asr live finalize: samples=%s peak=%s",
+                        len(pcm) // 2,
+                        peak,
+                    )
+                    worker = threading.Thread(
+                        target=self._complete_live_asr_session,
+                        args=(live_session, pcm, slot, want_orig),
+                        name="gemini-live-finalize",
+                        daemon=True,
+                    )
+                    worker.start()
+                else:
+                    self._logger.info(
+                        "direct asr submit: mode=cloud_asr provider=%s samples=%s peak=%s",
+                        config.cloud_asr_provider(self._config),
+                        len(pcm) // 2,
+                        peak,
+                    )
+                    self._cloud_asr_runner.submit(
+                        pcm,
+                        include_original=want_orig,
+                        on_result=(
+                            (
+                                lambda txt, err, orig="", s=slot: self._on_direct_asr_result(
+                                    txt, err, slot=s, original_text=orig
+                                )
                             )
-                        )
-                        if want_orig
-                        else (
-                            lambda txt, err, s=slot: self._on_direct_asr_result(
-                                txt, err, slot=s
+                            if want_orig
+                            else (
+                                lambda txt, err, s=slot: self._on_direct_asr_result(
+                                    txt, err, slot=s
+                                )
                             )
-                        )
-                    ),
-                )
+                        ),
+                    )
             elif asr_mode == config.VOICE_KEY_PLUGIN_LOCAL_ASR:
                 self._logger.info(
                     "direct asr submit: mode=local_asr samples=%s peak=%s",
@@ -734,6 +849,9 @@ class VoiceCaptureMixin:
         self._asr_mode = self._asr_slot_mode(slot)
         self._asr_edit_pending = edit_pending
         self._asr_edit_target_text = ""
+        if config.long_speech_toggle_mode(self._config):
+            # 開關型長語音模式：按一下即進入錄音並立即彈出提示氣泡，再按一下結束。
+            return self._start_openmexia_asr_locked(int(slot))
         return self._arm_asr_hold_timer_locked(int(slot))
 
     def _feed_chromecast_openmexia_pcm(self, samples) -> None:
@@ -755,6 +873,217 @@ class VoiceCaptureMixin:
                 "chromecast release", close_mic=False
             )
             return committed
+
+    def _complete_live_asr_session(
+        self,
+        live_session: cloud_asr.GeminiLiveSession,
+        full_pcm: bytes,
+        slot: Optional[int],
+        want_orig: bool,
+    ) -> None:
+        """Finalize Gemini Live stream; on any failure, fall back with the full local PCM."""
+
+        result = None
+        try:
+            result = live_session.finish()
+        except BaseException as exc:  # noqa: BLE001 - fallback handles all errors
+            self._logger.warning(
+                "gemini live finish raised: error_type=%s", type(exc).__name__
+            )
+            result = None
+
+        if result is not None and result.text:
+            self._on_direct_asr_result(
+                result.text,
+                None,
+                slot=slot,
+                original_text=result.original_text if want_orig else "",
+            )
+            return
+
+        self._run_live_fallback_asr(
+            full_pcm,
+            slot=slot,
+            want_orig=want_orig,
+            failure_stage=live_session.failure_stage or "stream",
+            failure_reason=live_session.failure_reason or "unknown",
+        )
+
+    def _build_live_fallback_cloud_settings(
+        self, engine: str, *, secondary_gemini: bool = False
+    ) -> Optional[cloud_asr.CloudAsrSettings]:
+        """Construct ``CloudAsrSettings`` for the user's selected Live fallback engine."""
+
+        output_script = config.asr_output_script(self._config)
+        dictionary_entries = tuple(voice_dictionary.load_entries(self._config_root))
+        if engine == cloud_asr.FALLBACK_GEMINI_REST:
+            api_key = cloud_asr.load_api_key(
+                self._config_root, provider=cloud_asr.PROVIDER_GEMINI
+            )
+            if not api_key:
+                return None
+            model = (
+                "gemini-3.5-flash-lite"
+                if secondary_gemini
+                else cloud_asr.DEFAULT_GEMINI_REST_FALLBACK_MODEL
+            )
+            return cloud_asr.CloudAsrSettings(
+                provider=cloud_asr.PROVIDER_GEMINI,
+                model=model,
+                output_script=output_script,
+                api_key=api_key,
+                dictionary_entries=dictionary_entries,
+            )
+        if engine in {
+            cloud_asr.FALLBACK_GROQ,
+            cloud_asr.FALLBACK_OPENAI,
+            cloud_asr.FALLBACK_CUSTOM,
+        }:
+            provider = engine
+            api_key = cloud_asr.load_api_key(self._config_root, provider=provider)
+            endpoint = (
+                config.cloud_asr_endpoint(self._config)
+                if provider == cloud_asr.PROVIDER_CUSTOM
+                else ""
+            )
+            if provider == cloud_asr.PROVIDER_CUSTOM:
+                if not endpoint:
+                    return None
+            elif not api_key:
+                return None
+            return cloud_asr.CloudAsrSettings(
+                provider=provider,
+                model=config.cloud_asr_model(self._config, provider=provider),
+                endpoint=endpoint,
+                output_script=output_script,
+                api_key=api_key,
+                dictionary_entries=dictionary_entries,
+            )
+        return None
+
+    def _run_live_fallback_asr(
+        self,
+        full_pcm: bytes,
+        *,
+        slot: Optional[int],
+        want_orig: bool,
+        failure_stage: str,
+        failure_reason: str,
+    ) -> None:
+        """Take over with the configured backup engine using the complete local PCM buffer."""
+
+        engine = config.cloud_asr_live_fallback_engine(self._config)
+        self._logger.warning(
+            "gemini live fallback triggered: stage=%s reason=%s engine=%s pcm_bytes=%s",
+            failure_stage,
+            failure_reason,
+            engine,
+            len(full_pcm),
+        )
+        if engine == cloud_asr.FALLBACK_NONE:
+            self._show_direct_asr_notice(
+                i18n.t("Live 语音连接异常（未启用备份引擎）"),
+                duration_ms=3200,
+                theme=config.VOICE_CYCLE_TOAST_DARK,
+                text_color="#F87171",
+            )
+            return
+
+        if engine == cloud_asr.FALLBACK_LOCAL_BREEZE:
+            if not local_asr.model_available(self._config_root):
+                self._show_direct_asr_notice(
+                    i18n.t("Live 连接异常，且本地 Breeze 备份模型尚未安装"),
+                    duration_ms=3400,
+                    theme=config.VOICE_CYCLE_TOAST_DARK,
+                    text_color="#F87171",
+                )
+                return
+            self._show_direct_asr_notice(
+                i18n.t("Live 连接异常，已改由备份引擎完成"),
+                duration_ms=2600,
+                theme=config.VOICE_CYCLE_TOAST_DARK,
+                text_color="#FBBF24",
+            )
+            self._asr_runner.submit(
+                full_pcm,
+                on_result=lambda txt, err, s=slot: self._on_direct_asr_result(
+                    txt, err, slot=s
+                ),
+                output_script=config.asr_output_script(self._config),
+            )
+            return
+
+        fallback_settings = self._build_live_fallback_cloud_settings(engine)
+        if fallback_settings is None:
+            self._show_direct_asr_notice(
+                i18n.t("Live 连接异常，且所选备份引擎尚未配置密钥或地址"),
+                duration_ms=3400,
+                theme=config.VOICE_CYCLE_TOAST_DARK,
+                text_color="#F87171",
+            )
+            return
+
+        self._show_direct_asr_notice(
+            i18n.t("Live 连接异常，已改由备份引擎完成"),
+            duration_ms=2600,
+            theme=config.VOICE_CYCLE_TOAST_DARK,
+            text_color="#FBBF24",
+        )
+        try:
+            detailed = self._transcribe_fallback_pcm(
+                full_pcm, fallback_settings, include_original=want_orig
+            )
+        except cloud_asr.CloudAsrError as primary_exc:
+            # Gemini REST 備援若主模型失敗，自動改試 gemini-3.5-flash-lite 再救一次。
+            if engine == cloud_asr.FALLBACK_GEMINI_REST:
+                secondary = self._build_live_fallback_cloud_settings(
+                    engine, secondary_gemini=True
+                )
+                if secondary is not None:
+                    try:
+                        detailed = self._transcribe_fallback_pcm(
+                            full_pcm, secondary, include_original=want_orig
+                        )
+                    except cloud_asr.CloudAsrError as sec_exc:
+                        self._on_direct_asr_result("", str(sec_exc), slot=slot)
+                        return
+                    self._on_direct_asr_result(
+                        detailed.text,
+                        None,
+                        slot=slot,
+                        original_text=detailed.original_text if want_orig else "",
+                    )
+                    return
+            self._on_direct_asr_result("", str(primary_exc), slot=slot)
+            return
+        except BaseException as exc:  # noqa: BLE001
+            self._logger.warning(
+                "live fallback transcription error: engine=%s error_type=%s",
+                engine,
+                type(exc).__name__,
+            )
+            self._on_direct_asr_result(
+                "", i18n.t("备份引擎语音识别出错"), slot=slot
+            )
+            return
+
+        self._on_direct_asr_result(
+            detailed.text,
+            None,
+            slot=slot,
+            original_text=detailed.original_text if want_orig else "",
+        )
+
+    @staticmethod
+    def _transcribe_fallback_pcm(
+        pcm: bytes,
+        settings: cloud_asr.CloudAsrSettings,
+        *,
+        include_original: bool = False,
+    ) -> cloud_asr.TranscriptionResult:
+        return cloud_asr.transcribe_pcm_detailed(
+            pcm, settings, include_original=include_original
+        )
 
     def _on_asr_result(self, text: str, error: Optional[str]) -> None:
         """识别线程回调：成功就把文字交给 OpenMexia 去执行。"""
@@ -829,6 +1158,46 @@ class VoiceCaptureMixin:
                 type(exc).__name__,
             )
 
+    @staticmethod
+    def _is_garbled_or_symbol_only_asr(text: str) -> bool:
+        """True when ASR output contains only punctuation/symbols/noise without real speech text."""
+
+        import unicodedata
+
+        cleaned = str(text or "").strip()
+        if not cleaned:
+            return True
+        meaningful = 0
+        for ch in cleaned:
+            cat = unicodedata.category(ch)
+            if cat and cat[0] in ("L", "N"):
+                meaningful += 1
+        return meaningful == 0
+
+    def _show_asr_empty_hint(self, *, garbled: bool = False) -> None:
+        """在螢幕氣泡中給予友善提示，引導短按喚醒或開啟長語音模式，避免使用者不知所措。"""
+
+        count = int(getattr(self, "_asr_consecutive_empty_count", 0)) + 1
+        self._asr_consecutive_empty_count = count
+        is_toggle = config.long_speech_toggle_mode(self._config)
+        if garbled:
+            if count >= 2 and not is_toggle:
+                msg = i18n.t("仅识别到异常符号 · 可短按一下语音键唤醒，或开启「长语音模式」")
+            else:
+                msg = i18n.t("未识别到清晰语音 · 请靠近麦克风重试，或改用「长语音模式」")
+        elif is_toggle:
+            msg = i18n.t("未侦测到语音 · 请短按一下语音键结束或重新录音")
+        elif count >= 2:
+            msg = i18n.t("多次未侦测到语音 · 可短按一下唤醒，或设置「长语音开关」模式")
+        else:
+            msg = i18n.t("未侦测到语音 · 请按住说话，或尝试开启「长语音模式」")
+        self._show_direct_asr_notice(
+            msg,
+            duration_ms=3400,
+            theme=config.VOICE_CYCLE_TOAST_DARK,
+            text_color="#FDE047",
+        )
+
     def _on_direct_asr_result(
         self,
         text: str,
@@ -848,7 +1217,13 @@ class VoiceCaptureMixin:
         value = str(text).strip()
         if not value:
             self._logger.info("direct asr returned no text")
+            self._show_asr_empty_hint(garbled=False)
             return
+        if self._is_garbled_or_symbol_only_asr(value):
+            self._logger.info("direct asr returned symbol-only noise: chars=%s", len(value))
+            self._show_asr_empty_hint(garbled=True)
+            return
+        self._asr_consecutive_empty_count = 0
         orig_clean = str(original_text or "").strip() or value
 
         try:
@@ -1347,6 +1722,11 @@ class VoiceCaptureMixin:
     def _voice_level_capsule_label(self) -> str:
         """Build the compact output-language badge shown inside the recording bubble."""
 
+        toggle_hint = (
+            i18n.t("长语音模式 · 再按一下结束")
+            if config.long_speech_toggle_mode(self._config)
+            else ""
+        )
         asr_mode = getattr(self, "_asr_mode", "") or self._asr_slot_mode(
             getattr(self, "_asr_slot", None)
         )
@@ -1354,32 +1734,126 @@ class VoiceCaptureMixin:
             config.VOICE_KEY_PLUGIN_CLOUD_ASR,
             config.VOICE_KEY_PLUGIN_LOCAL_ASR,
         }:
-            return ""
+            return toggle_hint
         lang_badge = cloud_asr.output_script_badge(
             config.asr_output_script(self._config)
         )
         if getattr(self, "_asr_edit_target_text", ""):
-            return f"{i18n.t('修正')}·{lang_badge}"
-        return lang_badge
+            base = f"{i18n.t('修正')}·{lang_badge}"
+        else:
+            base = lang_badge
+        if toggle_hint:
+            return f"{base} · {toggle_hint}" if base else toggle_hint
+        return base
+
+    def _active_remote_manufacturer_cached(self, profile: str) -> str:
+        """Read cached BLE DIS manufacturer (launching a one-time background probe if unknown)."""
+
+        from . import custom_remote_tester
+
+        config_root = getattr(self, "_config_root", None)
+        cached = custom_remote_tester.load_cached_remote_dis_info(config_root)
+        mfr = str(cached.get("manufacturer") or "").strip()
+        if mfr:
+            return mfr
+        if not getattr(self, "_remote_dis_probe_started", False):
+            self._remote_dis_probe_started = True
+
+            def _probe() -> None:
+                try:
+                    info = custom_remote_tester.read_active_remote_dis_info(profile)
+                    if info:
+                        custom_remote_tester.save_cached_remote_dis_info(
+                            config_root, info
+                        )
+                except Exception:  # noqa: BLE001 - best effort UI display hint
+                    pass
+
+            threading.Thread(
+                target=_probe, name="hibiki-voice-dis-hint", daemon=True
+            ).start()
+        return ""
+
+    def _voice_countdown_seconds(self) -> float:
+        """依遙控器型號、製造商與語音輸入模式回傳角落倒數讀秒計時器的總秒數。
+
+        無硬體秒數限制的遙控器（小米遙控器 2 / 2 Pro、本機麥克風，或非原廠製造商的
+        相容遙控器於短語音按住模式）回傳 0.0，介面不顯示倒數圓環。
+        """
+
+        from . import custom_remote_tester, remote_selection
+
+        uses_local_mic = False
+        try:
+            uses_local_mic = bool(self._uses_local_voice_microphone())
+        except Exception:  # noqa: BLE001 - best effort
+            uses_local_mic = False
+        if uses_local_mic:
+            return 0.0
+
+        # 各型號原廠遙控器的按住說話硬體單段秒數上限（None 表示無硬體秒數限制，不顯示倒數）。
+        remote_hold_limits = {
+            remote_selection.CHROMECAST_PROFILE: 15.0,
+            remote_selection.RC003_PROFILE: None,
+            remote_selection.RC001_PROFILE: None,
+        }
+        profile = ""
+        try:
+            profile = remote_selection.active_profile(self._config)
+        except Exception:  # noqa: BLE001 - best effort
+            profile = ""
+        if not profile and getattr(self, "_chromecast_real", False):
+            profile = remote_selection.CHROMECAST_PROFILE
+
+        hold_limit = remote_hold_limits.get(profile)
+        if hold_limit is None:
+            return 0.0
+
+        if config.long_speech_toggle_mode(self._config):
+            try:
+                limit = float(
+                    self._config.get("remote_recording_limit_seconds", 120)
+                )
+            except (TypeError, ValueError):
+                limit = 120.0
+            return limit if limit > 0.0 else 0.0
+
+        # 短語音（按住說話）模式：製造商非原廠（如非 Google 的副廠相容控）無 15 秒限制，不顯示倒數圓環。
+        manufacturer = self._active_remote_manufacturer_cached(profile)
+        if manufacturer and not custom_remote_tester.is_oem_manufacturer(
+            profile, manufacturer
+        ):
+            return 0.0
+
+        return float(hold_limit)
 
     def _show_voice_level_capsule(self) -> None:
-        """長按語音鍵：在和模式氣泡同一位置彈出含輸出語種標籤的音量膠囊。"""
+        """長按語音鍵：在和模式氣泡同一位置彈出含輸出語種標籤的音量膠囊與角落倒數圓環。"""
 
         theme = config.voice_cycle_toast_theme(self._config)
         if theme == config.VOICE_CYCLE_TOAST_OFF:
             theme = config.VOICE_CYCLE_TOAST_DARK
         label = self._voice_level_capsule_label()
+        countdown_seconds = self._voice_countdown_seconds()
         try:
             shown = self._voice_mode_toast.show_level(
                 theme,
                 config.voice_cycle_toast_offset(self._config),
                 label=label,
+                countdown_seconds=countdown_seconds,
             )
         except TypeError:
-            # 測試替身若只接受兩個位置參數，優雅降級。
-            shown = self._voice_mode_toast.show_level(
-                theme, config.voice_cycle_toast_offset(self._config)
-            )
+            # 測試替身若只接受較少參數，優雅降級。
+            try:
+                shown = self._voice_mode_toast.show_level(
+                    theme,
+                    config.voice_cycle_toast_offset(self._config),
+                    label=label,
+                )
+            except TypeError:
+                shown = self._voice_mode_toast.show_level(
+                    theme, config.voice_cycle_toast_offset(self._config)
+                )
         except BaseException as exc:  # noqa: BLE001 - the capsule is best effort
             self._logger.warning(
                 "voice level capsule failed: error_type=%s",

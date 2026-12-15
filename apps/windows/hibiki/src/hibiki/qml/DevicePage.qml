@@ -28,6 +28,10 @@ Item {
         })
     }
 
+    Component.onCompleted: {
+        SettingsController.refreshActiveRemoteMeta()
+    }
+
     FileDialog {
         id: logExportDialog
         objectName: "logExportDialog"
@@ -488,6 +492,12 @@ Item {
         anchors.centerIn: parent
     }
 
+    RemoteTesterDialog {
+        id: remoteTesterDialog
+        tokens: root.tokens
+        anchors.centerIn: parent
+    }
+
     AboutDialog {
         id: aboutDialog
         tokens: root.tokens
@@ -754,7 +764,7 @@ Item {
                 id: deviceHero
                 objectName: "currentDeviceRow"
                 Layout.fillWidth: true
-                Layout.preferredHeight: 168
+                Layout.preferredHeight: 196
                 property string stateText: root.currentDeviceStateText()
                 property string descriptionText: qsTr(SettingsController.activeRemoteLabel)
                 property color stateColor: root.currentDeviceStateColor()
@@ -837,9 +847,9 @@ Item {
                     readonly property bool useShaderEffects:
                         GraphicsInfo.shaderType === GraphicsInfo.RhiShader
                     x: 18
-                    y: 12
+                    y: 8
                     width: Math.max(240, Math.min(368, Math.round(parent.width * 0.48)))
-                    height: parent.height - 24
+                    height: parent.height - 48
                     clip: true
 
                     Image {
@@ -869,6 +879,46 @@ Item {
                     }
                 }
 
+                // 遙控器正下方：製造商、韌體資訊與韌體／長語音指南連結（橫向寬裕空間不擠壓）。
+                RowLayout {
+                    id: heroMetaRow
+                    objectName: "deviceHeroMetaRow"
+                    anchors.left: heroPhoto.left
+                    anchors.right: parent.right
+                    anchors.rightMargin: 20
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 8
+                    spacing: 10
+                    z: 3
+
+                    Label {
+                        objectName: "currentDeviceMetaLabel"
+                        text: SettingsController.activeRemoteMetaSummary
+                        font.family: tokens.fontFamily
+                        font.pixelSize: Math.max(12, tokens.fontSizeSmall)
+                        color: root.tokens && !root.tokens.darkMode
+                            ? Qt.rgba(0.18, 0.14, 0.32, 0.88)
+                            : Qt.rgba(0.95, 0.93, 1.0, 0.88)
+                        elide: Text.ElideRight
+                        Layout.maximumWidth: parent.width - openRemoteGuideButton.implicitWidth - 16
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+
+                    CompactButton {
+                        id: openRemoteGuideButton
+                        objectName: "openRemoteGuideButton"
+                        tokens: root.tokens
+                        inverse: true
+                        flat: true
+                        trailingIcon: "external"
+                        text: qsTr("韧体与长语音指南")
+                        Layout.alignment: Qt.AlignVCenter
+                        onClicked: SettingsController.openRemoteFirmwareGuide()
+                    }
+
+                    Item { Layout.fillWidth: true }
+                }
+
                 // 右側直向排列：異常警示（僅異常時）→ 遙控器型號 → 藍牙設定 & 選擇裝置按鈕
                 Column {
                     id: heroRightColumn
@@ -878,8 +928,8 @@ Item {
                     anchors.right: parent.right
                     anchors.rightMargin: 24
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.verticalCenterOffset: 4
-                    spacing: 12
+                    anchors.verticalCenterOffset: -12
+                    spacing: 10
 
                     Row {
                         anchors.right: parent.right
@@ -935,6 +985,7 @@ Item {
                                 ? qsTr("检查中…") : qsTr("重新检查")
                             onClicked: {
                                 DiagnosticsController.refreshDiagnostics()
+                                SettingsController.refreshActiveRemoteMeta()
                                 if (!SettingsController.isRc003Device)
                                     SettingsController.refreshRemoteDevices()
                             }
@@ -965,6 +1016,23 @@ Item {
                             text: qsTr("选择设备")
                             onClicked: remoteDeviceDialog.open()
                             KeyNavigation.backtab: openBluetoothSettingsButton
+                            KeyNavigation.tab: openRemoteTesterButton
+                        }
+                    }
+
+                    Row {
+                        id: heroSecondaryActions
+                        anchors.right: parent.right
+                        spacing: 6
+
+                        CompactButton {
+                            id: openRemoteTesterButton
+                            objectName: "openRemoteTesterButton"
+                            tokens: root.tokens
+                            inverse: true
+                            text: qsTr("测试其他遥控器 / 自定义按键映射")
+                            onClicked: remoteTesterDialog.open()
+                            KeyNavigation.backtab: selectRemoteButton
                             KeyNavigation.tab: changeRemoteModelButton.visible
                                 ? changeRemoteModelButton
                                 : (root.deviceStateStuck
@@ -1189,19 +1257,20 @@ Item {
                     onClicked: SettingsController.retryMappingAutoSave()
                 }
 
+                // 三個啟動與系統匣開關合併在同一列
                 Row {
-                    id: generalDualRow
+                    id: generalTripleRow
                     Layout.fillWidth: true
                     Layout.preferredHeight: 54
 
                     Item {
-                        width: Math.floor((generalDualRow.width - 1) / 2)
-                        height: generalDualRow.height
+                        width: Math.floor((generalTripleRow.width - 2) * 0.30)
+                        height: generalTripleRow.height
 
                         SettingCell {
                             objectName: "launchAtLoginRow"
                             anchors.fill: parent
-                            anchors.rightMargin: 16
+                            anchors.rightMargin: 10
                             tokens: root.tokens
                             titleText: qsTr("随 Windows 启动")
                             descriptionText: qsTr("登录后后台运行")
@@ -1227,13 +1296,14 @@ Item {
                     }
 
                     Item {
-                        width: Math.ceil((generalDualRow.width - 1) / 2)
-                        height: generalDualRow.height
+                        width: Math.floor((generalTripleRow.width - 2) * 0.35)
+                        height: generalTripleRow.height
 
                         SettingCell {
                             objectName: "launchBridgeOnAppStartRow"
                             anchors.fill: parent
-                            anchors.leftMargin: 16
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
                             tokens: root.tokens
                             titleText: qsTr("启动程序时自动运行服务")
                             descriptionText: qsTr("自动连接遥控器")
@@ -1252,27 +1322,23 @@ Item {
                             }
                         }
                     }
-                }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: tokens.hairlineWidth
-                    color: root.tokens.border
-                }
-
-                Row {
-                    id: generalSecondRow
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 54
+                    Rectangle {
+                        width: 1
+                        height: parent.height
+                        color: root.tokens.border
+                    }
 
                     Item {
-                        width: Math.floor((generalSecondRow.width - 1) / 2)
-                        height: generalSecondRow.height
+                        width: generalTripleRow.width - 2
+                            - Math.floor((generalTripleRow.width - 2) * 0.30)
+                            - Math.floor((generalTripleRow.width - 2) * 0.35)
+                        height: generalTripleRow.height
 
                         SettingCell {
                             objectName: "closeBehaviorRow"
                             anchors.fill: parent
-                            anchors.rightMargin: 16
+                            anchors.leftMargin: 10
                             tokens: root.tokens
                             titleText: qsTr("关闭窗口时隐藏到任务栏")
                             descriptionText: qsTr("保留右下角图标")
@@ -1288,6 +1354,44 @@ Item {
                             }
                         }
                     }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: tokens.hairlineWidth
+                    color: root.tokens.border
+                }
+
+                // 省電模式與介面語言左右並列同一列
+                Row {
+                    id: generalPowerLangRow
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 54
+
+                    Item {
+                        width: Math.floor((generalPowerLangRow.width - 1) * 0.42)
+                        height: generalPowerLangRow.height
+
+                        SettingCell {
+                            objectName: "powerSavingRow"
+                            anchors.fill: parent
+                            anchors.rightMargin: 14
+                            tokens: root.tokens
+                            titleText: qsTr("节电模式")
+                            descriptionText: qsTr("不节能可防止系统休眠断服并加快重连；普通兼顾续航；积极省电将在遥控器休眠后按键再唤醒")
+
+                            ChipGroup {
+                                objectName: "powerSavingChips"
+                                tokens: root.tokens
+                                enabled: !SettingsController.configurationReadOnly
+                                model: [qsTr("不节能"), qsTr("普通"), qsTr("积极")]
+                                currentIndex: SettingsController.powerSavingModeIndex
+                                onActivated: function(index) {
+                                    SettingsController.setPowerSavingModeIndex(index)
+                                }
+                            }
+                        }
+                    }
 
                     Rectangle {
                         width: 1
@@ -1296,71 +1400,27 @@ Item {
                     }
 
                     Item {
-                        width: Math.ceil((generalSecondRow.width - 1) / 2)
-                        height: generalSecondRow.height
+                        width: generalPowerLangRow.width - 1
+                            - Math.floor((generalPowerLangRow.width - 1) * 0.42)
+                        height: generalPowerLangRow.height
 
                         SettingCell {
-                            objectName: "appearanceRow"
+                            objectName: "languageRow"
                             anchors.fill: parent
-                            anchors.leftMargin: 16
+                            anchors.leftMargin: 14
                             tokens: root.tokens
-                            titleText: qsTr("外观")
-                            descriptionText: qsTr("界面主题")
+                            titleText: qsTr("语言")
+                            descriptionText: qsTr("切换界面语言（繁體中文／简体中文／English／日本語）")
 
                             ChipGroup {
-                                objectName: "appearanceChips"
+                                objectName: "languageChips"
                                 tokens: root.tokens
-                                model: [qsTr("跟随系统"), qsTr("浅色"), qsTr("深色")]
-                                currentIndex: root.tokens.themeMode
-                                onActivated: function(index) { root.tokens.setThemeMode(index) }
+                                model: ["繁體中文", "简体中文", "English", "日本語"]
+                                currentIndex: SettingsController.uiLanguageIndex
+                                onActivated: function(index) {
+                                    SettingsController.setUiLanguageIndex(index)
+                                }
                             }
-                        }
-                    }
-                }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: root.tokens.border
-                }
-
-                SettingRow {
-                    objectName: "powerSavingRow"
-                    tokens: root.tokens
-                    Layout.fillWidth: true
-                    inlineLabel: true
-                    showDivider: true
-                    titleText: qsTr("节电模式")
-                    descriptionText: qsTr("不节能可防止系统休眠断服并加快重连；普通兼顾续航；积极省电将在遥控器休眠后按键再唤醒")
-
-                    ChipGroup {
-                        objectName: "powerSavingChips"
-                        tokens: root.tokens
-                        enabled: !SettingsController.configurationReadOnly
-                        model: [qsTr("不节能"), qsTr("普通"), qsTr("积极")]
-                        currentIndex: SettingsController.powerSavingModeIndex
-                        onActivated: function(index) {
-                            SettingsController.setPowerSavingModeIndex(index)
-                        }
-                    }
-                }
-
-                SettingRow {
-                    objectName: "languageRow"
-                    tokens: root.tokens
-                    Layout.fillWidth: true
-                    inlineLabel: true
-                    showDivider: false
-                    titleText: qsTr("语言")
-                    descriptionText: qsTr("切换界面语言（繁體中文／简体中文／English／日本語）")
-
-                    ChipGroup {
-                        objectName: "languageChips"
-                        tokens: root.tokens
-                        model: ["繁體中文", "简体中文", "English", "日本語"]
-                        currentIndex: SettingsController.uiLanguageIndex
-                        onActivated: function(index) {
-                            SettingsController.setUiLanguageIndex(index)
                         }
                     }
                 }

@@ -510,6 +510,7 @@ def default_config() -> Dict[str, Any]:
         # 16 kHz PCM is sent to the virtual microphone.
         "gain_db": 10.0,
         "remote_recording_limit_seconds": 120,
+        "long_speech_toggle_mode": False,
         "retry_delay": 2.0,
         "max_retry_delay": 60.0,
         "voice_hotkey": "",
@@ -608,6 +609,10 @@ def default_config() -> Dict[str, Any]:
         "cloud_asr_model": "",
         "cloud_asr_models": {},
         "cloud_asr_endpoint": "",
+        "cloud_asr_live_mode": "SMART",
+        "cloud_asr_live_language_codes": "",
+        "cloud_asr_live_interim_subtitle": True,
+        "cloud_asr_live_fallback_engine": "gemini_rest",
         # 節能模式："none"（不節能）| "normal"（普通，預設）| "aggressive"（積極省電）
         "power_saving_mode": "normal",
     }
@@ -1277,6 +1282,20 @@ def voice_cycle_short_press(config_data: Dict[str, Any]) -> bool:
     return bool(config_data.get("voice_cycle_short_press", True))
 
 
+def long_speech_toggle_mode(config_data: Dict[str, Any]) -> bool:
+    """Whether toggle (long-speech >15s seamless continuation) mode is enabled."""
+
+    if not isinstance(config_data, dict):
+        return False
+    return bool(config_data.get("long_speech_toggle_mode", False))
+
+
+def chromecast_recording_mode(config_data: Dict[str, Any]) -> str:
+    """Return 'toggle' when long-speech toggle mode is enabled, else 'hold'."""
+
+    return "toggle" if long_speech_toggle_mode(config_data) else "hold"
+
+
 def voice_cycle_toast_theme(config_data: Dict[str, Any]) -> str:
     """Return the mode-switch bubble palette: ``dark``, ``light`` or ``off``."""
 
@@ -1876,6 +1895,18 @@ def _normalize_desktop_behavior(config: Dict[str, Any]) -> None:
     config["cloud_asr_endpoint"] = (
         endpoint_raw.strip()[:512] if isinstance(endpoint_raw, str) else ""
     )
+    config["cloud_asr_live_mode"] = cloud_asr.normalize_live_mode(
+        config.get("cloud_asr_live_mode")
+    )
+    config["cloud_asr_live_language_codes"] = cloud_asr.format_live_language_codes(
+        config.get("cloud_asr_live_language_codes")
+    )
+    config["cloud_asr_live_interim_subtitle"] = bool(
+        config.get("cloud_asr_live_interim_subtitle", True)
+    )
+    config["cloud_asr_live_fallback_engine"] = cloud_asr.normalize_live_fallback_engine(
+        config.get("cloud_asr_live_fallback_engine")
+    )
     config["schema_version"] = SCHEMA_VERSION
 
 
@@ -1990,6 +2021,32 @@ def cloud_asr_model(
     if cleaned and _legacy_model_matches_provider(cleaned, active):
         return cleaned
     return ""
+
+
+def cloud_asr_live_mode(config_data: Dict[str, Any]) -> str:
+    from . import cloud_asr
+
+    return cloud_asr.normalize_live_mode(config_data.get("cloud_asr_live_mode"))
+
+
+def cloud_asr_live_language_codes(config_data: Dict[str, Any]) -> str:
+    from . import cloud_asr
+
+    return cloud_asr.format_live_language_codes(
+        config_data.get("cloud_asr_live_language_codes")
+    )
+
+
+def cloud_asr_live_interim_subtitle(config_data: Dict[str, Any]) -> bool:
+    return bool(config_data.get("cloud_asr_live_interim_subtitle", True))
+
+
+def cloud_asr_live_fallback_engine(config_data: Dict[str, Any]) -> str:
+    from . import cloud_asr
+
+    return cloud_asr.normalize_live_fallback_engine(
+        config_data.get("cloud_asr_live_fallback_engine")
+    )
 
 
 POWER_SAVING_NONE = "none"

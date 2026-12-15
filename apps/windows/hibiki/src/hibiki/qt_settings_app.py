@@ -208,6 +208,9 @@ _VOICE_OUTPUT_LANGUAGE_CYCLE_LABEL = settings_ui._REFERENCE_ACTION_LABELS[
 _VOICE_SUBTITLE_TOGGLE_LABEL = settings_ui._REFERENCE_ACTION_LABELS[
     key_mapping.ActionKind.VOICE_SUBTITLE_TOGGLE
 ]
+_VOICE_LONG_SPEECH_TOGGLE_LABEL = settings_ui._REFERENCE_ACTION_LABELS[
+    key_mapping.ActionKind.VOICE_LONG_SPEECH_TOGGLE
+]
 
 
 def _with_openmexia_options(options: List[str]) -> List[str]:

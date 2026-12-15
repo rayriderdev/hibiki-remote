@@ -1233,6 +1233,9 @@ class ButtonRoutingMixin:
         if action.kind == key_mapping.ActionKind.VOICE_SUBTITLE_TOGGLE:
             self._toggle_subtitle_mode_by_button(button_id, trigger)
             return
+        if action.kind == key_mapping.ActionKind.VOICE_LONG_SPEECH_TOGGLE:
+            self._toggle_long_speech_mode_by_button(button_id, trigger)
+            return
         if action.kind == key_mapping.ActionKind.TEXT_SELECTION_TOGGLE:
             self._toggle_text_selection_mode(button_id, trigger)
             return

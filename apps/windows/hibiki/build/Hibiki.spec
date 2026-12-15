@@ -418,6 +418,12 @@ hiddenimports = [
         else ()
     ),
     "truststore",
+    "websockets",
+    "websockets.sync",
+    "websockets.sync.client",
+    "websockets.asyncio",
+    "websockets.asyncio.client",
+    "websockets.exceptions",
     "winrt.windows.devices.bluetooth",
     "winrt.windows.devices.bluetooth.genericattributeprofile",
     "winrt.windows.devices.enumeration",

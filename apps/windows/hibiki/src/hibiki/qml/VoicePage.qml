@@ -2145,6 +2145,7 @@ Item {
             asrCloudApiKeyField.text = ""
             asrCloudModelField.text = SettingsController.cloudAsrModel
             asrCloudEndpointField.text = SettingsController.cloudAsrEndpoint
+            asrLiveLanguageField.text = SettingsController.cloudAsrLiveLanguageCodes
         }
 
         onAboutToHide: {
@@ -2152,6 +2153,8 @@ Item {
                 SettingsController.setCloudAsrModel(asrCloudModelField.text)
             if (asrCloudEndpointField.text.trim() !== SettingsController.cloudAsrEndpoint)
                 SettingsController.setCloudAsrEndpoint(asrCloudEndpointField.text)
+            if (asrLiveLanguageField.text.trim() !== SettingsController.cloudAsrLiveLanguageCodes)
+                SettingsController.setCloudAsrLiveLanguageCodes(asrLiveLanguageField.text)
         }
 
         contentItem: ColumnLayout {
@@ -2164,6 +2167,8 @@ Item {
                         asrCloudModelField.text = SettingsController.cloudAsrModel
                     if (!asrCloudEndpointField.activeFocus)
                         asrCloudEndpointField.text = SettingsController.cloudAsrEndpoint
+                    if (!asrLiveLanguageField.activeFocus)
+                        asrLiveLanguageField.text = SettingsController.cloudAsrLiveLanguageCodes
                 }
             }
 
@@ -2421,6 +2426,164 @@ Item {
                     visible: SettingsController.cloudAsrProvider === "custom"
                     placeholderText: "https://example.com/v1/audio/transcriptions"
                     onEditingFinished: SettingsController.setCloudAsrEndpoint(text)
+                }
+
+                // Gemini Live WebSocket 串流專屬設定與雙軌備份引擎
+                Rectangle {
+                    id: geminiLiveSettingsCard
+                    objectName: "geminiLiveSettingsCard"
+                    visible: SettingsController.cloudAsrIsLiveModel
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    radius: root.tokens.cornerRadiusControl
+                    color: root.tokens.surfaceMuted
+                    border.width: 1
+                    border.color: root.tokens.border
+                    implicitHeight: geminiLiveSettingsCol.implicitHeight + 22
+
+                    ColumnLayout {
+                        id: geminiLiveSettingsCol
+                        anchors.fill: parent
+                        anchors.margins: 11
+                        spacing: 10
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            UiLabel {
+                                tokens: root.tokens
+                                kind: bodyKind
+                                text: qsTr("Gemini Live 串流设置与备份引擎")
+                                Layout.fillWidth: true
+                            }
+                            UiLabel {
+                                tokens: root.tokens
+                                kind: noteKind
+                                color: root.tokens.accent
+                                text: qsTr("全程本地双轨录音保底")
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            UiLabel {
+                                tokens: root.tokens
+                                kind: noteKind
+                                text: qsTr("转录模式")
+                                Layout.preferredWidth: 92
+                            }
+                            ChipGroup {
+                                objectName: "asrLiveModeChips"
+                                tokens: root.tokens
+                                model: [qsTr("SMART 智慧润饰"), qsTr("VERBATIM 逐字原样")]
+                                currentIndex: SettingsController.cloudAsrLiveModeIndex
+                                onActivated: function(index) {
+                                    SettingsController.setCloudAsrLiveModeIndex(index)
+                                }
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            UiLabel {
+                                tokens: root.tokens
+                                kind: noteKind
+                                text: qsTr("语言提示")
+                                Layout.preferredWidth: 92
+                            }
+                            SelectionComboBox {
+                                id: asrLiveLanguagePresetCombo
+                                objectName: "asrLiveLanguagePresetCombo"
+                                tokens: root.tokens
+                                Layout.preferredWidth: 190
+                                recommendedIndex: 0
+                                model: SettingsController.cloudAsrLiveLanguagePresets
+                                currentIndex: SettingsController.cloudAsrLiveLanguagePresetIndex
+                                onActivated: function(index) {
+                                    if (index < SettingsController.cloudAsrLiveLanguagePresets.length - 1) {
+                                        SettingsController.setCloudAsrLiveLanguagePresetIndex(index)
+                                    } else {
+                                        asrLiveLanguageField.forceActiveFocus()
+                                        asrLiveLanguageField.selectAll()
+                                    }
+                                }
+                            }
+                            CompactTextField {
+                                id: asrLiveLanguageField
+                                objectName: "asrLiveLanguageField"
+                                tokens: root.tokens
+                                Layout.fillWidth: true
+                                placeholderText: qsTr("留空自动侦测，如 zh-TW,en-US")
+                                onEditingFinished: SettingsController.setCloudAsrLiveLanguageCodes(text)
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            UiLabel {
+                                tokens: root.tokens
+                                kind: noteKind
+                                text: qsTr("Live 实时字幕预览")
+                                Layout.preferredWidth: 120
+                            }
+                            CompactSwitch {
+                                id: asrLiveInterimSubtitleSwitch
+                                objectName: "asrLiveInterimSubtitleSwitch"
+                                tokens: root.tokens
+                                checked: SettingsController.cloudAsrLiveInterimSubtitle
+                                onToggled: SettingsController.setCloudAsrLiveInterimSubtitle(checked)
+                            }
+                            UiLabel {
+                                tokens: root.tokens
+                                kind: noteKind
+                                color: root.tokens.textSecondary
+                                text: qsTr("录音中将暂定文字显示于字幕浮层，游标仅输入最终定稿")
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            UiLabel {
+                                tokens: root.tokens
+                                kind: noteKind
+                                text: qsTr("备份引擎")
+                                Layout.preferredWidth: 92
+                            }
+                            SelectionComboBox {
+                                id: asrLiveFallbackCombo
+                                objectName: "asrLiveFallbackCombo"
+                                tokens: root.tokens
+                                Layout.fillWidth: true
+                                recommendedIndex: 0
+                                model: SettingsController.cloudAsrLiveFallbackLabels
+                                currentIndex: SettingsController.cloudAsrLiveFallbackIndex
+                                onActivated: function(index) {
+                                    SettingsController.setCloudAsrLiveFallbackIndex(index)
+                                }
+                            }
+                        }
+
+                        UiLabel {
+                            tokens: root.tokens
+                            kind: noteKind
+                            color: root.tokens.textSecondary
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                            text: qsTr("若 Live 握手失败或中途断线，录音不会中断；松手后自动以全程完整录音交由备份引擎完成转录。")
+                        }
+                    }
                 }
 
                 UiLabel {
@@ -3149,6 +3312,46 @@ Item {
                                 onToggled: {
                                     if (checked !== SettingsController.voiceCycleShortPress)
                                         SettingsController.setVoiceCycleShortPress(checked)
+                                }
+                            }
+                        }
+
+                        InlineSettingsRow {
+                            objectName: "longSpeechToggleModeRow"
+                            tokens: root.tokens
+                            titleText: qsTr("长语音模式（开关型 / >15秒自动续录）")
+                            descriptionText: qsTr("按一下开始录音，满 15 秒自动续接下一段音频，再按一下结束并转文字")
+                            showDivider: true
+
+                            RowLayout {
+                                spacing: 8
+
+                                ComboBox {
+                                    objectName: "longSpeechLimitCombo"
+                                    visible: SettingsController.longSpeechToggleMode
+                                    model: SettingsController.remoteRecordingLimitOptions
+                                    currentIndex: SettingsController.remoteRecordingLimitIndex
+                                    enabled: !root.configurationWriteBusy && !root.voiceHotkeyBusy
+                                    implicitWidth: 96
+                                    font.family: root.tokens.fontFamily
+                                    font.pixelSize: root.tokens.fontSizeSmall
+                                    onActivated: function(index) {
+                                        if (index !== SettingsController.remoteRecordingLimitIndex)
+                                            SettingsController.setRemoteRecordingLimit(index)
+                                    }
+                                }
+
+                                CompactSwitch {
+                                    objectName: "longSpeechToggleModeSwitch"
+                                    tokens: root.tokens
+                                    checked: SettingsController.longSpeechToggleMode
+                                    enabled: !root.configurationWriteBusy
+                                        && !root.voiceHotkeyBusy
+                                    Accessible.name: qsTr("长语音模式（开关型 / >15秒自动续录）")
+                                    onToggled: {
+                                        if (checked !== SettingsController.longSpeechToggleMode)
+                                            SettingsController.setLongSpeechToggleMode(checked)
+                                    }
                                 }
                             }
                         }

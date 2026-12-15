@@ -110,6 +110,7 @@ from .qt_settings_app import (
     _VOICE_MODE_CYCLE_LABEL,
     _VOICE_OUTPUT_LANGUAGE_CYCLE_LABEL,
     _VOICE_SUBTITLE_TOGGLE_LABEL,
+    _VOICE_LONG_SPEECH_TOGGLE_LABEL,
     _driver_action_active_event,
     _vb_cable_test_active_event,
     _with_openmexia_options,
@@ -291,6 +292,13 @@ class SettingsController(QObject):
     directAsrSettingsChanged = Signal()
     keyboardMacrosChanged = Signal()
     voiceDictionaryChanged = Signal()
+    customRemoteTesterChanged = Signal()
+    _customRemoteBleScanReady = Signal(object)
+    _customRemoteGattProbeReady = Signal(object)
+    _customRemoteLiveLog = Signal(str)
+    _customRemoteRawEvent = Signal(object)
+    activeRemoteMetaChanged = Signal()
+    _activeRemoteMetaReady = Signal(object)
 
     _DEVICE_ORDER = (device_catalog.CHROMECAST_ID, device_catalog.RC003_ID)
     _DEVICE_PAGE_INDEX = 0
@@ -342,6 +350,24 @@ class SettingsController(QObject):
         )
         self._asrModelInstallReady.connect(self._on_asr_model_install_ready)
         self._asr_model_busy = False
+        self._custom_remote_ble_devices: list = []
+        self._custom_remote_gatt_summary: str = ""
+        self._custom_remote_probe_logs: list[str] = []
+        self._custom_remote_last_event: dict = {}
+        self._custom_remote_scan_busy = False
+        self._custom_remote_probe_busy = False
+        self._custom_raw_monitor = None
+        self._custom_voice_probe = None
+        self._custom_remote_mapper = None
+        self._customRemoteBleScanReady.connect(self._on_custom_remote_ble_scan_ready)
+        self._customRemoteGattProbeReady.connect(self._on_custom_remote_gatt_probe_ready)
+        self._customRemoteLiveLog.connect(self._on_custom_remote_live_log)
+        self._customRemoteRawEvent.connect(self._on_custom_remote_raw_event)
+        self._active_remote_manufacturer = ""
+        self._active_remote_firmware = ""
+        self._active_remote_pnp = ""
+        self._active_remote_meta_busy = False
+        self._activeRemoteMetaReady.connect(self._on_active_remote_meta_ready)
         self._input_worker_result_lock = threading.Lock()
         self._input_worker_result = None
         self._config_root = config.config_root()
@@ -403,6 +429,8 @@ class SettingsController(QObject):
         self.remoteSelectionChanged.connect(self.trayStateChanged.emit)
         self._start_hidden = bool(start_hidden) and not self.configurationReadOnly
         self._start_bridge_requested = bool(start_bridge)
+        if self._start_bridge_requested and self._custom_remote_store_data().enabled:
+            self._ensure_custom_remote_mapper().reload()
         self._launch_bridge_on_app_start = bool(
             self._config.get("launch_bridge_on_app_start", False)
         ) and not dev_session.is_isolated()
@@ -832,6 +860,13 @@ class SettingsController(QObject):
         """Stop accepting background results and bounded-wait for workers."""
 
         self.stopMicrophoneLevelMonitor()
+        self.stopCustomRemoteTester()
+        mapper = getattr(self, "_custom_remote_mapper", None)
+        if mapper is not None:
+            try:
+                mapper.stop()
+            except Exception:
+                pass
         self._vokie_bridge.stop()
         with self._background_threads_lock:
             self._background_shutdown_event.set()
@@ -1231,6 +1266,100 @@ class SettingsController(QObject):
     @Property(str, notify=remoteSelectionChanged)
     def currentRemoteModelName(self) -> str:
         return device_catalog.profile_for(self._selected_device_id()).display_name
+
+    @Property(str, notify=activeRemoteMetaChanged)
+    def activeRemoteManufacturer(self) -> str:
+        if self._active_remote_manufacturer:
+            return self._active_remote_manufacturer
+        try:
+            vendor = str(device_catalog.profile_for(self._selected_device_id()).vendor or "").strip()
+            if vendor:
+                return vendor
+        except Exception:
+            pass
+        return "—"
+
+    @Property(str, notify=activeRemoteMetaChanged)
+    def activeRemoteFirmware(self) -> str:
+        fw = str(self._active_remote_firmware or "").strip()
+        pnp = str(self._active_remote_pnp or "").strip()
+        if fw and pnp:
+            return f"{fw} ({pnp})"
+        if fw:
+            return fw
+        if pnp:
+            return pnp
+        return ""
+
+    @Property(str, notify=activeRemoteMetaChanged)
+    def activeRemoteMetaSummary(self) -> str:
+        vendor = self.activeRemoteManufacturer
+        fw = self.activeRemoteFirmware
+        if fw:
+            return f"製造商：{vendor}  ·  韌體：{fw}"
+        if self._active_remote_meta_busy:
+            return f"製造商：{vendor}  ·  韌體：讀取中…"
+        return f"製造商：{vendor}  ·  韌體：點擊指南查看各版本特性"
+
+    @Slot()
+    def refreshActiveRemoteMeta(self) -> None:
+        if self._active_remote_meta_busy or sys.platform != "win32":
+            return
+        self._active_remote_meta_busy = True
+        self.activeRemoteMetaChanged.emit()
+        profile_hint = self._selected_device_id()
+
+        def _work() -> None:
+            from . import custom_remote_tester
+
+            try:
+                info = custom_remote_tester.read_active_remote_dis_info(profile_hint)
+            except Exception:
+                info = {}
+            self._activeRemoteMetaReady.emit(info)
+
+        threading.Thread(target=_work, name="hibiki-remote-dis-meta", daemon=True).start()
+
+    @Slot(object)
+    def _on_active_remote_meta_ready(self, info: object) -> None:
+        self._active_remote_meta_busy = False
+        if isinstance(info, dict):
+            from . import custom_remote_tester
+
+            if info.get("manufacturer"):
+                self._active_remote_manufacturer = str(info["manufacturer"]).strip()
+            if info.get("firmware_rev"):
+                self._active_remote_firmware = str(info["firmware_rev"]).strip()
+            if info.get("pnp_vid_pid_rev"):
+                self._active_remote_pnp = str(info["pnp_vid_pid_rev"]).strip()
+            custom_remote_tester.save_cached_remote_dis_info(self._config_root, info)
+        self.activeRemoteMetaChanged.emit()
+
+    @Slot()
+    def openRemoteFirmwareGuide(self) -> None:
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+
+        guide_name = "HiBiKi_AI_遙控器韌體與長語音設定指南.html"
+        candidates = [
+            Path(__file__).resolve().parents[4] / guide_name,
+            Path(__file__).resolve().parents[3] / guide_name,
+            Path(__file__).resolve().parent / "resources" / guide_name,
+            Path(sys.executable).resolve().parent / guide_name,
+            Path.cwd() / guide_name,
+        ]
+        target = next((p for p in candidates if p.is_file()), None)
+        if target is None:
+            self._set_error_message(f"找不到指南檔案：{guide_name}", self._DEVICE_PAGE_INDEX)
+            return
+        try:
+            opened = QDesktopServices.openUrl(QUrl.fromLocalFile(str(target)))
+            if not opened and sys.platform == "win32":
+                os.startfile(str(target))  # type: ignore[attr-defined]
+        except Exception as exc:  # noqa: BLE001 - best effort browser launch
+            self._set_error_message(
+                f"無法開啟指南檔案：{type(exc).__name__}", self._DEVICE_PAGE_INDEX
+            )
 
     @Property(int, notify=remoteSelectionChanged)
     def remoteRecordingLimitIndex(self) -> int:
@@ -3874,6 +4003,7 @@ class SettingsController(QObject):
             or settings_ui.is_voice_edit_last_display(text)
             or settings_ui.is_voice_output_language_cycle_display(text)
             or settings_ui.is_voice_subtitle_toggle_display(text)
+            or settings_ui.is_voice_long_speech_toggle_display(text)
             or settings_ui.is_text_selection_toggle_display(text)
         )
 
@@ -4472,6 +4602,22 @@ class SettingsController(QObject):
             return
         new_config = dict(self._config)
         new_config["voice_cycle_short_press"] = enabled
+        self._save_voice_config_data(new_config)
+
+    def _get_long_speech_toggle_mode(self) -> bool:
+        return config.long_speech_toggle_mode(self._config)
+
+    longSpeechToggleMode = Property(
+        bool, _get_long_speech_toggle_mode, notify=voiceCycleConfigChanged
+    )
+
+    @Slot(bool)
+    def setLongSpeechToggleMode(self, enabled: bool) -> None:
+        enabled = bool(enabled)
+        if enabled == self._get_long_speech_toggle_mode():
+            return
+        new_config = dict(self._config)
+        new_config["long_speech_toggle_mode"] = enabled
         self._save_voice_config_data(new_config)
 
     _VOICE_CYCLE_TOAST_ORDER = (
@@ -5348,6 +5494,157 @@ class SettingsController(QObject):
     cloudAsrReady = Property(
         bool, _get_cloud_asr_ready, notify=directAsrSettingsChanged
     )
+
+    def _get_cloud_asr_is_live_model(self) -> bool:
+        provider = config.cloud_asr_provider(self._config)
+        if provider != cloud_asr.PROVIDER_GEMINI:
+            return False
+        effective = (
+            config.cloud_asr_model(self._config, provider=provider)
+            or self._get_cloud_asr_default_model()
+        )
+        return cloud_asr.is_gemini_live_model(effective)
+
+    cloudAsrIsLiveModel = Property(
+        bool, _get_cloud_asr_is_live_model, notify=directAsrSettingsChanged
+    )
+
+    def _get_cloud_asr_live_mode_index(self) -> int:
+        mode = config.cloud_asr_live_mode(self._config)
+        try:
+            return cloud_asr.VALID_LIVE_MODES.index(mode)
+        except ValueError:
+            return 0
+
+    cloudAsrLiveModeIndex = Property(
+        int, _get_cloud_asr_live_mode_index, notify=directAsrSettingsChanged
+    )
+
+    @Slot(int)
+    def setCloudAsrLiveModeIndex(self, index: int) -> None:
+        idx = int(index)
+        if not 0 <= idx < len(cloud_asr.VALID_LIVE_MODES):
+            return
+        value = cloud_asr.VALID_LIVE_MODES[idx]
+        if self._persist_voice_config_fields({"cloud_asr_live_mode": value}):
+            self.directAsrSettingsChanged.emit()
+
+    _LIVE_LANGUAGE_PRESETS: Tuple[Tuple[str, str], ...] = (
+        ("自动侦测", ""),
+        ("繁體中文 (zh-TW)", "zh-TW"),
+        ("简体中文 (zh-CN)", "zh-CN"),
+        ("English (en-US)", "en-US"),
+        ("日本語 (ja-JP)", "ja-JP"),
+        ("中英混合 (zh-TW,en-US)", "zh-TW,en-US"),
+    )
+
+    def _get_cloud_asr_live_language_codes(self) -> str:
+        return config.cloud_asr_live_language_codes(self._config)
+
+    cloudAsrLiveLanguageCodes = Property(
+        str, _get_cloud_asr_live_language_codes, notify=directAsrSettingsChanged
+    )
+
+    def _get_cloud_asr_live_language_presets(self) -> List[str]:
+        return [i18n.t(label) for label, _code in self._LIVE_LANGUAGE_PRESETS] + [
+            i18n.t("自定义")
+        ]
+
+    cloudAsrLiveLanguagePresets = Property(
+        "QVariantList",
+        _get_cloud_asr_live_language_presets,
+        notify=directAsrSettingsChanged,
+    )
+
+    def _get_cloud_asr_live_language_preset_index(self) -> int:
+        current = config.cloud_asr_live_language_codes(self._config)
+        for idx, (_label, code) in enumerate(self._LIVE_LANGUAGE_PRESETS):
+            if current.casefold() == code.casefold():
+                return idx
+        return len(self._LIVE_LANGUAGE_PRESETS)
+
+    cloudAsrLiveLanguagePresetIndex = Property(
+        int,
+        _get_cloud_asr_live_language_preset_index,
+        notify=directAsrSettingsChanged,
+    )
+
+    @Slot(int)
+    def setCloudAsrLiveLanguagePresetIndex(self, index: int) -> None:
+        idx = int(index)
+        if 0 <= idx < len(self._LIVE_LANGUAGE_PRESETS):
+            self.setCloudAsrLiveLanguageCodes(self._LIVE_LANGUAGE_PRESETS[idx][1])
+
+    @Slot(str)
+    def setCloudAsrLiveLanguageCodes(self, value: str) -> None:
+        cleaned = cloud_asr.format_live_language_codes(value)
+        if self._persist_voice_config_fields({"cloud_asr_live_language_codes": cleaned}):
+            self.directAsrSettingsChanged.emit()
+
+    def _get_cloud_asr_live_interim_subtitle(self) -> bool:
+        return config.cloud_asr_live_interim_subtitle(self._config)
+
+    cloudAsrLiveInterimSubtitle = Property(
+        bool, _get_cloud_asr_live_interim_subtitle, notify=directAsrSettingsChanged
+    )
+
+    @Slot(bool)
+    def setCloudAsrLiveInterimSubtitle(self, enabled: bool) -> None:
+        if self._persist_voice_config_fields(
+            {"cloud_asr_live_interim_subtitle": bool(enabled)}
+        ):
+            self.directAsrSettingsChanged.emit()
+
+    def _get_cloud_asr_live_fallback_labels(self) -> List[str]:
+        gemini_ready = cloud_asr.api_key_configured(
+            self._config_root, provider=cloud_asr.PROVIDER_GEMINI
+        )
+        groq_ready = cloud_asr.api_key_configured(
+            self._config_root, provider=cloud_asr.PROVIDER_GROQ
+        )
+        openai_ready = cloud_asr.api_key_configured(
+            self._config_root, provider=cloud_asr.PROVIDER_OPENAI
+        )
+        custom_ready = bool(config.cloud_asr_endpoint(self._config))
+        breeze_ready = local_asr.model_available(self._config_root)
+
+        def _tag(base: str, ready: bool) -> str:
+            return base if ready else f"{base}（{i18n.t('未就绪')}）"
+
+        return [
+            _tag(i18n.t("Gemini REST 备援（默认）"), gemini_ready),
+            _tag(i18n.t("Groq 语音模型"), groq_ready),
+            _tag(i18n.t("OpenAI 语音模型"), openai_ready),
+            _tag(i18n.t("自定义端点"), custom_ready),
+            _tag(i18n.t("本地离线 Breeze-ASR-26"), breeze_ready),
+            i18n.t("关闭备份"),
+        ]
+
+    cloudAsrLiveFallbackLabels = Property(
+        "QVariantList",
+        _get_cloud_asr_live_fallback_labels,
+        notify=directAsrSettingsChanged,
+    )
+
+    def _get_cloud_asr_live_fallback_index(self) -> int:
+        current = config.cloud_asr_live_fallback_engine(self._config)
+        try:
+            return cloud_asr.VALID_LIVE_FALLBACK_ENGINES.index(current)
+        except ValueError:
+            return 0
+
+    cloudAsrLiveFallbackIndex = Property(
+        int, _get_cloud_asr_live_fallback_index, notify=directAsrSettingsChanged
+    )
+
+    @Slot(int)
+    def setCloudAsrLiveFallbackIndex(self, index: int) -> None:
+        idx = int(index)
+        if not 0 <= idx < len(cloud_asr.VALID_LIVE_FALLBACK_ENGINES):
+            return
+        engine = cloud_asr.VALID_LIVE_FALLBACK_ENGINES[idx]
+        if self._persist_voice_config_fields({"cloud_asr_live_fallback_engine": engine}):
+            self.directAsrSettingsChanged.emit()
 
     @Slot(str, result=bool)
     def saveCloudAsrApiKey(self, api_key: str) -> bool:
@@ -7356,6 +7653,7 @@ class SettingsController(QObject):
                     _VOICE_EDIT_LAST_LABEL,
                     _VOICE_OUTPUT_LANGUAGE_CYCLE_LABEL,
                     _VOICE_SUBTITLE_TOGGLE_LABEL,
+                    _VOICE_LONG_SPEECH_TOGGLE_LABEL,
                 }
             ]
         voice_options = self._voice_action_displays(button_id == "mic")
@@ -10415,3 +10713,371 @@ class SettingsController(QObject):
         if not accepted and not self._endpoint_preflight_busy:
             self.selectedEndpointIndexChanged.emit()
         return accepted
+
+    # -- 通用遙控器測試與自訂 Mapping -----------------------------------------
+
+    def _custom_remote_store_data(self):
+        from . import custom_remote_store
+
+        return custom_remote_store.load_store(self._config_root)
+
+    def _ensure_custom_remote_mapper(self):
+        from . import custom_remote_tester
+
+        if self._custom_remote_mapper is None:
+            self._custom_remote_mapper = custom_remote_tester.CustomRemoteMapperRuntime(
+                self._config_root
+            )
+        return self._custom_remote_mapper
+
+    @Property("QVariantList", notify=customRemoteTesterChanged)
+    def customRemoteBleDevices(self) -> list:
+        return list(self._custom_remote_ble_devices)
+
+    @Property(bool, notify=customRemoteTesterChanged)
+    def customRemoteScanBusy(self) -> bool:
+        return bool(self._custom_remote_scan_busy)
+
+    @Property(bool, notify=customRemoteTesterChanged)
+    def customRemoteProbeBusy(self) -> bool:
+        return bool(self._custom_remote_probe_busy)
+
+    @Property(bool, notify=customRemoteTesterChanged)
+    def customRemoteKeyMonitorRunning(self) -> bool:
+        return bool(
+            self._custom_raw_monitor is not None and self._custom_raw_monitor.running
+        )
+
+    @Property(bool, notify=customRemoteTesterChanged)
+    def customRemoteVoiceProbeRunning(self) -> bool:
+        return bool(
+            self._custom_voice_probe is not None and self._custom_voice_probe.running
+        )
+
+    @Property(str, notify=customRemoteTesterChanged)
+    def customRemoteGattSummary(self) -> str:
+        return str(self._custom_remote_gatt_summary or "")
+
+    @Property(str, notify=customRemoteTesterChanged)
+    def customRemoteProbeLogText(self) -> str:
+        return "\n".join(self._custom_remote_probe_logs[-80:])
+
+    @Property("QVariantMap", notify=customRemoteTesterChanged)
+    def customRemoteLastEvent(self) -> dict:
+        return dict(self._custom_remote_last_event)
+
+    @Property(bool, notify=customRemoteTesterChanged)
+    def customRemoteMappingEnabled(self) -> bool:
+        return bool(self._custom_remote_store_data().enabled)
+
+    @Property(str, notify=customRemoteTesterChanged)
+    def customRemoteActiveProfileId(self) -> str:
+        return str(self._custom_remote_store_data().active_profile_id or "")
+
+    @Property("QVariantList", notify=customRemoteTesterChanged)
+    def customRemoteProfiles(self) -> list:
+        store = self._custom_remote_store_data()
+        return [p.to_dict() for p in store.profiles]
+
+    @Property("QVariantList", notify=customRemoteTesterChanged)
+    def customRemoteActiveButtons(self) -> list:
+        profile = self._custom_remote_store_data().active_profile()
+        if profile is None:
+            return []
+        return [b.to_dict() for b in profile.buttons]
+
+    def _append_custom_remote_log(self, line: str) -> None:
+        self._custom_remote_probe_logs.append(str(line))
+        if len(self._custom_remote_probe_logs) > 120:
+            self._custom_remote_probe_logs = self._custom_remote_probe_logs[-80:]
+        self.customRemoteTesterChanged.emit()
+
+    @Slot(object)
+    def _on_custom_remote_ble_scan_ready(self, rows: object) -> None:
+        from . import custom_remote_tester
+
+        self._custom_remote_scan_busy = False
+        self._custom_remote_ble_devices = list(rows) if isinstance(rows, list) else []
+        err = custom_remote_tester.last_scan_error()
+        if err:
+            self._append_custom_remote_log(f"BLE 掃描發生錯誤：{err}")
+        else:
+            self._append_custom_remote_log(
+                f"掃描完成：找到 {len(self._custom_remote_ble_devices)} 台已配對／已連線 BLE 裝置。"
+            )
+
+    @Slot(object)
+    def _on_custom_remote_gatt_probe_ready(self, result: object) -> None:
+        self._custom_remote_probe_busy = False
+        if not isinstance(result, dict) or not result.get("ok"):
+            err = result.get("error", "unknown") if isinstance(result, dict) else "unknown"
+            self._custom_remote_gatt_summary = f"GATT 探測失敗：{err}"
+            self._append_custom_remote_log(self._custom_remote_gatt_summary)
+            return
+        batt = result.get("battery_percent")
+        batt_str = f"{batt}%" if isinstance(batt, int) else "—"
+        lines = [
+            f"裝置：{result.get('name', '')}  |  狀態：{result.get('connection_status', '—')}  |  來源：{result.get('cache_mode', '—')}  |  電量：{batt_str}",
+            f"廠商：{result.get('manufacturer') or '—'} | 型號：{result.get('model_number') or '—'} | PnP(VID:PID:REV)：{result.get('pnp_vid_pid_rev') or '—'}",
+            f"韌體：{result.get('firmware_rev') or '—'} | 硬體：{result.get('hardware_rev') or '—'} | 軟體：{result.get('software_rev') or '—'}",
+            (
+                f"BLE HID(1812)：{'有' if result.get('has_hid') else '無'}"
+                f" | Google ATVV(AB5E0001)：{'有' if result.get('has_atvv') else '無'}"
+                f" | 小米語音：{'有' if result.get('has_xiaomi_voice') else '無'}"
+                f" | 自訂 Notify 通道：{int(result.get('notify_chars') or 0)} 個"
+            ),
+        ]
+        for svc in result.get("services") or ():
+            lines.append(f"• Service {svc.get('uuid')} (h={svc.get('handle')})")
+            for ch in svc.get("characteristics") or ():
+                lines.append(
+                    f"    - {ch.get('uuid')} [{ch.get('properties')}] (h={ch.get('handle')})"
+                )
+        self._custom_remote_gatt_summary = "\n".join(lines)
+        if result.get("manufacturer") or result.get("firmware_rev") or result.get("pnp_vid_pid_rev"):
+            from . import custom_remote_tester
+
+            if result.get("manufacturer"):
+                self._active_remote_manufacturer = str(result.get("manufacturer")).strip()
+            if result.get("firmware_rev"):
+                self._active_remote_firmware = str(result.get("firmware_rev")).strip()
+            if result.get("pnp_vid_pid_rev"):
+                self._active_remote_pnp = str(result.get("pnp_vid_pid_rev")).strip()
+            custom_remote_tester.save_cached_remote_dis_info(self._config_root, result)
+            self.activeRemoteMetaChanged.emit()
+        self._append_custom_remote_log(
+            f"GATT 探測完成：{len(result.get('services') or ())} 個服務（{result.get('cache_mode', '—')}）。"
+        )
+
+    @Slot(str)
+    def _on_custom_remote_live_log(self, text: str) -> None:
+        self._append_custom_remote_log(text)
+
+    @Slot(object)
+    def _on_custom_remote_raw_event(self, payload: object) -> None:
+        if not isinstance(payload, dict):
+            return
+        if payload.get("pressed"):
+            self._custom_remote_last_event = dict(payload)
+            self._append_custom_remote_log(
+                f"[KEY] {payload.get('fingerprint')} ({payload.get('report_length')}B hex={payload.get('raw_hex')} vpr={payload.get('vid_pid_rev') or '—'})"
+            )
+
+    @Slot()
+    def scanCustomRemoteBleDevices(self) -> None:
+        if self._custom_remote_scan_busy:
+            return
+        self._custom_remote_scan_busy = True
+        self.customRemoteTesterChanged.emit()
+
+        def _work() -> None:
+            from . import custom_remote_tester
+
+            rows = custom_remote_tester.scan_paired_ble_devices()
+            self._customRemoteBleScanReady.emit(rows)
+
+        threading.Thread(target=_work, name="hibiki-ble-scan", daemon=True).start()
+
+    @Slot(str)
+    def probeCustomRemoteGatt(self, ref: str) -> None:
+        if self._custom_remote_probe_busy or not str(ref or "").strip():
+            return
+        self._custom_remote_probe_busy = True
+        self._append_custom_remote_log("正在連線並探測 GATT 服務…")
+
+        def _work() -> None:
+            from . import custom_remote_tester
+
+            res = custom_remote_tester.probe_ble_gatt(ref)
+            self._customRemoteGattProbeReady.emit(res)
+
+        threading.Thread(target=_work, name="hibiki-gatt-probe", daemon=True).start()
+
+    @Slot(str)
+    def toggleCustomRemoteVoiceProbe(self, ref: str) -> None:
+        from . import custom_remote_tester
+
+        if self._custom_voice_probe is not None and self._custom_voice_probe.running:
+            self._custom_voice_probe.stop()
+            self._append_custom_remote_log("已停止 ATVV 語音探測。")
+            return
+        if not str(ref or "").strip():
+            self._append_custom_remote_log("請先在上方清單選擇一台 BLE 裝置。")
+            return
+        self._custom_voice_probe = custom_remote_tester.BleAtvvVoiceProbe(
+            lambda msg: self._customRemoteLiveLog.emit(msg)
+        )
+        self._custom_voice_probe.start(ref)
+        self.customRemoteTesterChanged.emit()
+
+    @Slot(str)
+    def sendCustomRemoteVoiceHex(self, hex_text: str) -> None:
+        if self._custom_voice_probe is None or not self._custom_voice_probe.running:
+            self._append_custom_remote_log("請先啟動 ATVV 語音探測。")
+            return
+        cleaned = "".join(str(hex_text or "").split())
+        try:
+            payload = bytes.fromhex(cleaned)
+        except ValueError:
+            self._append_custom_remote_log("指令 Hex 格式無效。")
+            return
+        if payload:
+            self._custom_voice_probe.send_command(payload)
+
+    @Slot(bool)
+    def toggleCustomRemoteKeyMonitor(self, include_keyboard: bool = False) -> None:
+        from . import custom_remote_tester
+
+        if self._custom_raw_monitor is not None and self._custom_raw_monitor.running:
+            self._custom_raw_monitor.stop()
+            self._custom_raw_monitor = None
+            self._append_custom_remote_log("已停止按鍵 Raw Input 監聽。")
+            return
+
+        def _on_ev(ev) -> None:
+            self._customRemoteRawEvent.emit(
+                {
+                    "kind": ev.kind,
+                    "vid_pid_rev": ev.vid_pid_rev,
+                    "usage_page": ev.usage_page,
+                    "usage": ev.usage,
+                    "fingerprint": ev.fingerprint,
+                    "raw_hex": ev.raw_hex,
+                    "report_length": ev.report_length,
+                    "pressed": ev.pressed,
+                }
+            )
+
+        self._custom_raw_monitor = custom_remote_tester.RawHidMonitor(
+            _on_ev, include_keyboard=bool(include_keyboard)
+        )
+        self._custom_raw_monitor.start()
+        self._append_custom_remote_log("已開始按鍵監聽：請按任意遙控器按鍵擷取指紋。")
+
+    @Slot()
+    def stopCustomRemoteTester(self) -> None:
+        if self._custom_raw_monitor is not None:
+            try:
+                self._custom_raw_monitor.stop()
+            except Exception:
+                pass
+            self._custom_raw_monitor = None
+        if self._custom_voice_probe is not None:
+            try:
+                self._custom_voice_probe.stop()
+            except Exception:
+                pass
+            self._custom_voice_probe = None
+        self.customRemoteTesterChanged.emit()
+
+    @Slot(str, str, str)
+    def saveCustomRemoteProfile(self, profile_id: str, name: str, vid_pid_rev: str) -> None:
+        from . import custom_remote_store
+
+        try:
+            custom_remote_store.upsert_profile(
+                self._config_root,
+                profile_id=profile_id,
+                name=name or "自訂遙控器",
+                vid_pid_rev=vid_pid_rev,
+            )
+            self._ensure_custom_remote_mapper().reload()
+            self._append_custom_remote_log(f"已儲存遙控器設定檔：{name or '自訂遙控器'}")
+        except Exception as exc:
+            self._append_custom_remote_log(f"儲存設定檔失敗：{type(exc).__name__}")
+
+    @Slot(str)
+    def selectCustomRemoteProfile(self, profile_id: str) -> None:
+        from . import custom_remote_store
+
+        store = custom_remote_store.load_store(self._config_root)
+        custom_remote_store.set_mapping_enabled(
+            self._config_root, store.enabled, active_profile_id=profile_id
+        )
+        self._ensure_custom_remote_mapper().reload()
+        self.customRemoteTesterChanged.emit()
+
+    @Slot(str)
+    def deleteCustomRemoteProfile(self, profile_id: str) -> None:
+        from . import custom_remote_store
+
+        custom_remote_store.delete_profile(self._config_root, profile_id)
+        self._ensure_custom_remote_mapper().reload()
+        self.customRemoteTesterChanged.emit()
+
+    @Slot(str, str, str, str, str, int)
+    def saveCustomRemoteButton(
+        self,
+        profile_id: str,
+        fingerprint: str,
+        label: str,
+        action_kind: str,
+        hotkey_keys: str,
+        report_length: int,
+    ) -> None:
+        from . import custom_remote_store
+
+        pid = str(profile_id or "").strip() or self.customRemoteActiveProfileId
+        if not pid:
+            store = custom_remote_store.upsert_profile(
+                self._config_root,
+                name="自訂遙控器",
+                vid_pid_rev=str(self._custom_remote_last_event.get("vid_pid_rev") or ""),
+            )
+            pid = store.active_profile_id
+        kind_str = str(action_kind or "disabled").strip()
+        action_dict: dict = {"kind": kind_str, "keys": []}
+        if kind_str == "key_combo":
+            tokens = [t.strip().lower() for t in str(hotkey_keys or "").replace(" ", "+").split("+") if t.strip()]
+            action_dict["keys"] = tokens
+        try:
+            custom_remote_store.upsert_button_binding(
+                self._config_root,
+                pid,
+                fingerprint=fingerprint,
+                label=label or fingerprint,
+                action=action_dict,
+                sample_hex=str(self._custom_remote_last_event.get("raw_hex") or ""),
+                report_length=int(report_length or 0),
+            )
+            self._ensure_custom_remote_mapper().reload()
+            self._append_custom_remote_log(f"已綁定按鍵「{label or fingerprint}」→ {kind_str}")
+        except Exception as exc:
+            self._append_custom_remote_log(f"綁定按鍵失敗：{type(exc).__name__}")
+
+    @Slot(str, str)
+    def removeCustomRemoteButton(self, profile_id: str, fingerprint: str) -> None:
+        from . import custom_remote_store
+
+        custom_remote_store.remove_button_binding(self._config_root, profile_id, fingerprint)
+        self._ensure_custom_remote_mapper().reload()
+        self.customRemoteTesterChanged.emit()
+
+    @Slot(bool)
+    def setCustomRemoteMappingEnabled(self, enabled: bool) -> None:
+        from . import custom_remote_store
+
+        custom_remote_store.set_mapping_enabled(self._config_root, bool(enabled))
+        active = self._ensure_custom_remote_mapper().reload()
+        self._append_custom_remote_log(
+            "已啟用自訂遙控器背景 Mapping。" if active else "已停用自訂遙控器背景 Mapping。"
+        )
+
+    @Slot(result=str)
+    def exportCustomRemoteRustJson(self) -> str:
+        from . import custom_remote_store
+
+        profile = self._custom_remote_store_data().active_profile()
+        if profile is None:
+            return ""
+        text = custom_remote_store.export_rust_profile_json(profile)
+        try:
+            from PySide6.QtGui import QGuiApplication
+
+            cb = QGuiApplication.clipboard()
+            if cb is not None:
+                cb.setText(text)
+            self._append_custom_remote_log("已將 Rust 移植用設定檔 JSON 複製到剪貼簿。")
+        except Exception:
+            pass
+        return text

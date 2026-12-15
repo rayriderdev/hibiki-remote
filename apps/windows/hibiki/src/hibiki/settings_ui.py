@@ -172,6 +172,7 @@ _REFERENCE_ACTION_LABELS: Dict[key_mapping.ActionKind, str] = {
     key_mapping.ActionKind.VOICE_EDIT_LAST: "语音修改上一句",
     key_mapping.ActionKind.VOICE_OUTPUT_LANGUAGE_CYCLE: "语种输出切换",
     key_mapping.ActionKind.VOICE_SUBTITLE_TOGGLE: "开启/关闭字幕",
+    key_mapping.ActionKind.VOICE_LONG_SPEECH_TOGGLE: "长语音开关",
     key_mapping.ActionKind.TEXT_SELECTION_TOGGLE: "文字选取模式",
     key_mapping.ActionKind.ELEMENT_NAVIGATION_TOGGLE: "元素导航开关",
     key_mapping.ActionKind.OPEN_REMOTE_MIC: _OPEN_APPLICATION_DISPLAY,
@@ -242,7 +243,7 @@ ACTION_OPTION_GROUPS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
             "系统静音", "播放 / 暂停",
         ),
     ),
-    ("语音", ("语音模式切换", "语音修改上一句", "语种输出切换", "开启/关闭字幕")),
+    ("语音", ("语音模式切换", "语音修改上一句", "语种输出切换", "开启/关闭字幕", "长语音开关")),
     # 只有一個通用入口：具體啟動哪個程式在按鍵彈出視窗裡用「選擇應用程式」指定。
     ("应用", (_LAUNCH_APPLICATION_DISPLAY,)),
     ("其他", ("禁用",)),
@@ -470,6 +471,14 @@ def is_voice_subtitle_toggle_display(text: str) -> bool:
 
     return str(text).strip() == _REFERENCE_ACTION_LABELS[
         key_mapping.ActionKind.VOICE_SUBTITLE_TOGGLE
+    ]
+
+
+def is_voice_long_speech_toggle_display(text: str) -> bool:
+    """True when the dropdown text is the “长语音开关” label."""
+
+    return str(text).strip() == _REFERENCE_ACTION_LABELS[
+        key_mapping.ActionKind.VOICE_LONG_SPEECH_TOGGLE
     ]
 
 
@@ -774,6 +783,7 @@ def _ensure_winuhid_supports(
         key_mapping.ActionKind.VOICE_EDIT_LAST,
         key_mapping.ActionKind.VOICE_OUTPUT_LANGUAGE_CYCLE,
         key_mapping.ActionKind.VOICE_SUBTITLE_TOGGLE,
+        key_mapping.ActionKind.VOICE_LONG_SPEECH_TOGGLE,
         key_mapping.ActionKind.TEXT_SELECTION_TOGGLE,
     }:
         # 語音模式切換、語音修改上一句與文字選取模式由應用程式自己處理，不經過任何注入後端。
@@ -820,6 +830,7 @@ def _ensure_interception_supports(
         key_mapping.ActionKind.VOICE_EDIT_LAST,
         key_mapping.ActionKind.VOICE_OUTPUT_LANGUAGE_CYCLE,
         key_mapping.ActionKind.VOICE_SUBTITLE_TOGGLE,
+        key_mapping.ActionKind.VOICE_LONG_SPEECH_TOGGLE,
         key_mapping.ActionKind.TEXT_SELECTION_TOGGLE,
     }:
         # 語音模式切換、語音修改上一句與文字選取模式由應用程式自己處理，不經過任何注入後端。

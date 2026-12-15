@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HiBiKi AI · 遙控器廠牌韌體特性與長語音設定指南</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800&display=swap');
+
+  :root {
+    --bg: #f6f4fb;
+    --surface: #ffffff;
+    --surface-soft: #f2edfb;
+    --text: #1e1b2e;
+    --muted: #5a5273;
+    --border: #e4dcf5;
+    --accent: #7c3aed;
+    --accent-soft: #ede9fe;
+    --accent-dark: #4c1d95;
+    --ok: #15803d;
+    --ok-bg: #dcfce7;
+    --warn: #b45309;
+    --warn-bg: #fef3c7;
+    --danger: #b91c1c;
+    --danger-bg: #fee2e2;
+    --info: #1d4ed8;
+    --info-bg: #dbeafe;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "WDXL Lubrifont TC", "Microsoft YaHei UI", "Noto Sans TC", sans-serif;
+    line-height: 1.72;
+    font-size: 16px;
+  }
+
+  .hero {
+    background: linear-gradient(135deg, #2d2152 0%, #4c2d8a 52%, #241942 100%);
+    color: #ffffff;
+    padding: 44px 24px 38px;
+    border-bottom: 1px solid rgba(255,255,255,0.12);
+  }
+  .hero-inner {
+    max-width: 980px;
+    margin: 0 auto;
+  }
+  .badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    background: rgba(168, 85, 247, 0.28);
+    border: 1px solid rgba(221, 214, 254, 0.35);
+    color: #f3e8ff;
+    margin-bottom: 12px;
+  }
+  .hero h1 {
+    margin: 0 0 10px;
+    font-size: 30px;
+    line-height: 1.3;
+    letter-spacing: 0.4px;
+  }
+  .hero p {
+    margin: 0;
+    color: rgba(243, 232, 255, 0.88);
+    max-width: 760px;
+    font-size: 16px;
+  }
+
+  .container {
+    max-width: 980px;
+    margin: 28px auto 64px;
+    padding: 0 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 26px 28px;
+    box-shadow: 0 8px 24px rgba(45, 33, 82, 0.05);
+  }
+  .card h2 {
+    margin: 0 0 8px;
+    font-size: 22px;
+    color: var(--accent-dark);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .card .lead {
+    margin: 0 0 18px;
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14.5px;
+    margin-top: 8px;
+  }
+  th, td {
+    text-align: left;
+    padding: 13px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--surface-soft);
+    color: var(--accent-dark);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  tr:last-child td { border-bottom: none; }
+
+  .pill {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .pill-warn { background: var(--warn-bg); color: var(--warn); }
+  .pill-ok { background: var(--ok-bg); color: var(--ok); }
+  .pill-info { background: var(--info-bg); color: var(--info); }
+  .pill-purple { background: var(--accent-soft); color: var(--accent-dark); }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 16px;
+  }
+  .subcard {
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+  }
+  .subcard h3 {
+    margin: 0 0 8px;
+    font-size: 17px;
+    color: var(--text);
+  }
+  .subcard ul {
+    margin: 0;
+    padding-left: 20px;
+  }
+  .subcard li {
+    margin-bottom: 6px;
+    font-size: 14.5px;
+  }
+
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+    margin-top: 10px;
+  }
+  .step {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    background: #fcfbff;
+  }
+  .step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 800;
+    font-size: 14px;
+    margin-bottom: 8px;
+  }
+  .step h4 {
+    margin: 0 0 6px;
+    font-size: 15.5px;
+  }
+  .step p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .callout {
+    border-left: 4px solid var(--accent);
+    background: var(--accent-soft);
+    padding: 14px 18px;
+    border-radius: 0 10px 10px 0;
+    margin-top: 14px;
+    font-size: 14.5px;
+  }
+  .callout-warn {
+    border-left-color: #d97706;
+    background: var(--warn-bg);
+  }
+
+  .faq-item {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 15px 18px;
+    margin-bottom: 12px;
+    background: #fff;
+  }
+  .faq-item:last-child { margin-bottom: 0; }
+  .faq-q {
+    font-weight: 700;
+    color: var(--accent-dark);
+    margin-bottom: 6px;
+    font-size: 15.5px;
+  }
+  .faq-a {
+    margin: 0;
+    font-size: 14.5px;
+    color: var(--text);
+  }
+
+  code {
+    background: #efeafd;
+    color: #4c1d95;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-family: Consolas, monospace;
+    font-size: 13px;
+  }
+
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 8px;
+  }
+
+  @media print {
+    body { background: #fff; }
+    .card { box-shadow: none; break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="badge">HiBiKi AI · 硬體韌體相容性與語音操作指南</div>
+    <h1>不同廠牌遙控器韌體特性與「長語音模式」設定指南</h1>
+    <p>不同製造商與韌體批次的藍牙遙控器，在語音通道上限、自動斷麥與喚醒機制上皆有差異。這份指南幫助您看懂目前手中遙控器的特性，選擇最順手的「按住說話」或「長語音開關」設定。</p>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- Section 1: Brand & Firmware Comparison -->
+  <section class="card">
+    <h2>1. 各廠牌製造商與韌體版本特性對照</h2>
+    <p class="lead">您可以在 HiBiKi AI 首頁裝置卡看到目前連線遙控器的「製造商與韌體」，或開啟「測試其他遙控器 → 探測 GATT」查看完整 PnP ID（<code>VID:PID:REV</code>）與韌體版號。</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>廠牌 / 型號</th>
+          <th>常見韌體 / 硬體識別</th>
+          <th>硬體語音上限與倒數圓環</th>
+          <th>韌體特性與建議設定</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Google TV / Chromecast<br>G9N9N</strong></td>
+          <td><code>18D1:9450:0110</code><br>常見 <strong>FW 26.5 / 26.x</strong></td>
+          <td>
+            <span class="pill pill-warn">按住上限 15 秒</span><br>
+            按住時右下角顯示 <strong>15 秒倒數圓環</strong>；開長語音則依設定上限倒數。
+          </td>
+          <td>
+            韌體內建 15 秒防呆斷麥（主動送出 <code>00 02</code> 且 <code>MIC_EXTEND</code> 無效）。<br>
+            <strong>建議：</strong>平時短句直接按住說話；若需連續講超過 15 秒，請開啟<strong>「長語音模式」</strong>，程式會自動以 Capture-Mode (<code>0C 01</code>) 無縫續接下一段錄音。
+          </td>
+        </tr>
+        <tr>
+          <td><strong>Google TV / Chromecast<br>早期韌體批次</strong></td>
+          <td><code>18D1:9450</code><br><strong>FW 24.x / 25.x</strong> 等</td>
+          <td>
+            <span class="pill pill-warn">依韌體 15~60 秒</span><br>
+            按住模式顯示倒數圓環以防意外截斷。
+          </td>
+          <td>
+            部分早期批次支援按住續時，但不同主控晶片行為不一。<br>
+            <strong>建議：</strong>若發現講超過 15 秒會提早出字停住，改開<strong>「長語音模式」</strong>即可穩定長篇口述。
+          </td>
+        </tr>
+        <tr>
+          <td><strong>小米遙控器 2 Pro (RC003)<br>小米遙控器 2 (RC001)</strong></td>
+          <td>製造商：Xiaomi<br>型號串：<code>RC003</code> / <code>ARN9</code> / <code>RC001</code></td>
+          <td>
+            <span class="pill pill-ok">無 15 秒硬體斷麥</span><br>
+            因無短秒數限制，介面<strong>不顯示倒數圓環</strong>。
+          </td>
+          <td>
+            標準 Google ATVV 通道且未鎖死 15 秒硬體上限，按住即可持續收音。<br>
+            <strong>建議：</strong>日常直接<strong>「按住說話」</strong>最直覺；僅在不想一直壓著按鈕講長篇內容時才需要切換為長語音模式。
+          </td>
+        </tr>
+        <tr>
+          <td><strong>其他廠牌 BLE / HID 遙控器<br>或搭配電腦本機麥克風</strong></td>
+          <td>任意已配對 BLE / HID 遙控器<br>（可由 GATT 工具偵測）</td>
+          <td>
+            <span class="pill pill-info">視硬體 / 無限時</span><br>
+            本機麥克風無硬體秒數限制，<strong>不顯示倒數圓環</strong>。
+          </td>
+          <td>
+            若遙控器無內建 ATVV 語音服務，建議於語音頁將收音來源改為<strong>「電腦本機麥克風」</strong>，並透過「測試其他遙控器」自訂按鍵對照。
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- Section 2: When to use Hold vs Long-Speech -->
+  <section class="card">
+    <h2>2. 什麼時候該用「按住說話」vs「長語音開關」？</h2>
+    <p class="lead">這兩種模式沒有絕對好壞，依照您當下要說的話長度與手部習慣切換最有效率：</p>
+
+    <div class="grid-2">
+      <div class="subcard">
+        <h3>🎙️ 建議用「按住說話（Hold）」的情境</h3>
+        <ul>
+          <li><strong>回覆簡短訊息</strong>（LINE / Teams / Slack，每句 3～12 秒內講完）。</li>
+          <li><strong>搜尋關鍵字、下達簡短 AI 指令</strong>，放手瞬間馬上出字，節奏最快。</li>
+          <li><strong>使用小米遙控器 2 / 2 Pro</strong> 且不介意按著按鍵講話時。</li>
+          <li>優點：<strong>零操作負擔</strong>，不用記得「再按一下結束」。</li>
+        </ul>
+      </div>
+      <div class="subcard">
+        <h3>🔁 建議用「長語音模式（開關型 Toggle）」的情境</h3>
+        <ul>
+          <li><strong>使用 G9N9N (FW 26.5) 且要講超過 15 秒</strong>（超過 15 秒會自動無縫續錄）。</li>
+          <li><strong>口述長篇文章、電子郵件、會議紀錄、報告草稿</strong>（1～5 分鐘連續口述）。</li>
+          <li><strong>不想手指一直用力壓著按鈕</strong>，想「按一下開始、講完再按一下結束」。</li>
+          <li>優點：<strong>突破 15 秒硬體上限、雙手更輕鬆</strong>，螢幕氣泡會顯示「長語音模式 · 再按一下結束」。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout">
+      <strong>💡 最佳工作流建議：</strong>平常保持「按住說話」以獲得最快的短句打字節奏，同時在遙控器上<strong>綁定一顆「長語音開關」按鍵</strong>（例如靜音鍵雙擊或 YouTube 鍵單擊）。需要講長段落前按一下開啟長語音，講完再按一下切回一般按住模式！
+    </div>
+  </section>
+
+  <!-- Section 3: How to Configure -->
+  <section class="card">
+    <h2>3. 如何設定長語音模式與遙控器快捷開關</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <h4>開啟長語音與上限秒數</h4>
+        <p>打開 HiBiKi AI → 左側<strong>「語音」</strong>頁 → 開啟<strong>「長語音模式（按一下開始／再按一下結束）」</strong>，並依需求選擇錄音上限（1～10 分鐘）。</p>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <h4>綁定遙控器「長語音開關」鍵</h4>
+        <p>前往<strong>「按鍵」</strong>頁 → 點選任一順手按鍵（單擊／雙擊／長按皆可）→ 在<strong>「語音」</strong>分類中選擇<strong>「長語音開關」</strong>並儲存。</p>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <h4>一鍵切換＋氣泡即時回饋</h4>
+        <p>按下該鍵後，螢幕下方會立刻彈出<strong>「已開啟長語音模式」</strong>或<strong>「已關閉長語音模式」</strong>氣泡，不需切回設定視窗就能隨時切換。</p>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <h4>注意右下角倒數圓環</h4>
+        <p>有秒數限制的遙控器（如 G9N9N）在錄音時右下角會出現<strong>逆時針讀秒圓環</strong>，剩餘 ≤5 秒轉琥珀色、≤3 秒轉紅色提醒您收尾。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 4: Troubleshooting Empty / Weird Symbols -->
+  <section class="card">
+    <h2>4. 按下去沒反應、短按無輸出或出現奇怪符號怎麼辦？</h2>
+    <p class="lead">當語音辨識沒有收到有效人聲、或只回傳異常符號時，HiBiKi AI 的氣泡會自動跳出操作建議，並避免將雜訊符號誤打進您的文件裡。</p>
+
+    <div class="faq-item">
+      <div class="faq-q">Q1：遙控器休眠後，按住語音鍵沒反應或氣泡提示「未偵測到語音」？</div>
+      <p class="faq-a">藍牙遙控器閒置數分鐘後會進入省電休眠，第一下按下可能只用於喚醒藍牙連線。<strong>解法：</strong>先<strong>短按一下</strong>方向鍵或語音鍵喚醒（等待約 0.5 秒），再按住說話；或直接開啟<strong>「長語音模式」</strong>按一下開始錄音，待看到紫色波形氣泡跳動後再開始說話。</p>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">Q2：為什麼有時候沒講話卻會跳出「？」、「...」、「♪」等奇怪符號？</div>
+      <p class="faq-a">部分雲端或離線辨識引擎在只收到按鍵喀噠聲、環境底噪或極短空白音訊時，容易產生幻覺符號。新版 HiBiKi AI 已自動過濾<strong>純符號雜訊</strong>不送入游標，並改以氣泡提示您靠近麥克風重試或切換長語音模式。</p>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">Q3：開啟字幕時，氣泡會不會擋住字幕或一直閃動？</div>
+      <p class="faq-a">HiBiKi AI 已實作<strong>零閃爍層級排序</strong>與<strong>氣泡自動避讓</strong>：當大字字幕出現在螢幕底部時，語音氣泡與波形膠囊會自動上移至字幕正上方，兩者互不重疊、不搶層級；即使未來搭配 Google 等高速即時出字引擎邊講邊更新字幕，氣泡也會穩定浮在字幕上方不閃動。</p>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">Q4：想確認手中未知遙控器的韌體版本或 GATT 支援度？</div>
+      <p class="faq-a">在 HiBiKi AI 首頁裝置卡點擊<strong>「測試其他遙控器 / 自訂按鍵映射」</strong>→ 點擊<strong>「探測 GATT」</strong>即可讀取製造商、型號、韌體版號與 PnP ID；按下<strong>「監聽 GATT 語音/封包」</strong>則可即時觀察 ATVV 或任意廠牌自訂 GATT 通道的封包紀錄。</p>
+    </div>
+
+    <div class="callout callout-warn">
+      <strong>⚠️ 小提醒：</strong>切換語音模式（如從「按住說話」切換為「長語音模式」）後，會在<strong>下一次按下語音鍵時立刻生效</strong>，不需要重啟 HiBiKi AI。
+    </div>
+  </section>
+
+  <footer>
+    HiBiKi AI · 本地遙控器韌體與長語音操作指南（本檔案可隨時從 HiBiKi AI 首頁裝置卡開啟）
+  </footer>
+</main>
+</body>
+</html>

@@ -637,6 +637,44 @@ TIMER_HIDE_ID = 101
 TIMER_RAISE_ID = 102
 UINT_PTR = ctypes.c_size_t
 _SUBTITLE_CLASS_NAME = "HibikiTvSubtitleOverlay"
+_ACTIVE_SUBTITLE_RECT: Optional[Tuple[int, int, int, int]] = None
+
+
+def get_active_subtitle_rect() -> Optional[Tuple[int, int, int, int]]:
+    """Return ``(left, top, right, bottom)`` screen rect of the visible subtitle, or None."""
+
+    return _ACTIVE_SUBTITLE_RECT
+
+
+def _set_active_subtitle_rect(rect: Optional[Tuple[int, int, int, int]]) -> None:
+    global _ACTIVE_SUBTITLE_RECT
+    if rect == _ACTIVE_SUBTITLE_RECT:
+        return
+    _ACTIVE_SUBTITLE_RECT = rect
+    try:
+        from . import voice_mode_toast_windows
+
+        voice_mode_toast_windows.notify_subtitle_rect_changed()
+    except Exception:
+        pass
+
+
+def _place_subtitle_zorder(user32, hwnd, *, show: bool) -> None:
+    """Place subtitle atomically BELOW any visible voice bubble (zero flicker), or TOPMOST otherwise."""
+
+    flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
+    if show:
+        flags |= SWP_SHOWWINDOW
+    insert_after = HWND_TOPMOST
+    try:
+        from . import voice_mode_toast_windows
+
+        anchor = voice_mode_toast_windows.lowest_active_overlay_hwnd()
+        if anchor:
+            insert_after = anchor
+    except Exception:
+        pass
+    user32.SetWindowPos(hwnd, insert_after, 0, 0, 0, 0, flags)
 
 
 class _MONITORINFOEXW(ctypes.Structure):
@@ -927,12 +965,10 @@ class SubtitleOverlay:
                         user32.KillTimer(cb_hwnd, TIMER_HIDE_ID)
                         user32.KillTimer(cb_hwnd, TIMER_RAISE_ID)
                         user32.ShowWindow(cb_hwnd, SW_HIDE)
+                        _set_active_subtitle_rect(None)
                         return 0
                     if wparam == TIMER_RAISE_ID:
-                        user32.SetWindowPos(
-                            cb_hwnd, HWND_TOPMOST, 0, 0, 0, 0,
-                            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-                        )
+                        _place_subtitle_zorder(user32, cb_hwnd, show=False)
                         return 0
                 return user32.DefWindowProcW(cb_hwnd, msg_id, wparam, lparam)
 
@@ -994,10 +1030,12 @@ class SubtitleOverlay:
                         user32.KillTimer(hwnd, TIMER_HIDE_ID)
                         user32.KillTimer(hwnd, TIMER_RAISE_ID)
                         user32.ShowWindow(hwnd, SW_HIDE)
+                        _set_active_subtitle_rect(None)
                     continue
                 user32.TranslateMessage(ctypes.byref(msg))
                 user32.DispatchMessageW(ctypes.byref(msg))
         finally:
+            _set_active_subtitle_rect(None)
             if hwnd and user32 is not None:
                 try:
                     user32.DestroyWindow(hwnd)
@@ -1207,10 +1245,9 @@ class SubtitleOverlay:
             gdi32.SelectObject(mem_dc, prev_bmp)
             if not ok:
                 return False
-            user32.SetWindowPos(
-                hwnd, HWND_TOPMOST, 0, 0, 0, 0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
-            )
+            already_visible = _ACTIVE_SUBTITLE_RECT is not None
+            _set_active_subtitle_rect((x_pos, y_pos, x_pos + width, y_pos + height))
+            _place_subtitle_zorder(user32, hwnd, show=not already_visible)
             user32.SetTimer(hwnd, TIMER_RAISE_ID, 180, None)
             if style.duration_ms > 0:
                 user32.SetTimer(hwnd, TIMER_HIDE_ID, int(style.duration_ms), None)

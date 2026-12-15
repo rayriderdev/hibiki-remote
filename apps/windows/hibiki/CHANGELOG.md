@@ -1,18 +1,38 @@
 # 更新紀錄（Changelog）
 
+## v0.1.5（2026-12-15）
+- **Gemini Live 即時串流轉錄（`gemini-transcribe-live-1`）＋ 雙軌全程完整錄音備援**：
+  - 新增 `websockets` 連線支援，按下即建立 WebSocket 串流 16 kHz PCM；開啟「Live 即時字幕預覽」可於電視字幕即時看到暫定結果，游標僅輸入最終定稿避免閃爍退格。
+  - 新增 Live 專屬設定：轉錄模式（`SMART`／`VERBATIM`）、語言提示（`languageCodes`）、自動注入「常用字字典」（上限 1,000 詞）與備份引擎選擇（Gemini REST／Groq／OpenAI／自訂／本機離線 Breeze-ASR-26／關閉）。
+  - 雙軌緩衝全程保留完整原始 PCM：無論啟動握手失敗、網路異常或中途斷線／逾時，均不中斷錄音並自動改由備份引擎完成整段轉錄。
+- **G9N9N 多韌體相容、「長語音開關」與連按防死鎖修復**：
+  - 支援原廠 Google Inc. FW 26.5（15 秒硬體上限）與副廠無上限遙控器（如 `zhuhai_jieli`），處理 1B / 3B BLE HID Report、硬體主動 `AUDIO_STOP`（`00 02`）與長語音自動續錄。
+  - 新增可指派按鍵動作 **「長語音開關」**；修復快速連續按壓語音鍵時 `Recording`／`VoiceHost` 狀態機可能卡死於 `blocked`（`cleanup_unconfirmed`）的問題。
+- **螢幕角落圓環倒數計時器 ＋ 氣泡與字幕零閃爍智慧避讓**：
+  - 有秒數上限的遙控器／模式於螢幕右下角最上層顯示逆時針縮短的讀秒圓環（5 秒轉琥珀色、3 秒轉紅色）；無上限的副廠控、小米控或本機麥克風在短語音時自動隱藏圓環。
+  - 語音氣泡永遠維持在電視字幕之上，字幕同時出現時自動上下閃避不重疊、不閃動，並過濾純符號辨識雜訊。
+- **通用 BLE GATT／韌體探測工具與主介面精簡**：
+  - 新增 `RemoteTesterDialog` 支援讀取任意藍牙遙控器 DIS（廠商、型號、FW/HW/SW、PnP `VID:PID:REV`）、電量、HID／GATT 語音封包與自訂 Hex 指令。
+  - 外觀主題（淺色／深色／跟隨系統）移至視窗頂部標題列；裝置頁遙控器下方直接顯示製造商、韌體與《遙控器韌體與長語音設定指南》連結；通用設定精簡為單列排列。
+
+## v0.1.4（2026-12-09）
+- **三段節能模式 ＋ 系統匣紅叉離線圖示＆省電檔位提示**：新增不節能／普通／積極三段省電設定；服務停止或遙控器斷線時系統匣顯示灰階＋鮮紅白 `×` 標章。
+- **雲端 AI 專用轉錄模型整合與逐供應商隔離**：各供應商獨立加密保存 API Key 與模型記憶，預設對接 `gemini-3.5-transcribe` 與 Groq `whisper-large-v3-turbo`／`whisper-large-v3`，新增方言支援說明。
+- **精簡按鍵對應頁卡片**：取消最左側鍵名格，改以向量手勢圖示（單擊 `⊙`、雙擊 `⊙⊙`、長按膠囊條）、未設定 `—`、停用 `⊘`。
+
+## v0.1.3（2026-12-06）
+- **電視風格浮動語音字幕**：支援無游標自動顯示、最大 `144 px`、螢幕高度比例 `0%–100%`（5% 刻度）、原文／輸出雙語上下對照與語音頁即時對照表。
+- **高可讀性介面（WD-XL Lubrifont 133%）與「首次啟動」5 步驟引導**、四語（繁中／簡中／EN／日本語）免重啟即時切換與 Lite 一鍵外掛升級 Full（Breeze-ASR-26）。
+
 ## v0.1.2（2026-12-03）
-- **雙主題美學全面升級**：淺色模式升級為「瓷白優雅（Porcelain Elegance）」、深色模式升級為「星雲極光（Nebula Fantasy）」（多層星雲光暈、半透明結晶玻璃卡片、1px 頂部微光邊緣與高對比極光紫粉漸層按鈕），並同步重塑離線與線上 HTML 使用說明書。
-- **完整設定備份與開機自動匯入**：按鍵頁「匯入／匯出」支援一鍵完整備份（按鍵對應、應用程式專屬方案、全部鍵盤巨集、常用字字典、外觀設定與可選的雲端 AI API 金鑰），將 `hibiki-backup.json` 放進新版 `data\` 資料夾即可啟動自動匯入並以 Windows DPAPI 重新加密儲存金鑰。
-- **Lite／Full 雙可攜版與零獨顯渲染**：提供 **純雲端精簡版（Lite）** 與 **離線完整版（Full）** 雙版本，介面預設採用 CPU 純軟體渲染（0% NVIDIA 獨顯喚醒、0 MB VRAM）。
-- **目錄與設定路徑統一為 `hibiki`**：專案內部套件與建置檔案全面改名為 `hibiki`，一般版執行期設定目錄統一為 `%LOCALAPPDATA%\Hibiki`（自動一次性無痛移轉既有 `%LOCALAPPDATA%\MoteDeck` 設定）。
+- **雙主題美學全面升級**：淺色模式升級為「瓷白優雅（Porcelain Elegance）」、深色模式升級為「星雲極光（Nebula Fantasy）」，並同步重塑離線與線上 HTML 使用說明書。
+- **完整設定備份與開機自動匯入**：支援一鍵打包所有設定並以 `hibiki-backup.json` 放進新版 `data\` 自動匯入。
+- **Lite／Full 雙可攜版與零獨顯渲染**：介面預設採用 CPU 純軟體渲染（0% NVIDIA 獨顯喚醒、0 MB VRAM）。
+- **目錄與設定路徑統一為 `hibiki`**：一般版執行期設定目錄統一為 `%LOCALAPPDATA%\Hibiki`。
 
 ## v0.1.1（2026-12-03）
-- 正式定調英文專案名稱為 **Hibiki-Remote**、中文名稱為 **響**，主執行檔更名為 `Hibiki-Remote.exe`，設定目錄統一為 `%LOCALAPPDATA%\Hibiki`（支援自舊版 `MoteDeck.exe` 與 `%LOCALAPPDATA%\MoteDeck` 自動移轉）。
-- 內建「檢查更新」、關於視窗與說明文件連結全面切換至 [`rayriderdev/hibiki-remote`](https://github.com/rayriderdev/hibiki-remote) 與線上說明書 [`rayriderdev.github.io/hibiki-remote`](https://rayriderdev.github.io/hibiki-remote/)。
-- 新增 `Hibiki-Remote-<版本>-TW-Portable.zip` 自動更新檔名辨識，並發布首個免安裝可攜版與 `SHA256SUMS.txt`。
-- 全面台灣繁體中文在地化與暗深紫色系介面重塑、向量「響」Logo 替換。
-- 新增 **直出 AI 語音打字**（雲端 Groq / Gemini / OpenAI 與本機離線 Breeze-ASR-26）、**語音修改上一句**（含同音字智慧修句與多層模型備援）、**單手文字選取模式（Shift 鎖定）**、**可編輯鍵盤巨集** 與 **常用字字典**。
-- 移除語音設定頁常駐電腦麥克風波動監聽，並新增單檔離線繁中 HTML 使用說明書。
+- 正式定調英文專案名稱為 **Hibiki-Remote**、中文名稱為 **響**，主執行檔更名為 `Hibiki-Remote.exe`。
+- 新增 **直出 AI 語音打字**、**語音修改上一句**、**單手文字選取模式（Shift 鎖定）**、**可編輯鍵盤巨集** 與 **常用字字典**。
 
 ---
 

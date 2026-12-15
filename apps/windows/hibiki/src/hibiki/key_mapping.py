@@ -118,6 +118,8 @@ class ActionKind(str, Enum):
     VOICE_OUTPUT_LANGUAGE_CYCLE = "voice_output_language_cycle"
     # 觸發「開啟／關閉字幕」：快速切換電視風格大字語音字幕開關。
     VOICE_SUBTITLE_TOGGLE = "voice_subtitle_toggle"
+    # 觸發「長語音開關」：快速切換開關型長語音模式（按一下開始／再按一下結束）與按住說話模式。
+    VOICE_LONG_SPEECH_TOGGLE = "voice_long_speech_toggle"
     # 文字選取模式（Shift 鎖定）：單手遙控器按一下開啟，方向鍵自動加上 Shift
     # 並支援按住連續圈選文字，按刪除/Esc/巨集或再按一次自動解除。
     TEXT_SELECTION_TOGGLE = "text_selection_toggle"

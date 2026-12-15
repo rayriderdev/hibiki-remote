@@ -1326,30 +1326,45 @@ ApplicationWindow {
                 MouseArea {
                     objectName: "titleBarDragArea"
                     anchors.fill: parent
-                    anchors.rightMargin: 2 * 34 + 8
+                    anchors.rightMargin: titleBarRightControls.width + 28
                     acceptedButtons: Qt.LeftButton
                     onPressed: window.startSystemMove()
                 }
 
                 Row {
+                    id: titleBarRightControls
                     anchors.right: parent.right
                     anchors.rightMargin: 20
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 2
+                    spacing: 10
 
-                    TitleBarButton {
-                        objectName: "minimizeWindowButton"
+                    ChipGroup {
+                        objectName: "appearanceChips"
                         tokens: window.tokens
-                        kind: "minimize"
-                        onClicked: window.showMinimized()
-                        Accessible.name: qsTr("最小化")
+                        model: [qsTr("跟随系统"), qsTr("浅色"), qsTr("深色")]
+                        currentIndex: window.tokens.themeMode
+                        anchors.verticalCenter: parent.verticalCenter
+                        onActivated: function(index) { window.tokens.setThemeMode(index) }
                     }
-                    TitleBarButton {
-                        objectName: "closeWindowButton"
-                        tokens: window.tokens
-                        kind: "close"
-                        onClicked: window.close()
-                        Accessible.name: qsTr("关闭")
+
+                    Row {
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
+
+                        TitleBarButton {
+                            objectName: "minimizeWindowButton"
+                            tokens: window.tokens
+                            kind: "minimize"
+                            onClicked: window.showMinimized()
+                            Accessible.name: qsTr("最小化")
+                        }
+                        TitleBarButton {
+                            objectName: "closeWindowButton"
+                            tokens: window.tokens
+                            kind: "close"
+                            onClicked: window.close()
+                            Accessible.name: qsTr("关闭")
+                        }
                     }
                 }
             }

@@ -15,6 +15,59 @@ import uuid
 from . import remote_layout, remote_selection
 
 _KEYS = {value: key for key, value in remote_layout.CHROMECAST_REPORT_CODES.items()}
+_CONSUMER_CODES = {
+    usage: remote_layout.CHROMECAST_REPORT_CODES[button]
+    for button, usage in remote_layout.CHROMECAST_CONSUMER_USAGES.items()
+    if button in remote_layout.CHROMECAST_REPORT_CODES
+}
+
+
+def decode_key_report(value: object) -> int | None:
+    """Decode a G9N9N BLE HID (0x1812) key report of length 1, 2, 3, or 8 bytes.
+
+    Returns 0 for release, a canonical report code in ``_KEYS`` for press, or
+    ``None`` if the payload is malformed or unrecognized.
+    """
+    if not isinstance(value, bytes) or not value:
+        return None
+    length = len(value)
+    if length == 1:
+        code = value[0]
+        return code if (code == 0 or code in _KEYS) else None
+    if length == 2:
+        usage = value[0] | (value[1] << 8)
+        if usage == 0:
+            return 0
+        mapped = _CONSUMER_CODES.get(usage)
+        if mapped is not None:
+            return mapped
+        if value[1] == 0 and value[0] in _KEYS:
+            return value[0]
+        return None
+    if length == 3:
+        if value == b"\x00\x00\x00":
+            return 0
+        if value[1] == 0 and value[2] == 0:
+            if value[0] in _KEYS:
+                return value[0]
+            if value[0] == 0x02:
+                # 3-byte Consumer Control report: [report_id=0x02, 0x00, 0x00] release
+                return 0
+        if value[2] == 0:
+            mapped = _CONSUMER_CODES.get(value[0] | (value[1] << 8))
+            if mapped is not None:
+                return mapped
+        # 3-byte Report ID + 2-byte Consumer Usage LE: [report_id, lo, hi]
+        mapped = _CONSUMER_CODES.get(value[1] | (value[2] << 8))
+        if mapped is not None:
+            return mapped
+        return None
+    if length == 8:
+        if any(value[1:]):
+            return None
+        code = value[0]
+        return code if (code == 0 or code in _KEYS) else None
+    return None
 _PROOF_SECONDS = 15.0
 _FRAGMENT_SECONDS = 2.0
 _MAX_L2CAP_BYTES = 4096
@@ -197,12 +250,13 @@ class HidButtonReceiver:
         if now < self.last_time:
             return self.stop(self.last_time, "source_time_reversed")
         self.last_time = now
-        if not isinstance(value, bytes) or len(value) != 8 or any(value[1:]) or (value[0] and value[0] not in _KEYS):
+        code = decode_key_report(value)
+        if code is None:
             self.stop_details.update(length=len(value) if isinstance(value, bytes) else 0,
                                      report_code=value[0] if value else -1,
                                      tail_nonzero=bool(any(value[1:])) if isinstance(value, bytes) else False)
             return self.stop(now, "unknown_key_report")
-        button = _KEYS.get(value[0])
+        button = _KEYS.get(code)
         if button == self.button:
             return []
         edges = []
@@ -539,17 +593,18 @@ class ButtonReceiver:
         # shape fields. Never retain a raw packet or any voice notification.
         self._event_details.update(attribute=self.attribute, length=min(len(value), 65535),
                                    report_code=value[0] if value else -1, tail_nonzero=bool(any(value[1:])))
-        if len(value) != 8 or any(value[1:]) or (value[0] and value[0] not in _KEYS):
+        code = decode_key_report(value)
+        if code is None:
             return self.stop(now, "unknown_key_report")
         if self._input_uncertain:
-            if value[0]:
+            if code:
                 return []
             self._input_uncertain = False
             self._input_loss_count = 0
             self._input_recovery_deadline = None
             self._input_loss_details = None
             return []
-        button = _KEYS.get(value[0])
+        button = _KEYS.get(code)
         if button == self.button:
             return []
         edges = []

@@ -8,7 +8,16 @@ import asyncio
 from collections import deque
 import time
 from . import config
-from .chromecast_voice import Recording, GET_CAPABILITIES, CAPABILITIES_TIMEOUT, TAP_MAX_SECONDS, supported_capabilities
+from .chromecast_voice import (
+    Recording,
+    GET_CAPABILITIES,
+    GET_CAPABILITIES_ALT,
+    GET_CAPABILITIES_ON_REQUEST,
+    CAPABILITIES_TIMEOUT,
+    TAP_MAX_SECONDS,
+    is_voice_press_control,
+    supported_capabilities,
+)
 
 
 class VoiceReceiver:
@@ -16,7 +25,7 @@ class VoiceReceiver:
         self.device, self.send = device, send
         self.observation = observation
         settings = config.load_config(config.config_path())
-        self.gate = Recording(settings.get("remote_recording_mode", "hold"),
+        self.gate = Recording(config.chromecast_recording_mode(settings),
                               settings.get("remote_recording_limit_seconds", 120))
         self.queue = deque()
         self.pending = None
@@ -38,6 +47,7 @@ class VoiceReceiver:
         self._startup_bytes = 0
         self._startup_overflow = False
         self._last_availability = None
+        self._negotiated_toggle = self.gate.mode == "toggle"
 
     def _stage(self, name):
         if self.observation:
@@ -53,18 +63,41 @@ class VoiceReceiver:
             except Exception:
                 self._stage("voice_caps_write_failed")
                 raise
+            first_wait = CAPABILITIES_TIMEOUT / 2.0 if self.direct_notifications else CAPABILITIES_TIMEOUT
+            timed_out = False
             try:
-                await asyncio.wait_for(self._caps_event.wait(), CAPABILITIES_TIMEOUT)
+                await asyncio.wait_for(self._caps_event.wait(), first_wait)
             except TimeoutError:
+                if self.direct_notifications:
+                    # Retry with dual-codec ATVV v1.0 CAPS (0A 01 00 00 03 03)
+                    # before falling back to direct 16kHz ADPCM mode.
+                    try:
+                        await self.device.write_voice(GET_CAPABILITIES_ALT)
+                    except Exception:
+                        pass
+                    try:
+                        await asyncio.wait_for(self._caps_event.wait(), CAPABILITIES_TIMEOUT - first_wait)
+                    except TimeoutError:
+                        timed_out = True
+                else:
+                    timed_out = True
+            if timed_out:
                 self._stage("voice_caps_timeout")
-                raise
-            if not supported_capabilities(self.capabilities):
+                if not self.direct_notifications:
+                    raise TimeoutError("voice_caps_timeout")
+                self._stage("voice_caps_fallback")
+                return
+            if self.capabilities is not None:
+                if not supported_capabilities(self.capabilities):
+                    self._stage("voice_caps_unsupported")
+                    raise ValueError("unsupported_voice_capabilities")
+            elif not self.direct_notifications:
                 self._stage("voice_caps_unsupported")
                 raise ValueError("unsupported_voice_capabilities")
             if self._startup_overflow:
                 self._stage("voice_caps_overflow")
                 raise ValueError("voice_startup_overflow")
-            self._stage("voice_caps_ready")
+            self._stage("voice_caps_ready" if self.capabilities is not None else "voice_caps_fallback")
         finally:
             self._caps_waiting = False
 
@@ -150,26 +183,30 @@ class VoiceReceiver:
     def notification(self, attribute, value, stamp):
         kind = self.device.voice_attributes.get(attribute)
         if self._caps_waiting and kind == "control" and value[:1] == b"\x0b":
-            fresh = stamp >= self._caps_requested_at and not self._caps_event.is_set()
+            fresh = stamp >= self._caps_requested_at and self.capabilities is None
             if fresh:
                 self.capabilities = value
                 self._caps_event.set()
             if self.observation:
-                result = ("accepted_caps" if supported_capabilities(value) else "unsupported_caps") if fresh else "unexpected_caps"
+                ok_caps = supported_capabilities(value, allow_on_request=self._negotiated_toggle)
+                result = ("accepted_caps" if ok_caps else "unsupported_caps") if fresh else "unexpected_caps"
                 self.observation.control(value, stamp, "unavailable", result)
             return
-        if (self._caps_waiting and supported_capabilities(self.capabilities)
-                and kind in ("control", "audio")):
+        if (self._caps_waiting and kind in ("control", "audio")
+                and (supported_capabilities(self.capabilities) or self.direct_notifications)):
             if len(self._startup) < 256 and self._startup_bytes + len(value) <= 32768:
                 self._startup.append((attribute, value, stamp))
                 self._startup_bytes += len(value)
+                if (self.direct_notifications and kind == "control"
+                        and is_voice_press_control(value) and not self._caps_event.is_set()):
+                    self._caps_event.set()
             else:
                 self._startup_overflow = True
             return
         if not self.available:
-            if self.observation and attribute in (0x3c, 0x3f):
+            if self.observation and kind in ("audio", "control"):
                 self.observation.count("not_available")
-                if attribute == 0x3f:
+                if kind == "control":
                     self.observation.control(value, stamp, "unavailable", "not_available")
             return
         now = time.monotonic()
@@ -177,6 +214,14 @@ class VoiceReceiver:
         if attribute not in self.seen_attributes and len(self.seen_attributes) < 8:
             self.seen_attributes.add(attribute)
             self.emit("probe", 0, f"notify/{attribute:04x}/{len(value)}", now)
+        if kind == "control" and value[:1] == b"\x0b":
+            if self.capabilities is None and supported_capabilities(value, allow_on_request=self._negotiated_toggle):
+                self.capabilities = value
+                if self.observation:
+                    self.observation.control(value, stamp, self.gate.state, "accepted_caps")
+            elif self.observation:
+                self.observation.control(value, stamp, self.gate.state, "unexpected_caps")
+            return
         if kind == "control" and value[:1] == b"\x04":
             # Only the fixed AUDIO_START header fields, never payload/audio.
             fields = [value[i] if i < len(value) else 256 for i in (1, 2, 3)]
@@ -184,8 +229,7 @@ class VoiceReceiver:
         if self.detect_only:
             decision = "detect_ignored"
             if kind == "control" and not self.stopping:
-                if value == b"\x08" or (len(value) == 4 and value[:3] == b"\x04\x03\x02"
-                                        and 1 <= value[3] <= 255):
+                if is_voice_press_control(value):
                     if not self.mic_down:
                         self.emit("mic", 0, "pressed", now)
                     self.mic_down = True
@@ -204,10 +248,14 @@ class VoiceReceiver:
             return  # Detection never decodes, opens, extends or closes a mic.
         if kind == "control":
             self._track_tap(value, now)
-            if self.gate.state == "idle" and value[:1] == b"\x04" and not self.stopping:
+            if (self.gate.state == "idle" and self.gate._search_seen_at is None
+                    and value[:1] in (b"\x04", b"\x08") and not self.stopping):
                 settings = config.load_config(config.config_path())
-                gate = Recording(settings.get("remote_recording_mode", "hold"),
-                                 settings.get("remote_recording_limit_seconds", 120))
+                gate = Recording(
+                    config.chromecast_recording_mode(settings),
+                    settings.get("remote_recording_limit_seconds", 120),
+                    prefer_capture_mode=self.gate.prefer_capture_mode,
+                )
                 gate.attempt = self.gate.attempt
                 self.gate = gate
             previous = self.gate.state
@@ -235,8 +283,7 @@ class VoiceReceiver:
         """
         if not value:
             return
-        if value == b"\x08" or (len(value) == 4 and value[:3] == b"\x04\x03\x02"
-                                and 1 <= value[3] <= 255):
+        if is_voice_press_control(value):
             if self.tap_started is None:
                 self.tap_started = (now, self.gate.state in ("stopping", "blocked"))
             return
